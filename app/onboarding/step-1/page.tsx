@@ -5,6 +5,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { ListChecks, Target, Zap } from "lucide-react"
 import Link from "next/link"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
+import { HeroIllustration } from "@/components/onboarding/hero-illustration"
 
 export default function WelcomePage() {
   return (
@@ -16,9 +17,7 @@ export default function WelcomePage() {
         <p className="text-center text-muted-foreground">Your smart financial companion.</p>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="aspect-video bg-muted rounded-lg flex items-center justify-center my-4">
-          <p className="text-muted-foreground text-sm">Minimal Hero Illustration</p>
-        </div>
+        <HeroIllustration />
         <ul className="space-y-3 text-foreground">
           {[
             {

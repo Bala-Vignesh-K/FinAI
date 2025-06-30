@@ -17,10 +17,10 @@ export function DashboardHeader() {
       <div className="flex items-center justify-between p-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 dark:bg-background/90 dark:backdrop-blur-enhanced">
         <Button asChild variant="ghost" size="icon" className="rounded-full">
           <Link href="/profile">
-            <Avatar className="h-8 w-8 border-2 border-[#036704]/20">
+            <Avatar className="h-8 w-8 border-2 border-[#036704]/20 hover:border-[#036704]/40 transition-colors">
               <AvatarImage src="/placeholder.svg" alt="Profile" />
-              <AvatarFallback className="bg-[#036704] text-white">
-                <UserCircle className="h-4 w-4" />
+              <AvatarFallback className="bg-[#036704] text-white hover:bg-[#025a03] transition-colors">
+                <UserCircle className="h-5 w-5" />
               </AvatarFallback>
             </Avatar>
           </Link>
