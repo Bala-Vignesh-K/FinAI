@@ -6,12 +6,45 @@ import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { CheckCircle, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { createClient } from "@/lib/supabase/client"
 
 export default function AllSetPage() {
   const router = useRouter()
 
-  const handleGoToDashboard = () => {
-    router.push("/dashboard")
+  const handleGoToDashboard = async () => {
+    try {
+      const supabase = createClient()
+
+      // Get current user
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (user) {
+        // Get user profile to get the user_id
+        const { data: profile } = await supabase.from("user_profiles").select("user_id").eq("user_id", user.id).single()
+
+        if (profile) {
+          // Make POST request to extract emails (don't await)
+          fetch(`https://finapp-j49d.onrender.com/extract_emails/${profile.user_id}`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              user_id: profile.user_id,
+              days: 2,
+            }),
+          }).catch((error) => {
+            console.error("Error making extract emails request:", error)
+          })
+        }
+      }
+    } catch (error) {
+      console.error("Error getting user profile:", error)
+    }
+
+    router.push("/onboarding/processing")
   }
 
   return (

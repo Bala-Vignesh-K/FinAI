@@ -67,10 +67,6 @@ export default function GmailIntegrationPage() {
     router.push("/onboarding/step-4")
   }
 
-  const handleSkip = () => {
-    router.push("/onboarding/step-4")
-  }
-
   if (loading) {
     return (
       <Card className="w-full">
@@ -172,16 +168,11 @@ export default function GmailIntegrationPage() {
 
         <OnboardingStepper currentStep={3} totalSteps={5} />
 
-        <div className="flex gap-3">
-          {!isConnected && (
-            <Button variant="outline" onClick={handleSkip} className="flex-1 bg-transparent">
-              Skip for Now
-            </Button>
-          )}
-          <Button onClick={handleContinue} className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white">
+        {isConnected && (
+          <Button onClick={handleContinue} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
             Continue
           </Button>
-        </div>
+        )}
       </CardContent>
     </Card>
   )
