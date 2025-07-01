@@ -5,66 +5,66 @@
 @layer base {
   :root {
     /* CRED-inspired premium light theme */
-    --background: 0 0% 99%; /* Slightly off-white for premium feel */
-    --foreground: 0 0% 8%; /* Rich dark text */
+    --background: 0 0% 98%; /* Very light gray background */
+    --foreground: 0 0% 5%; /* Almost black text */
 
     --card: 0 0% 100%; /* Pure white cards */
-    --card-foreground: 0 0% 8%;
+    --card-foreground: 0 0% 5%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 8%;
+    --popover-foreground: 0 0% 5%;
 
     --primary: 120 100% 20%; /* Keep the green */
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 0 0% 96%; /* Subtle gray */
-    --secondary-foreground: 0 0% 15%;
+    --secondary: 0 0% 94%; /* Light gray */
+    --secondary-foreground: 0 0% 10%;
 
-    --muted: 0 0% 96%; /* Light gray backgrounds */
-    --muted-foreground: 0 0% 45%; /* Medium gray text */
+    --muted: 0 0% 94%; /* Light gray backgrounds */
+    --muted-foreground: 0 0% 40%; /* Medium gray text */
 
-    --accent: 0 0% 96%;
-    --accent-foreground: 0 0% 15%;
+    --accent: 0 0% 94%;
+    --accent-foreground: 0 0% 10%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 90%; /* Subtle borders */
-    --input: 0 0% 97%; /* Light input backgrounds */
+    --border: 0 0% 88%; /* Subtle borders */
+    --input: 0 0% 96%; /* Light input backgrounds */
     --ring: 120 100% 20%;
 
-    --radius: 0.75rem; /* Slightly more rounded for premium feel */
+    --radius: 1rem; /* More rounded for premium feel */
   }
 
   .dark {
-    /* CRED-inspired dark theme */
-    --background: 0 0% 4%; /* Very dark background like CRED */
-    --foreground: 0 0% 98%; /* Pure white text */
+    /* CRED-inspired dark theme - very dark like the screenshots */
+    --background: 0 0% 2%; /* Almost black background */
+    --foreground: 0 0% 95%; /* Light text */
 
-    --card: 0 0% 7%; /* Dark gray cards */
-    --card-foreground: 0 0% 98%;
+    --card: 0 0% 4%; /* Very dark cards */
+    --card-foreground: 0 0% 95%;
 
-    --popover: 0 0% 6%;
-    --popover-foreground: 0 0% 98%;
+    --popover: 0 0% 3%;
+    --popover-foreground: 0 0% 95%;
 
-    --primary: 120 100% 20%; /* Keep the green */
+    --primary: 120 100% 25%; /* Slightly brighter green for dark mode */
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 0 0% 12%; /* Darker secondary */
-    --secondary-foreground: 0 0% 98%;
+    --secondary: 0 0% 8%; /* Dark secondary */
+    --secondary-foreground: 0 0% 95%;
 
-    --muted: 0 0% 10%; /* Muted dark gray */
-    --muted-foreground: 0 0% 65%; /* Light gray text */
+    --muted: 0 0% 6%; /* Very dark muted */
+    --muted-foreground: 0 0% 60%; /* Light gray text */
 
-    --accent: 0 0% 12%;
-    --accent-foreground: 0 0% 98%;
+    --accent: 0 0% 8%;
+    --accent-foreground: 0 0% 95%;
 
     --destructive: 0 62.8% 50%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 15%; /* Subtle borders */
-    --input: 0 0% 12%; /* Dark inputs */
-    --ring: 120 100% 20%;
+    --border: 0 0% 12%; /* Subtle dark borders */
+    --input: 0 0% 8%; /* Dark inputs */
+    --ring: 120 100% 25%;
   }
 }
 
@@ -80,123 +80,334 @@
   }
 }
 
-/* Enhanced light mode styling */
-.light {
-  /* Custom scrollbar for light mode */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    background: hsl(0 0% 96%);
-    border-radius: 10px;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: hsl(0 0% 80%);
-    border-radius: 10px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: hsl(0 0% 70%);
-  }
+/* CRED-inspired card styling for both themes */
+.cred-card {
+  background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted)) 100%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Enhanced dark mode styling */
-.dark {
-  /* Custom scrollbar for dark mode */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    background: hsl(0 0% 8%);
-    border-radius: 10px;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: hsl(0 0% 20%);
-    border-radius: 10px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: hsl(0 0% 25%);
-  }
+.light .cred-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-/* Default scrollbar fallback */
-::-webkit-scrollbar {
+.dark .cred-card {
+  background: linear-gradient(135deg, hsl(0 0% 4%) 0%, hsl(0 0% 6%) 100%);
+  border: 1px solid hsl(0 0% 12%);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.cred-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+.light .cred-card:hover {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.dark .cred-card:hover {
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+}
+
+/* Financial card styling for both themes */
+.financial-card {
+  border-radius: 1rem;
+  padding: 1.5rem;
+  color: white;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+}
+
+.financial-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+  pointer-events: none;
+}
+
+.financial-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4);
+}
+
+.financial-card-blue {
+  background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+}
+
+.financial-card-green {
+  background: linear-gradient(135deg, #166534 0%, #22c55e 100%);
+}
+
+.financial-card-orange {
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+}
+
+.financial-card-purple {
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+}
+
+/* Light theme financial cards - softer gradients */
+.light .financial-card-blue {
+  background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
+  box-shadow: 0 8px 32px rgba(37, 99, 235, 0.3);
+}
+
+.light .financial-card-green {
+  background: linear-gradient(135deg, #16a34a 0%, #4ade80 100%);
+  box-shadow: 0 8px 32px rgba(22, 163, 74, 0.3);
+}
+
+.light .financial-card-orange {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  box-shadow: 0 8px 32px rgba(249, 115, 22, 0.3);
+}
+
+.light .financial-card-purple {
+  background: linear-gradient(135deg, #8b5cf6 0%, #c084fc 100%);
+  box-shadow: 0 8px 32px rgba(139, 92, 246, 0.3);
+}
+
+/* Pill-shaped elements */
+.cred-pill {
+  border-radius: 9999px;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+/* Status indicators */
+.status-dot {
   width: 8px;
   height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: hsl(0 0% 96%);
-  border-radius: 10px;
-}
-::-webkit-scrollbar-thumb {
-  background: hsl(120 100% 20% / 0.3);
-  border-radius: 10px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: hsl(120 100% 20% / 0.5);
+  border-radius: 50%;
+  display: inline-block;
 }
 
-/* Enhanced card styling for both themes */
-.card-enhanced {
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-  border: 1px solid hsl(var(--border));
-  transition: all 0.2s ease-in-out;
-}
-
-.card-enhanced:hover {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  transform: translateY(-1px);
-}
-
-.dark .card-enhanced {
-  background: hsl(0 0% 7%);
-  border: 1px solid hsl(0 0% 15%);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
-}
-
-.dark .card-enhanced:hover {
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
-}
-
-/* Backdrop blur enhancement */
-.backdrop-blur-enhanced {
-  backdrop-filter: blur(20px);
-  background: rgba(255, 255, 255, 0.8);
-  border-top: 1px solid hsl(var(--border));
-}
-
-.dark .backdrop-blur-enhanced {
-  backdrop-filter: blur(20px);
-  background: rgba(10, 10, 10, 0.8);
-  border-top: 1px solid hsl(0 0% 15%);
-}
-
-/* Premium glass effect */
+/* Glassmorphism effect for both themes */
 .glass-effect {
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.light .glass-effect {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 .dark .glass-effect {
-  background: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(10px);
+  background: rgba(0, 0, 0, 0.3);
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Enhanced input styling */
-.input-enhanced {
-  background: hsl(var(--input));
-  border: 1px solid hsl(var(--border));
-  transition: all 0.2s ease-in-out;
+/* Enhanced scrollbar for both themes */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-.input-enhanced:focus {
-  border-color: hsl(120 100% 20%);
-  box-shadow: 0 0 0 3px hsl(120 100% 20% / 0.1);
+::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+  border-radius: 10px;
 }
 
-.dark .input-enhanced:focus {
-  box-shadow: 0 0 0 3px hsl(120 100% 20% / 0.2);
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Notification banner styling for both themes */
+.notification-banner {
+  border-radius: 1rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  transition: all 0.3s ease;
+}
+
+.light .notification-banner {
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.08) 0%, rgba(34, 197, 94, 0.04) 100%);
+  border: 1px solid rgba(34, 197, 94, 0.15);
+}
+
+.dark .notification-banner {
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.15) 0%, rgba(34, 197, 94, 0.08) 100%);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+/* Bottom navigation enhancement for both themes */
+.bottom-nav {
+  backdrop-filter: blur(20px);
+  border-top: 1px solid hsl(var(--border));
+  transition: all 0.3s ease;
+}
+
+.light .bottom-nav {
+  background: rgba(255, 255, 255, 0.95);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.dark .bottom-nav {
+  background: rgba(0, 0, 0, 0.95);
+  border-top: 1px solid hsl(0 0% 12%);
+}
+
+/* Circular icon containers for both themes */
+.circular-icon {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary)) 100%);
+  color: white;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.light .circular-icon {
+  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  box-shadow: 0 4px 16px rgba(22, 163, 74, 0.2);
+}
+
+.dark .circular-icon {
+  background: linear-gradient(135deg, #22c55e 0%, #4ade80 100%);
+  box-shadow: 0 4px 16px rgba(34, 197, 94, 0.3);
+}
+
+.circular-icon:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+}
+
+.light .circular-icon:hover {
+  box-shadow: 0 6px 24px rgba(22, 163, 74, 0.25);
+}
+
+.dark .circular-icon:hover {
+  box-shadow: 0 6px 24px rgba(34, 197, 94, 0.4);
+}
+
+/* Typography enhancements */
+.cred-heading {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.cred-subheading {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Amount display styling */
+.amount-display {
+  font-family: "SF Mono", "Monaco", "Inconsolata", "Roboto Mono", monospace;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Button enhancements for both themes */
+.cred-button {
+  border-radius: 0.75rem;
+  font-weight: 600;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.light .cred-button {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.dark .cred-button {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.cred-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.light .cred-button:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.dark .cred-button:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+/* Progress bar styling for both themes */
+.cred-progress {
+  background: hsl(var(--muted));
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.cred-progress > div {
+  background: linear-gradient(90deg, hsl(var(--primary)) 0%, hsl(var(--primary)) 100%);
+  border-radius: 9999px;
+  transition: width 0.5s ease;
+}
+
+.light .cred-progress > div {
+  background: linear-gradient(90deg, #16a34a 0%, #22c55e 100%);
+}
+
+.dark .cred-progress > div {
+  background: linear-gradient(90deg, #22c55e 0%, #4ade80 100%);
+}
+
+/* Light theme specific enhancements */
+.light {
+  /* Enhanced light mode styling */
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.light .financial-card:hover {
+  transform: translateY(-4px);
+}
+
+.light .financial-card-blue:hover {
+  box-shadow: 0 12px 48px rgba(37, 99, 235, 0.4);
+}
+
+.light .financial-card-green:hover {
+  box-shadow: 0 12px 48px rgba(22, 163, 74, 0.4);
+}
+
+.light .financial-card-orange:hover {
+  box-shadow: 0 12px 48px rgba(249, 115, 22, 0.4);
+}
+
+.light .financial-card-purple:hover {
+  box-shadow: 0 12px 48px rgba(139, 92, 246, 0.4);
+}
+
+/* Enhanced card interactions for light theme */
+.light .cred-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.light .cred-card:hover {
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
+  border-color: #cbd5e1;
 }

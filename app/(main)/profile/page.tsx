@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { User, Mail, Calendar, Settings, Shield, Smartphone } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { ThemeToggle } from "@/components/theme-toggle-button"
 
 interface UserProfile {
   full_name: string | null
@@ -88,14 +89,17 @@ export default function ProfilePage() {
     <div className="container mx-auto p-6 max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Profile</h1>
-        <Button variant="outline" size="sm">
-          <Settings className="h-4 w-4 mr-2" />
-          Edit Profile
-        </Button>
+        <div className="space-x-2 flex items-center">
+          <Button variant="outline" size="sm">
+            <Settings className="h-4 w-4 mr-2" />
+            Edit Profile
+          </Button>
+          <ThemeToggle />
+        </div>
       </div>
 
       {/* Profile Overview Card */}
-      <Card>
+      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <div className="flex items-center space-x-4">
             <Avatar className="h-20 w-20">
@@ -121,7 +125,7 @@ export default function ProfilePage() {
       </Card>
 
       {/* Account Information */}
-      <Card>
+      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <CardTitle className="flex items-center">
             <User className="h-5 w-5 mr-2" />
@@ -156,7 +160,7 @@ export default function ProfilePage() {
       </Card>
 
       {/* Security & Privacy */}
-      <Card>
+      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <CardTitle className="flex items-center">
             <Shield className="h-5 w-5 mr-2" />
@@ -199,7 +203,7 @@ export default function ProfilePage() {
       </Card>
 
       {/* Connected Services */}
-      <Card>
+      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <CardTitle>Connected Services</CardTitle>
           <CardDescription>Manage your connected accounts and integrations</CardDescription>

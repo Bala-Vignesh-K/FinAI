@@ -16,8 +16,8 @@ export function BottomNavbar() {
   const pathname = usePathname()
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background/80 backdrop-blur-md dark:backdrop-blur-enhanced">
-      <div className="mx-auto flex h-16 max-w-md items-center justify-around px-2">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bottom-nav">
+      <div className="mx-auto flex h-20 max-w-md items-center justify-around px-4">
         {navItems.map((item) => {
           const isActive = pathname === item.href || (pathname.startsWith(item.href) && item.href !== "/dashboard")
           return (
@@ -25,11 +25,15 @@ export function BottomNavbar() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center space-y-1 p-2 rounded-md transition-colors",
-                isActive ? "text-[#036704] dark:text-[#036704]" : "text-muted-foreground hover:text-foreground",
+                "flex flex-col items-center justify-center space-y-1 p-3 rounded-xl transition-all duration-200",
+                isActive
+                  ? "bg-green-500/10 text-green-600 dark:text-green-400"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
               )}
             >
-              <item.icon className="h-6 w-6" />
+              <div className={cn("p-2 rounded-full transition-all duration-200", isActive ? "bg-green-500/20" : "")}>
+                <item.icon className="h-5 w-5" />
+              </div>
               <span className="text-xs font-medium">{item.label}</span>
             </Link>
           )
