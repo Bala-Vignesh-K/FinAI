@@ -31,9 +31,16 @@ import { useTheme } from "next-themes"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 
+interface UserProfile {
+  full_name: string | null
+  email: string | null
+}
+
 export default function ProfilePage() {
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
+  const [userProfile, setUserProfile] = useState<UserProfile>({ full_name: null, email: null })
+  const [loading, setLoading] = useState(true)
   const router = useRouter()
   const supabase = createClient()
 
@@ -41,6 +48,36 @@ export default function ProfilePage() {
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+
+        if (user) {
+          // Get user profile from user_profiles table
+          const { data: profile } = await supabase
+            .from("user_profiles")
+            .select("full_name")
+            .eq("user_id", user.id)
+            .single()
+
+          setUserProfile({
+            full_name: profile?.full_name || null,
+            email: user.email || null,
+          })
+        }
+      } catch (error) {
+        console.error("Error fetching user profile:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchUserProfile()
+  }, [supabase])
 
   const toggleTheme = () => {
     console.log("Current theme:", theme) // Debug log
@@ -61,6 +98,16 @@ export default function ProfilePage() {
       // Fallback: redirect anyway
       router.push("/onboarding/step-1")
     }
+  }
+
+  const getInitials = (name: string | null) => {
+    if (!name) return "U"
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
   }
 
   if (!mounted) {
@@ -90,11 +137,13 @@ export default function ProfilePage() {
               <Avatar className="h-24 w-24 shadow-lg">
                 <AvatarImage src="/placeholder.svg?height=96&width=96" alt="Profile" />
                 <AvatarFallback className="bg-[#036704] text-white text-2xl">
-                  <UserCircle className="h-12 w-12" />
+                  {loading ? <UserCircle className="h-12 w-12" /> : getInitials(userProfile.full_name)}
                 </AvatarFallback>
               </Avatar>
             </div>
-            <CardTitle className="text-2xl font-bold">Rahul Sharma</CardTitle>
+            <CardTitle className="text-2xl font-bold">
+              {loading ? "Loading..." : userProfile.full_name || "User"}
+            </CardTitle>
             <CardDescription className="font-medium">Premium Member</CardDescription>
             <Badge className="w-fit mx-auto mt-2 bg-[#036704] hover:bg-[#025a03] shadow-sm">Verified Account</Badge>
           </CardHeader>
@@ -114,7 +163,12 @@ export default function ProfilePage() {
                 <Label htmlFor="fullName" className="font-medium">
                   Full Name
                 </Label>
-                <Input id="fullName" value="Rahul Sharma" readOnly className="input-enhanced" />
+                <Input
+                  id="fullName"
+                  value={loading ? "Loading..." : userProfile.full_name || "Not provided"}
+                  readOnly
+                  className="input-enhanced"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email" className="font-medium">
@@ -122,7 +176,12 @@ export default function ProfilePage() {
                 </Label>
                 <div className="flex items-center space-x-2">
                   <Mail className="h-4 w-4 text-muted-foreground" />
-                  <Input id="email" value="rahul.sharma@email.com" readOnly className="input-enhanced" />
+                  <Input
+                    id="email"
+                    value={loading ? "Loading..." : userProfile.email || "Not provided"}
+                    readOnly
+                    className="input-enhanced"
+                  />
                 </div>
               </div>
               <div className="space-y-2">

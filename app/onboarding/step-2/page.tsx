@@ -8,14 +8,15 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { ShieldCheck, DatabaseZap, AlertCircle, Mail, CheckCircle, ArrowLeft } from "lucide-react"
+import { ShieldCheck, DatabaseZap, AlertCircle, Mail, CheckCircle, ArrowLeft, User } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { checkUserGmailIntegration } from "./actions"
+import { checkUserGmailIntegration, saveUserProfile } from "./actions"
 import Link from "next/link"
 
 export default function EmailOTPPage() {
   const [email, setEmail] = useState("")
+  const [fullName, setFullName] = useState("")
   const [otp, setOtp] = useState("")
   const [step, setStep] = useState<"email" | "otp">("email")
   const [loading, setLoading] = useState(false)
@@ -66,6 +67,14 @@ export default function EmailOTPPage() {
       if (error) throw error
 
       if (data?.user) {
+        // Save user profile with full name
+        if (fullName.trim()) {
+          const { success: profileSuccess, error: profileError } = await saveUserProfile(fullName.trim())
+          if (!profileSuccess) {
+            console.error("Failed to save user profile:", profileError)
+          }
+        }
+
         // A user is considered "new" if their account was created in the last 60 seconds.
         const isNewUser = new Date().getTime() - new Date(data.user.created_at).getTime() < 60 * 1000
         console.log("User verification:", { isNewUser, userId: data.user.id, createdAt: data.user.created_at })
@@ -145,7 +154,7 @@ export default function EmailOTPPage() {
         </CardTitle>
         <CardDescription className="text-center">
           {step === "email"
-            ? "Enter your email to get started with secure authentication"
+            ? "Enter your details to get started with secure authentication"
             : `We've sent a 6-digit code to ${email}`}
         </CardDescription>
       </CardHeader>
@@ -166,6 +175,21 @@ export default function EmailOTPPage() {
 
         {step === "email" ? (
           <form onSubmit={handleSendOTP} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="fullName">Full Name</Label>
+              <div className="relative">
+                <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="fullName"
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                  className="input-enhanced pl-10"
+                />
+              </div>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email Address</Label>
               <div className="relative">

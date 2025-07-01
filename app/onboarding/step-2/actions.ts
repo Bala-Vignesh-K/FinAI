@@ -43,3 +43,41 @@ export async function checkUserGmailIntegration() {
     return { hasGmail: false, error: "Internal server error" }
   }
 }
+
+export async function saveUserProfile(fullName: string) {
+  try {
+    const supabase = createClient()
+
+    // Get the current user
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
+
+    if (userError || !user) {
+      console.error("Error getting user:", userError)
+      return { success: false, error: "User not authenticated" }
+    }
+
+    // Insert or update user profile
+    const { error: profileError } = await supabase.from("user_profiles").upsert(
+      {
+        user_id: user.id,
+        full_name: fullName,
+      },
+      {
+        onConflict: "user_id",
+      },
+    )
+
+    if (profileError) {
+      console.error("Error saving user profile:", profileError)
+      return { success: false, error: "Failed to save profile" }
+    }
+
+    return { success: true, error: null }
+  } catch (error) {
+    console.error("Error in saveUserProfile:", error)
+    return { success: false, error: "Internal server error" }
+  }
+}
