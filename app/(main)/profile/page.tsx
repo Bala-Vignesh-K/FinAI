@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { User, Mail, Calendar, Settings, Shield, Smartphone } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
+import { useRouter } from "next/navigation"
 
 interface UserProfile {
   full_name: string | null
@@ -20,6 +21,17 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
+
+  const router = useRouter()
+
+  const handleSignOut = async () => {
+    try {
+      await supabase.auth.signOut()
+      router.push("/onboarding/step-1")
+    } catch (error) {
+      console.error("Error signing out:", error)
+    }
+  }
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -197,6 +209,16 @@ export default function ProfilePage() {
             </div>
             <Button variant="outline" size="sm">
               Export
+            </Button>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Sign Out</p>
+              <p className="text-sm text-muted-foreground">Sign out of your FinAI account</p>
+            </div>
+            <Button variant="destructive" size="sm" onClick={handleSignOut}>
+              Sign Out
             </Button>
           </div>
         </CardContent>
