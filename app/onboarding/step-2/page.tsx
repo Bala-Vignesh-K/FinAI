@@ -68,26 +68,33 @@ export default function EmailOTPPage() {
       if (data?.user) {
         // A user is considered "new" if their account was created in the last 60 seconds.
         const isNewUser = new Date().getTime() - new Date(data.user.created_at).getTime() < 60 * 1000
+        console.log("User verification:", { isNewUser, userId: data.user.id, createdAt: data.user.created_at })
 
         if (isNewUser) {
           // New user: continue with the standard onboarding flow.
+          console.log("New user detected, continuing to step 3")
           router.push("/onboarding/step-3")
         } else {
           // Existing user: check if they have already connected Gmail.
+          console.log("Existing user detected, checking Gmail integration")
           const { hasGmail, error: checkError } = await checkUserGmailIntegration()
+          console.log("Gmail integration check result:", { hasGmail, error: checkError })
 
           if (checkError) {
             // If the check fails, default to the Gmail page to be safe.
-            setError("Could not verify your account status. Please proceed.")
+            console.error("Gmail check error:", checkError)
+            setError("Could not verify your account status. Proceeding to Gmail connection step.")
             router.push("/onboarding/step-3")
             return
           }
 
           if (hasGmail) {
             // Existing user with Gmail connected: go straight to the dashboard.
+            console.log("User has Gmail connected, redirecting to dashboard")
             router.push("/dashboard")
           } else {
             // Existing user without Gmail: prompt them to connect.
+            console.log("User does not have Gmail connected, redirecting to step 3")
             router.push("/onboarding/step-3")
           }
         }
@@ -96,6 +103,7 @@ export default function EmailOTPPage() {
         throw new Error("Could not retrieve user session. Please try again.")
       }
     } catch (error: any) {
+      console.error("OTP verification error:", error)
       setError(error?.message || "Invalid verification code. Please try again.")
       setLoading(false) // Only set loading to false on error, as we navigate away on success.
     }

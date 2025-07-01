@@ -2,34 +2,44 @@
 
 import { createClient } from "@/lib/supabase/server"
 
-/**
- * Checks if the currently authenticated user has integrated their Gmail account.
- * This is a server-side function and is safe to use with RLS.
- * @returns An object indicating whether Gmail is connected and any potential error.
- */
 export async function checkUserGmailIntegration() {
-  const supabase = createClient()
+  try {
+    const supabase = createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+    // Get the current user
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
 
-  if (!user) {
-    return { hasGmail: false, error: "User not authenticated" }
+    if (userError || !user) {
+      console.error("Error getting user:", userError)
+      return { hasGmail: false, error: "User not authenticated" }
+    }
+
+    // Check if the user has Gmail credentials in the user_credentials table
+    const { data: credentials, error: credentialsError } = await supabase
+      .from("user_credentials")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("provider", "gmail")
+      .single()
+
+    if (credentialsError && credentialsError.code !== "PGRST116") {
+      // PGRST116 is "no rows returned" error
+      console.error("Error checking Gmail credentials:", credentialsError)
+      return { hasGmail: false, error: "Failed to check Gmail integration" }
+    }
+
+    // Return true if credentials exist and have a valid access_token
+    const hasGmail =
+      !!credentials && !!credentials.access_token && credentials.access_token !== "INVALID_TOKEN_NEEDS_REAUTH"
+
+    console.log("User Gmail integration check:", { userId: user.id, hasGmail })
+
+    return { hasGmail, error: null }
+  } catch (error) {
+    console.error("Error in checkUserGmailIntegration:", error)
+    return { hasGmail: false, error: "Internal server error" }
   }
-
-  // Query the user_credentials table to see if a 'gmail' record exists
-  const { data, error } = await supabase
-    .from("user_credentials")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("provider", "gmail")
-    .maybeSingle()
-
-  if (error) {
-    console.error("Error checking user credentials:", error)
-    return { hasGmail: false, error: "Database query failed" }
-  }
-
-  return { hasGmail: !!data, error: null }
 }
