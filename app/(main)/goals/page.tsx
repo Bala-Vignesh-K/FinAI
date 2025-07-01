@@ -1,37 +1,126 @@
+"use client"
+
+import type React from "react"
+
+import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Award, Car, HomeIcon, Plus, TrendingUp } from "lucide-react"
+import { Award, Car, HomeIcon, Plus, TrendingUp, PiggyBank } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
+import { createClient } from "@/lib/supabase/client"
 
-const goalsData = [
-  {
-    name: "New Car Fund",
-    current: 75000,
-    target: 200000,
-    icon: <Car className="text-blue-400" />,
-    progress: 37.5,
-    cardType: "financial-card-blue",
-  },
-  {
-    name: "Downpayment for House",
-    current: 350000,
-    target: 1000000,
-    icon: <HomeIcon className="text-green-400" />,
-    progress: 35,
-    cardType: "financial-card-green",
-  },
-  {
-    name: "Higher Education",
-    current: 120000,
-    target: 500000,
-    icon: <Award className="text-purple-400" />,
-    progress: 24,
-    cardType: "financial-card-purple",
-  },
+interface Goal {
+  id: string
+  name: string
+  current_amount: number
+  target_amount: number
+  icon: React.ReactNode
+  card_type: string
+  progress: number
+}
+
+interface ChatMessage {
+  id: string
+  text: string
+  sender: "user" | "ai"
+}
+
+const goalVisuals = [
+  { icon: <Car className="text-blue-400" />, card_type: "financial-card-blue" },
+  { icon: <HomeIcon className="text-green-400" />, card_type: "financial-card-green" },
+  { icon: <Award className="text-purple-400" />, card_type: "financial-card-purple" },
+  { icon: <PiggyBank className="text-orange-400" />, card_type: "financial-card-orange" },
 ]
 
 export default function GoalsPage() {
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: "initial",
+      text: "Hello! I'm your Goals AI. Tell me about a new financial goal you'd like to set up, or ask about your existing ones.",
+      sender: "ai",
+    },
+  ])
+  const [isChatLoading, setIsChatLoading] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
+  const supabase = createClient()
+
+  const fetchGoals = async (currentUserId: string) => {
+    const { data, error } = await supabase
+      .from("goals")
+      .select("*")
+      .eq("user_id", currentUserId)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("Error fetching goals:", error)
+      return
+    }
+
+    const mappedGoals: Goal[] = data.map((goal, index) => ({
+      id: goal.id,
+      name: goal.name,
+      current_amount: goal.current_amount,
+      target_amount: goal.target_amount,
+      progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
+      ...goalVisuals[index % goalVisuals.length], // Cycle through visuals
+    }))
+    setGoals(mappedGoals)
+  }
+
+  useEffect(() => {
+    const setupPage = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (user) {
+        setUserId(user.id)
+        fetchGoals(user.id)
+      }
+    }
+    setupPage()
+  }, [supabase])
+
+  const handleChatSubmit = async (message: string) => {
+    if (!userId || isChatLoading) return
+
+    setIsChatLoading(true)
+    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
+    setMessages((prev) => [...prev, userMessage])
+
+    try {
+      const response = await fetch("https://finapp-j49d.onrender.com/goal_chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, message: message }),
+      })
+
+      if (!response.ok) throw new Error("API request failed")
+
+      const data = await response.json()
+      const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
+      setMessages((prev) => [...prev, aiReply])
+
+      // Refresh goals list to show any new goals
+      await fetchGoals(userId)
+    } catch (error) {
+      console.error("Error in goal chat:", error)
+      const errorMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        text: "Sorry, I couldn't process that. Please try again.",
+        sender: "ai",
+      }
+      setMessages((prev) => [...prev, errorMessage])
+    } finally {
+      setIsChatLoading(false)
+    }
+  }
+
+  const totalCurrent = goals.reduce((sum, goal) => sum + goal.current_amount, 0)
+  const totalTarget = goals.reduce((sum, goal) => sum + goal.target_amount, 0)
+  const totalProgress = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0
+
   return (
     <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)]">
       {/* Header */}
@@ -53,12 +142,14 @@ export default function GoalsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Total Progress</p>
-                <p className="text-2xl font-bold amount-display">₹5,45,000</p>
-                <p className="text-xs text-muted-foreground">of ₹17,00,000 target</p>
+                <p className="text-2xl font-bold amount-display">₹{totalCurrent.toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground">of ₹{totalTarget.toLocaleString()} target</p>
               </div>
               <div className="flex items-center space-x-2">
                 <TrendingUp className="h-5 w-5 text-green-500" />
-                <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">32% Complete</Badge>
+                <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">
+                  {totalProgress.toFixed(0)}% Complete
+                </Badge>
               </div>
             </div>
           </CardContent>
@@ -67,19 +158,19 @@ export default function GoalsPage() {
 
       {/* Goals List */}
       <div className="space-y-4 overflow-y-auto flex-grow mb-4">
-        {goalsData.map((goal, idx) => (
-          <div key={idx} className={`financial-card ${goal.cardType}`}>
+        {goals.map((goal) => (
+          <div key={goal.id} className={`financial-card ${goal.card_type}`}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center space-x-3">
                 <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
                 <div>
                   <h3 className="text-white font-semibold">{goal.name}</h3>
                   <p className="text-white/70 text-sm">
-                    ₹{goal.current.toLocaleString()} of ₹{goal.target.toLocaleString()}
+                    ₹{goal.current_amount.toLocaleString()} of ₹{goal.target_amount.toLocaleString()}
                   </p>
                 </div>
               </div>
-              <Badge className="bg-white/20 text-white border-0">{goal.progress}%</Badge>
+              <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
             </div>
 
             <div className="mb-4">
@@ -92,7 +183,9 @@ export default function GoalsPage() {
             </div>
 
             <div className="flex items-center justify-between">
-              <p className="text-white/70 text-xs">₹{(goal.target - goal.current).toLocaleString()} remaining</p>
+              <p className="text-white/70 text-xs">
+                ₹{(goal.target_amount - goal.current_amount).toLocaleString()} remaining
+              </p>
               <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
                 Add Money
               </Button>
@@ -103,7 +196,12 @@ export default function GoalsPage() {
 
       {/* Chatbox */}
       <div className="h-[300px] md:h-[400px] sticky bottom-[5rem] left-0 right-0">
-        <Chatbox placeholder="Chat about your goals..." />
+        <Chatbox
+          messages={messages}
+          onSendMessage={handleChatSubmit}
+          isLoading={isChatLoading}
+          placeholder="e.g., 'I want to save for a new phone'"
+        />
       </div>
     </div>
   )
