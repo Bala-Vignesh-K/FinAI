@@ -6,18 +6,15 @@ export async function checkUserGmailIntegration() {
   try {
     const supabase = createClient()
 
-    // Get the current user
     const {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser()
 
     if (userError || !user) {
-      console.error("Error getting user:", userError)
       return { hasGmail: false, error: "User not authenticated" }
     }
 
-    // Check if the user has Gmail credentials in the user_credentials table
     const { data: credentials, error: credentialsError } = await supabase
       .from("user_credentials")
       .select("*")
@@ -25,22 +22,21 @@ export async function checkUserGmailIntegration() {
       .eq("provider", "gmail")
       .single()
 
-    if (credentialsError && credentialsError.code !== "PGRST116") {
-      // PGRST116 is "no rows returned" error
-      console.error("Error checking Gmail credentials:", credentialsError)
-      return { hasGmail: false, error: "Failed to check Gmail integration" }
+    if (credentialsError) {
+      // If no credentials found, that's not an error - just means no Gmail integration
+      if (credentialsError.code === "PGRST116") {
+        return { hasGmail: false, error: null }
+      }
+      return { hasGmail: false, error: credentialsError.message }
     }
 
-    // Return true if credentials exist and have a valid access_token
-    const hasGmail =
-      !!credentials && !!credentials.access_token && credentials.access_token !== "INVALID_TOKEN_NEEDS_REAUTH"
+    // Check if credentials are valid (not marked as invalid)
+    const hasValidGmail =
+      credentials && credentials.access_token && credentials.access_token !== "INVALID_TOKEN_NEEDS_REAUTH"
 
-    console.log("User Gmail integration check:", { userId: user.id, hasGmail })
-
-    return { hasGmail, error: null }
-  } catch (error) {
-    console.error("Error in checkUserGmailIntegration:", error)
-    return { hasGmail: false, error: "Internal server error" }
+    return { hasGmail: hasValidGmail, error: null }
+  } catch (error: any) {
+    return { hasGmail: false, error: error.message }
   }
 }
 
@@ -48,36 +44,28 @@ export async function saveUserProfile(fullName: string) {
   try {
     const supabase = createClient()
 
-    // Get the current user
     const {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser()
 
     if (userError || !user) {
-      console.error("Error getting user:", userError)
       return { success: false, error: "User not authenticated" }
     }
 
     // Insert or update user profile
-    const { error: profileError } = await supabase.from("user_profiles").upsert(
-      {
-        user_id: user.id,
-        full_name: fullName,
-      },
-      {
-        onConflict: "user_id",
-      },
-    )
+    const { error: profileError } = await supabase.from("user_profiles").upsert({
+      user_id: user.id,
+      full_name: fullName,
+      updated_at: new Date().toISOString(),
+    })
 
     if (profileError) {
-      console.error("Error saving user profile:", profileError)
-      return { success: false, error: "Failed to save profile" }
+      return { success: false, error: profileError.message }
     }
 
     return { success: true, error: null }
-  } catch (error) {
-    console.error("Error in saveUserProfile:", error)
-    return { success: false, error: "Internal server error" }
+  } catch (error: any) {
+    return { success: false, error: error.message }
   }
 }
