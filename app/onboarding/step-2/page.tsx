@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { ShieldCheck, DatabaseZap, AlertCircle, Mail, CheckCircle } from "lucide-react"
+import { ShieldCheck, DatabaseZap, AlertCircle, Mail, CheckCircle, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { checkUserGmailIntegration } from "./actions"
+import Link from "next/link"
 
 export default function EmailOTPPage() {
   const [email, setEmail] = useState("")
@@ -125,7 +126,12 @@ export default function EmailOTPPage() {
 
   return (
     <Card className="w-full">
-      <CardHeader>
+      <CardHeader className="relative">
+        <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4 h-8 w-8">
+          <Link href="/onboarding/step-1">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        </Button>
         <CardTitle className="text-center text-2xl font-bold">
           {step === "email" ? "Welcome to FinAI!" : "Verify Your Email"}
         </CardTitle>

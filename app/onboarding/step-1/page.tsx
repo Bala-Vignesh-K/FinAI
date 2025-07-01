@@ -1,51 +1,57 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { ListChecks, Target, Zap } from "lucide-react"
-import Link from "next/link"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { HeroIllustration } from "@/components/onboarding/hero-illustration"
+import Link from "next/link"
 
 export default function WelcomePage() {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle className="text-center text-2xl font-bold text-money-green-600 dark:text-money-green-400">
-          Welcome to FinAI!
+        <CardTitle className="text-center text-3xl font-bold text-money-green-600 dark:text-money-green-400">
+          Welcome to FinAI
         </CardTitle>
-        <p className="text-center text-muted-foreground">Your smart financial companion.</p>
+        <CardDescription className="text-center text-lg">
+          Your AI-powered financial companion for smarter money management
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        <HeroIllustration />
-        <ul className="space-y-3 text-foreground">
-          {[
-            {
-              icon: <ListChecks className="h-5 w-5 text-money-green-500" />,
-              text: "360° money view: See all your finances in one place.",
-            },
-            {
-              icon: <Target className="h-5 w-5 text-money-green-500" />,
-              text: "Personal roadmap: Achieve your financial goals faster.",
-            },
-            {
-              icon: <Zap className="h-5 w-5 text-money-green-500" />,
-              text: "Gentle nudges: Stay on track with smart reminders.",
-            },
-          ].map((item, index) => (
-            <li key={index} className="flex items-start space-x-3">
-              {item.icon}
-              <span>{item.text}</span>
-            </li>
-          ))}
-        </ul>
+      <CardContent className="space-y-8">
+        <div className="flex justify-center">
+          <HeroIllustration />
+        </div>
+
+        <div className="space-y-4 text-center">
+          <h3 className="text-xl font-semibold">Get Started in Minutes</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-muted-foreground">
+            <div className="space-y-2">
+              <div className="w-8 h-8 bg-money-green-100 dark:bg-money-green-900 rounded-full flex items-center justify-center mx-auto">
+                <span className="text-money-green-600 dark:text-money-green-400 font-semibold">1</span>
+              </div>
+              <p>Verify your email</p>
+            </div>
+            <div className="space-y-2">
+              <div className="w-8 h-8 bg-money-green-100 dark:bg-money-green-900 rounded-full flex items-center justify-center mx-auto">
+                <span className="text-money-green-600 dark:text-money-green-400 font-semibold">2</span>
+              </div>
+              <p>Connect your Gmail</p>
+            </div>
+            <div className="space-y-2">
+              <div className="w-8 h-8 bg-money-green-100 dark:bg-money-green-900 rounded-full flex items-center justify-center mx-auto">
+                <span className="text-money-green-600 dark:text-money-green-400 font-semibold">3</span>
+              </div>
+              <p>Start tracking finances</p>
+            </div>
+          </div>
+        </div>
+
+        <Button asChild className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
+          <Link href="/onboarding/step-2">Get Started</Link>
+        </Button>
+
         <OnboardingStepper currentStep={1} totalSteps={5} />
       </CardContent>
-      <CardFooter>
-        <Button asChild className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
-          <Link href="/onboarding/step-2">Continue</Link>
-        </Button>
-      </CardFooter>
     </Card>
   )
 }
