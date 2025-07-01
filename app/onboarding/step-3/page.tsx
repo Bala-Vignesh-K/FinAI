@@ -44,10 +44,15 @@ export default function GmailIntegrationPage() {
       }
     }
 
-    // Check if we just came back from OAuth
-    const success = searchParams.get("success")
-    if (success === "true") {
+    // Check for OAuth callback parameters
+    const successParam = searchParams.get("success")
+    const errorParam = searchParams.get("error")
+
+    if (successParam === "connected") {
       setIsConnected(true)
+      setLoading(false)
+    } else if (errorParam) {
+      setError("Failed to connect Gmail. Please try again.")
       setLoading(false)
     } else {
       checkGmailConnection()
@@ -173,11 +178,7 @@ export default function GmailIntegrationPage() {
               Skip for Now
             </Button>
           )}
-          <Button
-            onClick={handleContinue}
-            className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white"
-            disabled={!isConnected}
-          >
+          <Button onClick={handleContinue} className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white">
             Continue
           </Button>
         </div>
