@@ -25,8 +25,8 @@ export default function AllSetPage() {
         const { data: profile } = await supabase.from("user_profiles").select("user_id").eq("user_id", user.id).single()
 
         if (profile) {
-          // Make POST request to extract emails (don't await)
-          fetch(`https://finapp-j49d.onrender.com/extract_emails/${profile.user_id}`, {
+          // Make POST request to extract emails via our API route (don't await)
+          fetch("/api/extract-emails", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

@@ -90,7 +90,7 @@ export default function GoalsPage() {
     setMessages((prev) => [...prev, userMessage])
 
     try {
-      const response = await fetch("https://finapp-j49d.onrender.com/goal_chat", {
+      const response = await fetch("/api/goal-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId, message: message }),
