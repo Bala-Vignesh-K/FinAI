@@ -1,10 +1,14 @@
+"use client"
+
+import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Gift } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
+import { createClient } from "@/lib/supabase/client"
 
-// Sample Data
+// Sample Data for account balances (keeping as is)
 const accountBalances = [
   {
     name: "Savings Account",
@@ -31,18 +35,77 @@ const userGoals = [
   { name: "Emergency Fund", progress: 80, target: "₹2,00,000", icon: <Target className="text-orange-400" /> },
 ]
 
-const recentSpends = [
-  { name: "Zomato Order", amount: "₹450", category: "Food", icon: <ArrowDownCircle className="text-red-400" /> },
-  { name: "Salary Credit", amount: "₹75,000", category: "Income", icon: <ArrowUpCircle className="text-green-400" /> },
-  {
-    name: "Myntra Shopping",
-    amount: "₹2,500",
-    category: "Shopping",
-    icon: <ArrowDownCircle className="text-red-400" />,
-  },
-]
+interface RecentExpense {
+  id: string
+  category: string
+  amount: number
+  direction: "debit" | "credit"
+  account_last4?: string
+  card_last4?: string
+  created_at: string
+}
 
 export default function DashboardPage() {
+  const [recentExpenses, setRecentExpenses] = useState<RecentExpense[]>([])
+  const [userId, setUserId] = useState<string | null>(null)
+  const supabase = createClient()
+
+  const fetchRecentExpenses = async (currentUserId: string) => {
+    const { data, error } = await supabase
+      .from("expenses")
+      .select("id, category, amount, direction, account_last4, card_last4, created_at")
+      .eq("user_id", currentUserId)
+      .order("created_at", { ascending: false })
+      .limit(4)
+
+    if (error) {
+      console.error("Error fetching recent expenses:", error)
+      return
+    }
+
+    if (data) {
+      setRecentExpenses(data)
+    }
+  }
+
+  useEffect(() => {
+    const setupPage = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (user) {
+        setUserId(user.id)
+        fetchRecentExpenses(user.id)
+      }
+    }
+    setupPage()
+  }, [supabase])
+
+  const formatTimeAgo = (dateString: string) => {
+    const now = new Date()
+    const expenseDate = new Date(dateString)
+    const diffInMinutes = Math.floor((now.getTime() - expenseDate.getTime()) / (1000 * 60))
+
+    if (diffInMinutes < 60) {
+      return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
+    } else if (diffInMinutes < 1440) {
+      const hours = Math.floor(diffInMinutes / 60)
+      return `${hours}h ago`
+    } else {
+      const days = Math.floor(diffInMinutes / 1440)
+      return `${days}d ago`
+    }
+  }
+
+  const getAccountInfo = (expense: RecentExpense) => {
+    if (expense.account_last4) {
+      return `Account •••• ${expense.account_last4}`
+    } else if (expense.card_last4) {
+      return `Card •••• ${expense.card_last4}`
+    }
+    return ""
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <DashboardHeader />
@@ -145,28 +208,42 @@ export default function DashboardPage() {
 
           <Card className="cred-card">
             <CardContent className="p-4 space-y-3">
-              {recentSpends.map((spend, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-background rounded-lg shadow-sm">{spend.icon}</div>
-                    <div>
-                      <p className="font-semibold text-sm">{spend.name}</p>
-                      <p className="text-xs text-muted-foreground">{spend.category}</p>
+              {recentExpenses.length > 0 ? (
+                recentExpenses.map((expense) => (
+                  <div
+                    key={expense.id}
+                    className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="p-2 bg-background rounded-lg shadow-sm">
+                        {expense.direction === "credit" ? (
+                          <ArrowUpCircle className="h-4 w-4 text-green-400" />
+                        ) : (
+                          <ArrowDownCircle className="h-4 w-4 text-red-400" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-semibold text-sm">{expense.category}</p>
+                        <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p
+                        className={`font-bold amount-display ${
+                          expense.direction === "credit" ? "text-green-500" : "text-red-500"
+                        }`}
+                      >
+                        ₹{expense.amount.toLocaleString()}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p
-                      className={`font-bold amount-display ${spend.category === "Income" ? "text-green-500" : "text-red-500"}`}
-                    >
-                      {spend.amount}
-                    </p>
-                    <p className="text-xs text-muted-foreground">just now</p>
-                  </div>
+                ))
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p className="text-sm">No recent transactions found</p>
                 </div>
-              ))}
+              )}
             </CardContent>
           </Card>
         </div>
