@@ -33,15 +33,15 @@ const goalVisuals = [
   { icon: <PiggyBank className="text-orange-400" />, card_type: "financial-card-orange" },
 ]
 
+const initialMessage: ChatMessage = {
+  id: "initial",
+  text: "Hello! I'm your Goals AI. Tell me about a new financial goal you'd like to set up, or ask about your existing ones.",
+  sender: "ai",
+}
+
 export default function GoalsPage() {
   const [goals, setGoals] = useState<Goal[]>([])
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "initial",
-      text: "Hello! I'm your Goals AI. Tell me about a new financial goal you'd like to set up, or ask about your existing ones.",
-      sender: "ai",
-    },
-  ])
+  const [messages, setMessages] = useState<ChatMessage[]>([initialMessage])
   const [isChatLoading, setIsChatLoading] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const supabase = createClient()
@@ -69,6 +69,43 @@ export default function GoalsPage() {
     setGoals(mappedGoals)
   }
 
+  const fetchChatHistory = async (currentUserId: string) => {
+    const { data, error } = await supabase
+      .from("user_message_pairs")
+      .select("user_message, agent_message, created_at")
+      .eq("user_id", currentUserId)
+      .eq("agent", "Goal Tracker")
+      .order("created_at", { ascending: false })
+      .limit(5) // Fetch last 5 pairs for 10 messages
+
+    if (error) {
+      console.error("Error fetching chat history:", error)
+      return
+    }
+
+    if (data && data.length > 0) {
+      const chatHistory: ChatMessage[] = []
+      // Reverse to get chronological order
+      data.reverse().forEach((pair) => {
+        if (pair.user_message) {
+          chatHistory.push({
+            id: `user-${pair.created_at}`,
+            text: pair.user_message,
+            sender: "user",
+          })
+        }
+        if (pair.agent_message) {
+          chatHistory.push({
+            id: `ai-${pair.created_at}`,
+            text: pair.agent_message,
+            sender: "ai",
+          })
+        }
+      })
+      setMessages(chatHistory)
+    }
+  }
+
   useEffect(() => {
     const setupPage = async () => {
       const {
@@ -77,6 +114,7 @@ export default function GoalsPage() {
       if (user) {
         setUserId(user.id)
         fetchGoals(user.id)
+        fetchChatHistory(user.id) // Fetch chat history
       }
     }
     setupPage()

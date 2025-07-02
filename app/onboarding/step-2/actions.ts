@@ -53,15 +53,41 @@ export async function saveUserProfile(fullName: string) {
       return { success: false, error: "User not authenticated" }
     }
 
-    // Insert or update user profile
-    const { error: profileError } = await supabase.from("user_profiles").upsert({
-      user_id: user.id,
-      full_name: fullName,
-      updated_at: new Date().toISOString(),
-    })
+    // Check if profile already exists
+    const { data: existingProfile, error: checkError } = await supabase
+      .from("user_profiles")
+      .select("id")
+      .eq("user_id", user.id)
+      .single()
 
-    if (profileError) {
-      return { success: false, error: profileError.message }
+    if (checkError && checkError.code !== "PGRST116") {
+      // PGRST116 means no rows found, which is expected for new users
+      return { success: false, error: checkError.message }
+    }
+
+    if (existingProfile) {
+      // Profile exists, update it
+      const { error: updateError } = await supabase
+        .from("user_profiles")
+        .update({
+          full_name: fullName,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", user.id)
+
+      if (updateError) {
+        return { success: false, error: updateError.message }
+      }
+    } else {
+      // Profile doesn't exist, insert new one
+      const { error: insertError } = await supabase.from("user_profiles").insert({
+        user_id: user.id,
+        full_name: fullName,
+      })
+
+      if (insertError) {
+        return { success: false, error: insertError.message }
+      }
     }
 
     return { success: true, error: null }

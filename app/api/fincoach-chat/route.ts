@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Accept: "application/json",
       },
       body: JSON.stringify({
         user_id,
@@ -26,31 +27,47 @@ export async function POST(request: NextRequest) {
     })
 
     console.log("Backend response status:", response.status)
+    console.log("Backend response headers:", Object.fromEntries(response.headers.entries()))
 
     if (!response.ok) {
       const errorText = await response.text()
       console.error("Backend API error:", errorText)
-      throw new Error(`Backend API responded with status: ${response.status} - ${errorText}`)
+
+      // Return a user-friendly error message instead of throwing
+      return NextResponse.json(
+        {
+          reply:
+            "I'm currently experiencing some technical difficulties. Please try again in a moment, or contact support if the issue persists.",
+        },
+        { status: 200 },
+      )
     }
 
     const data = await response.json()
     console.log("Backend response data:", data)
 
+    // Ensure the response has the expected format
+    if (!data.reply) {
+      console.error("Backend response missing 'reply' field:", data)
+      return NextResponse.json(
+        {
+          reply:
+            "I received your message but couldn't generate a proper response. Please try rephrasing your question.",
+        },
+        { status: 200 },
+      )
+    }
+
     return NextResponse.json(data)
   } catch (error) {
     console.error("Error in fincoach chat API:", error)
 
-    // Return a more specific error message
-    if (error instanceof Error) {
-      return NextResponse.json(
-        {
-          error: "Failed to process fincoach chat request",
-          details: error.message,
-        },
-        { status: 500 },
-      )
-    }
-
-    return NextResponse.json({ error: "Failed to process fincoach chat request" }, { status: 500 })
+    // Return a user-friendly error message instead of a 500 error
+    return NextResponse.json(
+      {
+        reply: "I'm having trouble processing your request right now. Please try again later.",
+      },
+      { status: 200 },
+    )
   }
 }

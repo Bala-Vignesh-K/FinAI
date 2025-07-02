@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Chatbox } from "@/components/main/chatbox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
-import { Bot, Target, BarChart3, Sparkles } from "lucide-react"
+import { Bot, Target, BarChart3, Sparkles, AlertTriangle } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 interface ChatMessage {
@@ -20,7 +20,13 @@ const quickActions = [
 ]
 
 export default function FinAIPage() {
-  const [generalMessages, setGeneralMessages] = useState<ChatMessage[]>([])
+  const [generalMessages, setGeneralMessages] = useState<ChatMessage[]>([
+    {
+      id: "initial",
+      text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
+      sender: "ai",
+    },
+  ])
   const [goalsMessages, setGoalsMessages] = useState<ChatMessage[]>([
     { id: "1", text: "Welcome to Goals AI! How can I help you plan your financial future?", sender: "ai" },
   ])
@@ -195,13 +201,29 @@ export default function FinAIPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="general" className="flex-grow">
-          <Chatbox
-            messages={generalMessages}
-            onSendMessage={handleGeneralChatSubmit}
-            isLoading={isGeneralLoading}
-            placeholder="Ask FinAI anything about your finances..."
-          />
+        <TabsContent value="general" className="flex-grow flex flex-col">
+          <div className="flex-grow">
+            <Chatbox
+              messages={generalMessages}
+              onSendMessage={handleGeneralChatSubmit}
+              isLoading={isGeneralLoading}
+              placeholder="Ask FinAI anything about your finances..."
+            />
+          </div>
+          {/* Disclaimer */}
+          <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
+            <div className="flex items-start space-x-2">
+              <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+              <div className="text-xs text-yellow-700 dark:text-yellow-300">
+                <p className="font-medium mb-1">Important Disclaimer</p>
+                <p>
+                  FinAI provides general financial education and guidance only. This is not personalized investment
+                  advice, tax advice, or professional financial planning. Always consult with qualified financial
+                  advisors for investment decisions and major financial planning.
+                </p>
+              </div>
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="goals" className="flex-grow">
