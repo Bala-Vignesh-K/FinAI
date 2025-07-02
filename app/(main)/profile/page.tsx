@@ -211,16 +211,6 @@ export default function ProfilePage() {
               Export
             </Button>
           </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Sign Out</p>
-              <p className="text-sm text-muted-foreground">Sign out of your FinAI account</p>
-            </div>
-            <Button variant="destructive" size="sm" onClick={handleSignOut}>
-              Sign Out
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
@@ -244,6 +234,21 @@ export default function ProfilePage() {
             <Badge variant="secondary" className="bg-green-100 text-green-800">
               Connected
             </Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Sign Out Section */}
+      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Sign Out</p>
+              <p className="text-sm text-muted-foreground">Sign out of your FinAI account on this device.</p>
+            </div>
+            <Button variant="destructive" size="sm" onClick={handleSignOut}>
+              Sign Out
+            </Button>
           </div>
         </CardContent>
       </Card>

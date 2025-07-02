@@ -75,8 +75,8 @@ export default function GoalsPage() {
       .select("user_message, agent_message, created_at")
       .eq("user_id", currentUserId)
       .eq("agent", "Goal Tracker")
-      .order("created_at", { ascending: false })
-      .limit(5) // Fetch last 5 pairs for 10 messages
+      .order("created_at", { ascending: true }) // Fetch in chronological order
+      .limit(20) // Fetch last 10 pairs (20 messages)
 
     if (error) {
       console.error("Error fetching chat history:", error)
@@ -84,9 +84,8 @@ export default function GoalsPage() {
     }
 
     if (data && data.length > 0) {
-      const chatHistory: ChatMessage[] = []
-      // Reverse to get chronological order
-      data.reverse().forEach((pair) => {
+      const chatHistory: ChatMessage[] = [initialMessage] // Start with the initial greeting
+      data.forEach((pair) => {
         if (pair.user_message) {
           chatHistory.push({
             id: `user-${pair.created_at}`,

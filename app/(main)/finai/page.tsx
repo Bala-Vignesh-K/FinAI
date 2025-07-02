@@ -179,7 +179,7 @@ export default function FinAIPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="general" className="flex flex-col flex-grow">
+      <Tabs defaultValue="general" className="flex flex-col flex-grow min-h-0">
         <TabsList className="grid w-full grid-cols-3 mb-4 bg-muted/50 p-1 rounded-xl">
           <TabsTrigger
             value="general"
@@ -201,32 +201,16 @@ export default function FinAIPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="general" className="flex-grow flex flex-col">
-          <div className="flex-grow">
-            <Chatbox
-              messages={generalMessages}
-              onSendMessage={handleGeneralChatSubmit}
-              isLoading={isGeneralLoading}
-              placeholder="Ask FinAI anything about your finances..."
-            />
-          </div>
-          {/* Disclaimer */}
-          <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
-            <div className="flex items-start space-x-2">
-              <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
-              <div className="text-xs text-yellow-700 dark:text-yellow-300">
-                <p className="font-medium mb-1">Important Disclaimer</p>
-                <p>
-                  FinAI provides general financial education and guidance only. This is not personalized investment
-                  advice, tax advice, or professional financial planning. Always consult with qualified financial
-                  advisors for investment decisions and major financial planning.
-                </p>
-              </div>
-            </div>
-          </div>
+        <TabsContent value="general" className="flex-grow flex flex-col min-h-0">
+          <Chatbox
+            messages={generalMessages}
+            onSendMessage={handleGeneralChatSubmit}
+            isLoading={isGeneralLoading}
+            placeholder="Ask FinAI anything about your finances..."
+          />
         </TabsContent>
 
-        <TabsContent value="goals" className="flex-grow">
+        <TabsContent value="goals" className="flex-grow flex flex-col min-h-0">
           <Chatbox
             messages={goalsMessages}
             onSendMessage={handleGoalsChatSubmit}
@@ -235,7 +219,7 @@ export default function FinAIPage() {
           />
         </TabsContent>
 
-        <TabsContent value="insights" className="flex-grow">
+        <TabsContent value="insights" className="flex-grow flex flex-col min-h-0">
           <Chatbox
             messages={insightsMessages}
             onSendMessage={handleInsightsChatSubmit}
@@ -244,6 +228,19 @@ export default function FinAIPage() {
           />
         </TabsContent>
       </Tabs>
+
+      {/* Disclaimer */}
+      <div className="mt-4 p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
+        <div className="flex items-start space-x-2">
+          <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+          <div className="text-xs text-yellow-700 dark:text-yellow-300">
+            <p>
+              <strong>Disclaimer:</strong> FinAI provides general financial education and is not a substitute for
+              professional advice.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
