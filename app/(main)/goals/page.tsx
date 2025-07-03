@@ -1,12 +1,11 @@
 "use client"
 
 import type React from "react"
-
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Award, Car, HomeIcon, Plus, TrendingUp, PiggyBank } from "lucide-react"
+import { Award, Car, HomeIcon, TrendingUp, PiggyBank, ChevronUp, ChevronDown } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 
@@ -44,6 +43,7 @@ export default function GoalsPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([initialMessage])
   const [isChatLoading, setIsChatLoading] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
+  const [isChatExpanded, setIsChatExpanded] = useState(false)
   const supabase = createClient()
 
   const fetchGoals = async (currentUserId: string) => {
@@ -72,11 +72,11 @@ export default function GoalsPage() {
   const fetchChatHistory = async (currentUserId: string) => {
     const { data, error } = await supabase
       .from("user_message_pairs")
-      .select("user_message, agent_message, created_at")
+      .select("message_pair, created_at")
       .eq("user_id", currentUserId)
-      .eq("agent", "Goal Tracker")
-      .order("created_at", { ascending: true }) // Fetch in chronological order
-      .limit(20) // Fetch last 10 pairs (20 messages)
+      .eq("agent", "GoalAdvisorAI") // Changed to GoalAdvisorAI
+      .order("created_at", { ascending: false })
+      .limit(10) // Changed from 5 to 10
 
     if (error) {
       console.error("Error fetching chat history:", error)
@@ -85,22 +85,30 @@ export default function GoalsPage() {
 
     if (data && data.length > 0) {
       const chatHistory: ChatMessage[] = [initialMessage] // Start with the initial greeting
-      data.forEach((pair) => {
-        if (pair.user_message) {
-          chatHistory.push({
-            id: `user-${pair.created_at}`,
-            text: pair.user_message,
-            sender: "user",
-          })
-        }
-        if (pair.agent_message) {
-          chatHistory.push({
-            id: `ai-${pair.created_at}`,
-            text: pair.agent_message,
-            sender: "ai",
-          })
+
+      // Reverse to get chronological order (oldest first)
+      data.reverse().forEach((record) => {
+        if (record.message_pair && typeof record.message_pair === "object") {
+          const messagePair = record.message_pair as { user?: string; assistant?: string }
+
+          if (messagePair.user) {
+            chatHistory.push({
+              id: `user-${record.created_at}`,
+              text: messagePair.user,
+              sender: "user",
+            })
+          }
+
+          if (messagePair.assistant) {
+            chatHistory.push({
+              id: `ai-${record.created_at}`,
+              text: messagePair.assistant,
+              sender: "ai",
+            })
+          }
         }
       })
+
       setMessages(chatHistory)
     }
   }
@@ -159,86 +167,98 @@ export default function GoalsPage() {
   const totalProgress = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0
 
   return (
-    <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)]">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
-          <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
+    <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+      <div className="flex-grow overflow-y-auto mb-4">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
+            <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
+          </div>
         </div>
-        <Button className="cred-button bg-green-500 hover:bg-green-600 text-white">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Goal
-        </Button>
-      </div>
 
-      {/* Goals Overview */}
-      <div className="mb-6">
-        <Card className="cred-card">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Progress</p>
-                <p className="text-2xl font-bold amount-display">₹{totalCurrent.toLocaleString()}</p>
-                <p className="text-xs text-muted-foreground">of ₹{totalTarget.toLocaleString()} target</p>
-              </div>
-              <div className="flex items-center space-x-2">
-                <TrendingUp className="h-5 w-5 text-green-500" />
-                <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">
-                  {totalProgress.toFixed(0)}% Complete
-                </Badge>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Goals List */}
-      <div className="space-y-4 overflow-y-auto flex-grow mb-4">
-        {goals.map((goal) => (
-          <div key={goal.id} className={`financial-card ${goal.card_type}`}>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
+        {/* Goals Overview */}
+        <div className="mb-6">
+          <Card className="cred-card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-white font-semibold">{goal.name}</h3>
-                  <p className="text-white/70 text-sm">
-                    ₹{goal.current_amount.toLocaleString()} of ₹{goal.target_amount.toLocaleString()}
-                  </p>
+                  <p className="text-sm text-muted-foreground">Total Progress</p>
+                  <p className="text-2xl font-bold amount-display">₹{totalCurrent.toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground">of ₹{totalTarget.toLocaleString()} target</p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <TrendingUp className="h-5 w-5 text-green-500" />
+                  <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">
+                    {totalProgress.toFixed(0)}% Complete
+                  </Badge>
                 </div>
               </div>
-              <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
-            </div>
+            </CardContent>
+          </Card>
+        </div>
 
-            <div className="mb-4">
-              <div className="bg-white/20 rounded-full h-2 overflow-hidden">
-                <div
-                  className="bg-white h-full transition-all duration-500 ease-out rounded-full"
-                  style={{ width: `${goal.progress}%` }}
-                />
+        {/* Goals List */}
+        <div className="space-y-4">
+          {goals.map((goal) => (
+            <div key={goal.id} className={`financial-card ${goal.card_type}`}>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center space-x-3">
+                  <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
+                  <div>
+                    <h3 className="text-white font-semibold">{goal.name}</h3>
+                    <p className="text-white/70 text-sm">
+                      ₹{goal.current_amount.toLocaleString()} of ₹{goal.target_amount.toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+                <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
+              </div>
+
+              <div className="mb-4">
+                <div className="bg-white/20 rounded-full h-2 overflow-hidden">
+                  <div
+                    className="bg-white h-full transition-all duration-500 ease-out rounded-full"
+                    style={{ width: `${goal.progress}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <p className="text-white/70 text-xs">
+                  ₹{(goal.target_amount - goal.current_amount).toLocaleString()} remaining
+                </p>
+                <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
+                  Add Money
+                </Button>
               </div>
             </div>
-
-            <div className="flex items-center justify-between">
-              <p className="text-white/70 text-xs">
-                ₹{(goal.target_amount - goal.current_amount).toLocaleString()} remaining
-              </p>
-              <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
-                Add Money
-              </Button>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* Chatbox */}
-      <div className="h-[300px] md:h-[400px] sticky bottom-[5rem] left-0 right-0">
-        <Chatbox
-          messages={messages}
-          onSendMessage={handleChatSubmit}
-          isLoading={isChatLoading}
-          placeholder="e.g., 'I want to save for a new phone'"
-        />
+      <div
+        className={`${
+          isChatExpanded ? "fixed inset-0 z-50 bg-background p-4 pt-12 pb-24" : "h-[250px]"
+        } transition-all duration-300`}
+      >
+        <div className="relative h-full">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsChatExpanded(!isChatExpanded)}
+            className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+          >
+            {isChatExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          </Button>
+          <Chatbox
+            messages={messages}
+            onSendMessage={handleChatSubmit}
+            isLoading={isChatLoading}
+            placeholder="e.g., 'I want to save for a new phone'"
+          />
+        </div>
       </div>
     </div>
   )

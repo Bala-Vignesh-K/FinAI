@@ -21,6 +21,38 @@ interface ChatboxProps {
   initialMessages?: ChatMessage[]
 }
 
+// Simple markdown parser for AI responses
+const parseMarkdown = (text: string) => {
+  // Convert **bold** to <strong>
+  text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+
+  // Convert ### headings to <h3>
+  text = text.replace(/^### (.*$)/gm, '<h3 class="text-lg font-bold mt-4 mb-2 text-foreground dark:text-white">$1</h3>')
+
+  // Convert #### subheadings to <h4>
+  text = text.replace(
+    /^#### (.*$)/gm,
+    '<h4 class="text-base font-semibold mt-3 mb-2 text-foreground dark:text-white">$1</h4>',
+  )
+
+  // Convert numbered lists (1., 2., etc.)
+  text = text.replace(
+    /^(\d+)\.\s+(.*$)/gm,
+    '<div class="ml-4 mb-1 text-foreground dark:text-white"><span class="font-medium">$1.</span> $2</div>',
+  )
+
+  // Convert bullet points (- item)
+  text = text.replace(/^-\s+(.*$)/gm, '<div class="ml-4 mb-1 text-foreground dark:text-white">• $1</div>')
+
+  // Convert line breaks to <br>
+  text = text.replace(/\n/g, "<br>")
+
+  // Clean up multiple <br> tags
+  text = text.replace(/(<br>){3,}/g, "<br><br>")
+
+  return text
+}
+
 export function Chatbox({
   messages: controlledMessages,
   onSendMessage,
@@ -44,12 +76,26 @@ export function Chatbox({
   useEffect(() => {
     // Scroll to bottom when new messages are added
     if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTo({
-        top: scrollAreaRef.current.scrollHeight,
-        behavior: "smooth",
-      })
+      const scrollElement = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]")
+      if (scrollElement) {
+        scrollElement.scrollTop = scrollElement.scrollHeight
+      }
     }
   }, [messages])
+
+  useEffect(() => {
+    // Scroll to bottom on initial load
+    const timer = setTimeout(() => {
+      if (scrollAreaRef.current) {
+        const scrollElement = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]")
+        if (scrollElement) {
+          scrollElement.scrollTop = scrollElement.scrollHeight
+        }
+      }
+    }, 100)
+
+    return () => clearTimeout(timer)
+  }, [])
 
   const handleSend = async () => {
     if (inputValue.trim() === "" || isLoading) return
@@ -97,7 +143,14 @@ export function Chatbox({
                     msg.sender === "user" ? "bg-green-500 text-white" : "bg-muted text-foreground"
                   }`}
                 >
-                  {msg.text}
+                  {msg.sender === "ai" ? (
+                    <div
+                      dangerouslySetInnerHTML={{ __html: parseMarkdown(msg.text) }}
+                      className="text-foreground [&_*]:text-foreground dark:[&_*]:text-gray-100"
+                    />
+                  ) : (
+                    msg.text
+                  )}
                 </div>
               </div>
             </div>

@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { Chatbox } from "@/components/main/chatbox"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
-import { Bot, Target, BarChart3, Sparkles, AlertTriangle } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { Bot, Target, BarChart3, Sparkles, AlertTriangle, Menu } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 interface ChatMessage {
@@ -19,7 +20,20 @@ const quickActions = [
   { label: "Expense Tips", icon: <Sparkles className="h-4 w-4" />, color: "bg-orange-500/10 text-orange-600" },
 ]
 
+const chatTypes = [
+  {
+    id: "general",
+    name: "General FinAI",
+    icon: <Bot className="h-5 w-5" />,
+    description: "General financial guidance",
+  },
+  { id: "goals", name: "Goals AI", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
+  { id: "insights", name: "Insights AI", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
+]
+
 export default function FinAIPage() {
+  const [activeChat, setActiveChat] = useState("general")
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [generalMessages, setGeneralMessages] = useState<ChatMessage[]>([
     {
       id: "initial",
@@ -50,10 +64,59 @@ export default function FinAIPage() {
       } = await supabase.auth.getUser()
       if (user) {
         setUserId(user.id)
+        fetchGoalsChatHistory(user.id)
       }
     }
     setupPage()
   }, [supabase])
+
+  const fetchGoalsChatHistory = async (currentUserId: string) => {
+    const { data, error } = await supabase
+      .from("user_message_pairs")
+      .select("message_pair, created_at")
+      .eq("user_id", currentUserId)
+      .eq("agent", "Goal Tracker")
+      .order("created_at", { ascending: false })
+      .limit(5)
+
+    if (error) {
+      console.error("Error fetching goals chat history:", error)
+      return
+    }
+
+    if (data && data.length > 0) {
+      const initialGoalsMessage: ChatMessage = {
+        id: "1",
+        text: "Welcome to Goals AI! How can I help you plan your financial future?",
+        sender: "ai",
+      }
+      const chatHistory: ChatMessage[] = [initialGoalsMessage]
+
+      data.reverse().forEach((record) => {
+        if (record.message_pair && typeof record.message_pair === "object") {
+          const messagePair = record.message_pair as { user?: string; assistant?: string }
+
+          if (messagePair.user) {
+            chatHistory.push({
+              id: `user-${record.created_at}`,
+              text: messagePair.user,
+              sender: "user",
+            })
+          }
+
+          if (messagePair.assistant) {
+            chatHistory.push({
+              id: `ai-${record.created_at}`,
+              text: messagePair.assistant,
+              sender: "ai",
+            })
+          }
+        }
+      })
+
+      setGoalsMessages(chatHistory)
+    }
+  }
 
   const handleGeneralChatSubmit = async (message: string) => {
     if (!userId || isGeneralLoading) return
@@ -151,95 +214,157 @@ export default function FinAIPage() {
     }
   }
 
-  return (
-    <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)]">
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex items-center space-x-3 mb-2">
-          <div className="circular-icon w-12 h-12">
-            <Bot className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold cred-heading">FinAI Assistant</h1>
-            <p className="text-sm text-muted-foreground">Your personal finance AI companion</p>
-          </div>
-        </div>
+  const getCurrentMessages = () => {
+    switch (activeChat) {
+      case "goals":
+        return goalsMessages
+      case "insights":
+        return insightsMessages
+      default:
+        return generalMessages
+    }
+  }
 
-        {/* Quick Actions */}
-        <div className="flex flex-wrap gap-2 mt-4">
-          {quickActions.map((action, index) => (
-            <Badge
-              key={index}
-              className={`cred-pill ${action.color} border-0 cursor-pointer hover:scale-105 transition-transform`}
-            >
-              {action.icon}
-              <span className="ml-1">{action.label}</span>
-            </Badge>
-          ))}
+  const getCurrentHandler = () => {
+    switch (activeChat) {
+      case "goals":
+        return handleGoalsChatSubmit
+      case "insights":
+        return handleInsightsChatSubmit
+      default:
+        return handleGeneralChatSubmit
+    }
+  }
+
+  const getCurrentLoading = () => {
+    switch (activeChat) {
+      case "goals":
+        return isGoalsLoading
+      case "insights":
+        return isInsightsLoading
+      default:
+        return isGeneralLoading
+    }
+  }
+
+  const getCurrentPlaceholder = () => {
+    switch (activeChat) {
+      case "goals":
+        return "Discuss your financial goals..."
+      case "insights":
+        return "Get deeper insights into your spending..."
+      default:
+        return "Ask FinAI anything about your finances..."
+    }
+  }
+
+  const activeAI = chatTypes.find((chat) => chat.id === activeChat)
+
+  return (
+    <div className="flex flex-col h-[calc(100vh-5rem)]">
+      {/* Header */}
+      <div className="flex items-center justify-between p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
+        <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="rounded-full hover:bg-muted/50">
+              <Menu className="h-5 w-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-80 p-0">
+            <div className="flex flex-col h-full bg-background">
+              {/* Sidebar Header */}
+              <div className="p-6 border-b border-border/50">
+                <div className="flex items-center space-x-3">
+                  <div className="circular-icon w-10 h-10">
+                    <Bot className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold cred-heading">FinAI Assistant</h2>
+                    <p className="text-xs text-muted-foreground">Your AI companion</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* AI Models Section */}
+              <div className="p-6 space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground mb-3">AI Assistants</h3>
+                  <div className="space-y-2">
+                    {chatTypes.map((chat) => (
+                      <Button
+                        key={chat.id}
+                        variant={activeChat === chat.id ? "default" : "ghost"}
+                        className={`w-full justify-start h-auto p-3 ${
+                          activeChat === chat.id ? "bg-green-500 hover:bg-green-600 text-white" : "hover:bg-muted/50"
+                        }`}
+                        onClick={() => {
+                          setActiveChat(chat.id)
+                          setSidebarOpen(false)
+                        }}
+                      >
+                        <div className="flex items-center space-x-3">
+                          {chat.icon}
+                          <div className="text-left">
+                            <p className="font-medium text-sm">{chat.name}</p>
+                            <p className="text-xs opacity-70">{chat.description}</p>
+                          </div>
+                        </div>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground mb-3">Quick Actions</h3>
+                  <div className="space-y-2">
+                    {quickActions.map((action, index) => (
+                      <Badge
+                        key={index}
+                        className={`w-full justify-start cred-pill ${action.color} border-0 cursor-pointer hover:scale-105 transition-transform p-3 h-auto`}
+                      >
+                        {action.icon}
+                        <span className="ml-2">{action.label}</span>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Disclaimer */}
+              <div className="mt-auto p-4 border-t border-border/50">
+                <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
+                  <div className="flex items-start space-x-2">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+                    <div className="text-xs text-yellow-700 dark:text-yellow-300">
+                      <p className="font-medium mb-1">Important Disclaimer</p>
+                      <p>
+                        FinAI provides general financial education and guidance only. This is not personalized
+                        investment advice, tax advice, or professional financial planning. Always consult with qualified
+                        financial advisors for investment decisions and major financial planning.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
+        <div className="text-center">
+          <h1 className="text-lg font-bold cred-heading">{activeAI?.name}</h1>
+          <p className="text-xs text-muted-foreground">{activeAI?.description}</p>
         </div>
+        <div className="w-10" /> {/* Spacer for centering */}
       </div>
 
-      <Tabs defaultValue="general" className="flex flex-col flex-grow min-h-0">
-        <TabsList className="grid w-full grid-cols-3 mb-4 bg-muted/50 p-1 rounded-xl">
-          <TabsTrigger
-            value="general"
-            className="data-[state=active]:bg-green-500 data-[state=active]:text-white rounded-lg transition-all"
-          >
-            General
-          </TabsTrigger>
-          <TabsTrigger
-            value="goals"
-            className="data-[state=active]:bg-green-500 data-[state=active]:text-white rounded-lg transition-all"
-          >
-            Goals AI
-          </TabsTrigger>
-          <TabsTrigger
-            value="insights"
-            className="data-[state=active]:bg-green-500 data-[state=active]:text-white rounded-lg transition-all"
-          >
-            Insights AI
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="general" className="flex-grow flex flex-col min-h-0">
-          <Chatbox
-            messages={generalMessages}
-            onSendMessage={handleGeneralChatSubmit}
-            isLoading={isGeneralLoading}
-            placeholder="Ask FinAI anything about your finances..."
-          />
-        </TabsContent>
-
-        <TabsContent value="goals" className="flex-grow flex flex-col min-h-0">
-          <Chatbox
-            messages={goalsMessages}
-            onSendMessage={handleGoalsChatSubmit}
-            isLoading={isGoalsLoading}
-            placeholder="Discuss your financial goals..."
-          />
-        </TabsContent>
-
-        <TabsContent value="insights" className="flex-grow flex flex-col min-h-0">
-          <Chatbox
-            messages={insightsMessages}
-            onSendMessage={handleInsightsChatSubmit}
-            isLoading={isInsightsLoading}
-            placeholder="Get deeper insights into your spending..."
-          />
-        </TabsContent>
-      </Tabs>
-
-      {/* Disclaimer */}
-      <div className="mt-4 p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
-        <div className="flex items-start space-x-2">
-          <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
-          <div className="text-xs text-yellow-700 dark:text-yellow-300">
-            <p>
-              <strong>Disclaimer:</strong> FinAI provides general financial education and is not a substitute for
-              professional advice.
-            </p>
-          </div>
-        </div>
+      {/* Chat Area */}
+      <div className="flex-grow min-h-0 p-4">
+        <Chatbox
+          messages={getCurrentMessages()}
+          onSendMessage={getCurrentHandler()}
+          isLoading={getCurrentLoading()}
+          placeholder={getCurrentPlaceholder()}
+        />
       </div>
     </div>
   )

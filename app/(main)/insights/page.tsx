@@ -2,11 +2,12 @@
 
 import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Chatbox } from "@/components/main/chatbox"
 import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { OverspendCard } from "@/components/main/overspend-card"
-import { PieChart, ShoppingBag, Car, Utensils, Plane, TrendingUp } from "lucide-react"
+import { PieChart, ShoppingBag, Car, Utensils, Plane, TrendingUp, ChevronUp, ChevronDown } from "lucide-react"
 
 // Sample data for the doughnut chart
 const chartData = [
@@ -61,9 +62,10 @@ export default function InsightsPage() {
   const currentDate = new Date()
   const currentMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
   const [selectedMonth, setSelectedMonth] = useState(currentMonth)
+  const [isChatExpanded, setIsChatExpanded] = useState(false)
 
   return (
-    <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)]">
+    <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
@@ -147,8 +149,22 @@ export default function InsightsPage() {
       </div>
 
       {/* Chatbox */}
-      <div className="h-[300px] md:h-[400px] sticky bottom-[5rem] left-0 right-0">
-        <Chatbox placeholder="Ask about your spending habits..." />
+      <div
+        className={`${
+          isChatExpanded ? "fixed inset-0 z-50 bg-background p-4 pt-12 pb-24" : "h-[250px]"
+        } transition-all duration-300`}
+      >
+        <div className="relative h-full">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsChatExpanded(!isChatExpanded)}
+            className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+          >
+            {isChatExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          </Button>
+          <Chatbox placeholder="Ask about your spending habits..." />
+        </div>
       </div>
     </div>
   )
