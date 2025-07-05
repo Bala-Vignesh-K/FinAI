@@ -21,27 +21,22 @@ export default function AllSetPage() {
       } = await supabase.auth.getUser()
 
       if (user) {
-        // Get user profile to get the user_id
-        const { data: profile } = await supabase.from("user_profiles").select("user_id").eq("user_id", user.id).single()
-
-        if (profile) {
-          // Make POST request to extract emails via our API route (don't await)
-          fetch("/api/extract-emails", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              user_id: profile.user_id,
-              days: 2,
-            }),
-          }).catch((error) => {
-            console.error("Error making extract emails request:", error)
-          })
-        }
+        // Make POST request to extract emails via our API route (don't await)
+        fetch("/api/extract-emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            user_id: user.id,
+            days: 2,
+          }),
+        }).catch((error) => {
+          console.error("Error making extract emails request:", error)
+        })
       }
     } catch (error) {
-      console.error("Error getting user profile:", error)
+      console.error("Error getting user:", error)
     }
 
     router.push("/onboarding/processing")
