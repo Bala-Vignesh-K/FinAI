@@ -21,11 +21,25 @@ export default function EmailOTPPage() {
   const [otpSent, setOtpSent] = useState(false)
   const [error, setError] = useState("")
   const router = useRouter()
-  const supabase = createClient()
+
+  // Initialize Supabase client with error handling
+  const [supabase, setSupabase] = useState(() => {
+    try {
+      return createClient()
+    } catch (error) {
+      console.error("Failed to initialize Supabase client:", error)
+      return null
+    }
+  })
 
   const handleSendOTP = async () => {
     if (!email || !fullName) {
       setError("Please fill in all fields")
+      return
+    }
+
+    if (!supabase) {
+      setError("Service temporarily unavailable. Please try again later.")
       return
     }
 
@@ -55,6 +69,11 @@ export default function EmailOTPPage() {
   const handleVerifyOTP = async () => {
     if (!otp) {
       setError("Please enter the OTP")
+      return
+    }
+
+    if (!supabase) {
+      setError("Service temporarily unavailable. Please try again later.")
       return
     }
 
@@ -94,6 +113,25 @@ export default function EmailOTPPage() {
       setError(error.message || "Failed to verify OTP")
       setLoading(false)
     }
+  }
+
+  // Show error state if Supabase client failed to initialize
+  if (!supabase) {
+    return (
+      <Card className="w-full">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl font-bold text-red-600">Service Unavailable</CardTitle>
+          <CardDescription>
+            We're experiencing technical difficulties. Please try again later or contact support.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Button asChild className="w-full bg-transparent" variant="outline">
+            <Link href="/onboarding/step-1">Go Back</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    )
   }
 
   return (

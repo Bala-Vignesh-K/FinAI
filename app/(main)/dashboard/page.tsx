@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Gift } from "lucide-react"
+import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Gift, Clock, Mail } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
 
@@ -48,6 +48,8 @@ interface RecentExpense {
 export default function DashboardPage() {
   const [recentExpenses, setRecentExpenses] = useState<RecentExpense[]>([])
   const [userId, setUserId] = useState<string | null>(null)
+  const [userCreatedAt, setUserCreatedAt] = useState<string | null>(null)
+  const [isNewUser, setIsNewUser] = useState(false)
   const supabase = createClient()
 
   const fetchRecentExpenses = async (currentUserId: string) => {
@@ -68,6 +70,15 @@ export default function DashboardPage() {
     }
   }
 
+  const checkIfNewUser = (createdAt: string) => {
+    const userCreationDate = new Date(createdAt)
+    const now = new Date()
+    const hoursSinceCreation = (now.getTime() - userCreationDate.getTime()) / (1000 * 60 * 60)
+
+    // Consider user "new" if they created account within last 24 hours
+    return hoursSinceCreation < 24
+  }
+
   useEffect(() => {
     const setupPage = async () => {
       const {
@@ -75,6 +86,8 @@ export default function DashboardPage() {
       } = await supabase.auth.getUser()
       if (user) {
         setUserId(user.id)
+        setUserCreatedAt(user.created_at)
+        setIsNewUser(checkIfNewUser(user.created_at))
         fetchRecentExpenses(user.id)
       }
     }
@@ -104,6 +117,46 @@ export default function DashboardPage() {
       return `Card •••• ${expense.card_last4}`
     }
     return ""
+  }
+
+  const renderEmptyState = () => {
+    if (isNewUser) {
+      return (
+        <div className="text-center py-8">
+          <div className="flex justify-center mb-4">
+            <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+              <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+            </div>
+          </div>
+          <h3 className="text-lg font-semibold mb-2">Processing Your Transactions</h3>
+          <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+            We're analyzing your emails to extract transaction data. This process may take a couple of hours to
+            complete.
+          </p>
+          <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
+            <Mail className="h-4 w-4" />
+            <span>Email analysis in progress</span>
+          </div>
+        </div>
+      )
+    } else {
+      return (
+        <div className="text-center py-8">
+          <div className="flex justify-center mb-4">
+            <div className="p-3 bg-gray-100 dark:bg-gray-800 rounded-full">
+              <ArrowDownCircle className="h-8 w-8 text-gray-400" />
+            </div>
+          </div>
+          <h3 className="text-lg font-semibold mb-2">No Recent Transactions</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Your transactions will appear here once we process your email data.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            It may take a couple of hours to process your transactions from email.
+          </p>
+        </div>
+      )
+    }
   }
 
   return (
@@ -208,42 +261,38 @@ export default function DashboardPage() {
 
           <Card className="cred-card">
             <CardContent className="p-4 space-y-3">
-              {recentExpenses.length > 0 ? (
-                recentExpenses.map((expense) => (
-                  <div
-                    key={expense.id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 bg-background rounded-lg shadow-sm">
-                        {expense.direction === "credit" ? (
-                          <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                        ) : (
-                          <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                        )}
+              {recentExpenses.length > 0
+                ? recentExpenses.map((expense) => (
+                    <div
+                      key={expense.id}
+                      className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                    >
+                      <div className="flex items-center space-x-3">
+                        <div className="p-2 bg-background rounded-lg shadow-sm">
+                          {expense.direction === "credit" ? (
+                            <ArrowUpCircle className="h-4 w-4 text-green-400" />
+                          ) : (
+                            <ArrowDownCircle className="h-4 w-4 text-red-400" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm">{expense.category}</p>
+                          <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-semibold text-sm">{expense.category}</p>
-                        <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                      <div className="text-right">
+                        <p
+                          className={`font-bold amount-display ${
+                            expense.direction === "credit" ? "text-green-500" : "text-red-500"
+                          }`}
+                        >
+                          ₹{expense.amount.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p
-                        className={`font-bold amount-display ${
-                          expense.direction === "credit" ? "text-green-500" : "text-red-500"
-                        }`}
-                      >
-                        ₹{expense.amount.toLocaleString()}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p className="text-sm">No recent transactions found</p>
-                </div>
-              )}
+                  ))
+                : renderEmptyState()}
             </CardContent>
           </Card>
         </div>
