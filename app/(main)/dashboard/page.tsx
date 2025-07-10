@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Gift, Clock, Mail } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
+import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
+import type React from "react"
 
 // Sample Data for account balances (keeping as is)
 const accountBalances = [
@@ -30,11 +32,6 @@ const accountBalances = [
   },
 ]
 
-const userGoals = [
-  { name: "Vacation Fund", progress: 60, target: "₹1,00,000", icon: <Target className="text-purple-400" /> },
-  { name: "Emergency Fund", progress: 80, target: "₹2,00,000", icon: <Target className="text-orange-400" /> },
-]
-
 interface RecentExpense {
   id: string
   category: string
@@ -45,11 +42,22 @@ interface RecentExpense {
   created_at: string
 }
 
+interface Goal {
+  id: string
+  name: string
+  current_amount: number
+  target_amount: number
+  icon: React.ReactNode
+  card_type: string
+  progress: number
+}
+
 export default function DashboardPage() {
   const [recentExpenses, setRecentExpenses] = useState<RecentExpense[]>([])
   const [userId, setUserId] = useState<string | null>(null)
   const [userCreatedAt, setUserCreatedAt] = useState<string | null>(null)
   const [isNewUser, setIsNewUser] = useState(false)
+  const [goals, setGoals] = useState<Goal[]>([])
   const supabase = createClient()
 
   const fetchRecentExpenses = async (currentUserId: string) => {
@@ -79,6 +87,38 @@ export default function DashboardPage() {
     return hoursSinceCreation < 24
   }
 
+  const fetchGoals = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("goals")
+        .select("*")
+        .eq("user_id", currentUserId)
+        .order("updated_at", { ascending: false })
+        .limit(2)
+
+      if (error) {
+        console.error("Error fetching goals:", error)
+        return
+      }
+
+      const mappedGoals: Goal[] = data.map((goal, index) => {
+        const { icon, card_type } = getGoalIconAndColor(goal.name, index)
+        return {
+          id: goal.id,
+          name: goal.name,
+          current_amount: goal.current_amount,
+          target_amount: goal.target_amount,
+          progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
+          icon,
+          card_type,
+        }
+      })
+      setGoals(mappedGoals)
+    } catch (error) {
+      console.error("Error in fetchGoals:", error)
+    }
+  }
+
   useEffect(() => {
     const setupPage = async () => {
       const {
@@ -89,6 +129,7 @@ export default function DashboardPage() {
         setUserCreatedAt(user.created_at)
         setIsNewUser(checkIfNewUser(user.created_at))
         fetchRecentExpenses(user.id)
+        fetchGoals(user.id)
       }
     }
     setupPage()
@@ -223,30 +264,59 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid gap-4">
-            {userGoals.map((goal, idx) => (
-              <Card key={idx} className="cred-card">
+            {goals.length > 0 ? (
+              goals.map((goal) => (
+                <div key={goal.id} className={`financial-card ${goal.card_type}`}>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center space-x-3">
+                      <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
+                      <div>
+                        <h3 className="text-white font-semibold">{goal.name}</h3>
+                        <p className="text-white/70 text-sm">
+                          ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
+                          {goal.target_amount.toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
+                  </div>
+
+                  <div className="mb-4">
+                    <div className="bg-white/20 rounded-full h-2 overflow-hidden">
+                      <div
+                        className="bg-white h-full transition-all duration-500 ease-out rounded-full"
+                        style={{ width: `${goal.progress}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <p className="text-white/70 text-xs">
+                      ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
+                    </p>
+                    <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
+                      Add Money
+                    </Button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <Card className="cred-card">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center space-x-3">
-                      <div className="circular-icon w-10 h-10">{goal.icon}</div>
+                      <div className="circular-icon w-10 h-10">
+                        <Target className="text-purple-400" />
+                      </div>
                       <div>
-                        <p className="font-semibold">{goal.name}</p>
-                        <p className="text-sm text-muted-foreground">Target: {goal.target}</p>
+                        <p className="font-semibold">No Goals Yet</p>
+                        <p className="text-sm text-muted-foreground">Start setting your financial goals</p>
                       </div>
                     </div>
-                    <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">
-                      {goal.progress}%
-                    </Badge>
-                  </div>
-                  <div className="cred-progress h-2">
-                    <div
-                      className="h-full transition-all duration-500 ease-out"
-                      style={{ width: `${goal.progress}%` }}
-                    />
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            )}
           </div>
         </div>
 
@@ -286,7 +356,7 @@ export default function DashboardPage() {
                             expense.direction === "credit" ? "text-green-500" : "text-red-500"
                           }`}
                         >
-                          ₹{expense.amount.toLocaleString()}
+                          ₹{expense.amount.toLocaleString("en-IN")}
                         </p>
                         <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
                       </div>

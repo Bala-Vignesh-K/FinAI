@@ -1,17 +1,62 @@
 "use client"
 
+import type React from "react"
+
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { Mail, User, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { checkUserGmailIntegration, saveUserProfile } from "./actions"
 import Link from "next/link"
+
+// Simple OTP input component to avoid chunk loading issues
+function OTPInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const handleInputChange = (index: number, digit: string) => {
+    if (digit.length > 1) return // Prevent multiple characters
+
+    const newValue = value.split("")
+    newValue[index] = digit
+    const newOTP = newValue.join("").slice(0, 6)
+    onChange(newOTP)
+
+    // Auto-focus next input
+    if (digit && index < 5) {
+      const nextInput = document.getElementById(`otp-${index + 1}`)
+      nextInput?.focus()
+    }
+  }
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
+    if (e.key === "Backspace" && !value[index] && index > 0) {
+      const prevInput = document.getElementById(`otp-${index - 1}`)
+      prevInput?.focus()
+    }
+  }
+
+  return (
+    <div className="flex justify-center gap-2">
+      {Array.from({ length: 6 }).map((_, index) => (
+        <input
+          key={index}
+          id={`otp-${index}`}
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={1}
+          value={value[index] || ""}
+          onChange={(e) => handleInputChange(index, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(index, e)}
+          className="w-12 h-12 text-lg font-semibold text-center border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800 rounded-md focus:outline-none focus:ring-2 focus:ring-money-green-500"
+        />
+      ))}
+    </div>
+  )
+}
 
 export default function EmailOTPPage() {
   const [email, setEmail] = useState("")
@@ -67,8 +112,8 @@ export default function EmailOTPPage() {
   }
 
   const handleVerifyOTP = async () => {
-    if (!otp) {
-      setError("Please enter the OTP")
+    if (!otp || otp.length !== 6) {
+      setError("Please enter the complete 6-digit OTP")
       return
     }
 
@@ -203,36 +248,7 @@ export default function EmailOTPPage() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="otp">Verification Code</Label>
-              <div className="flex justify-center">
-                <InputOTP maxLength={6} value={otp} onChange={setOtp}>
-                  <InputOTPGroup className="gap-2">
-                    <InputOTPSlot
-                      index={0}
-                      className="w-12 h-12 text-lg font-semibold border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800"
-                    />
-                    <InputOTPSlot
-                      index={1}
-                      className="w-12 h-12 text-lg font-semibold border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800"
-                    />
-                    <InputOTPSlot
-                      index={2}
-                      className="w-12 h-12 text-lg font-semibold border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800"
-                    />
-                    <InputOTPSlot
-                      index={3}
-                      className="w-12 h-12 text-lg font-semibold border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800"
-                    />
-                    <InputOTPSlot
-                      index={4}
-                      className="w-12 h-12 text-lg font-semibold border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800"
-                    />
-                    <InputOTPSlot
-                      index={5}
-                      className="w-12 h-12 text-lg font-semibold border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800"
-                    />
-                  </InputOTPGroup>
-                </InputOTP>
-              </div>
+              <OTPInput value={otp} onChange={setOtp} />
             </div>
             <Button
               onClick={handleVerifyOTP}

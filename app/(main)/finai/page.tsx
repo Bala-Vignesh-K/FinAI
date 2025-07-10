@@ -75,9 +75,9 @@ export default function FinAIPage() {
       .from("user_message_pairs")
       .select("message_pair, created_at")
       .eq("user_id", currentUserId)
-      .eq("agent", "Goal Tracker")
+      .eq("agent", "GoalAdvisorAI") // Changed from "Goal Tracker" to "GoalAdvisorAI"
       .order("created_at", { ascending: false })
-      .limit(5)
+      .limit(20) // Show more message history
 
     if (error) {
       console.error("Error fetching goals chat history:", error)
