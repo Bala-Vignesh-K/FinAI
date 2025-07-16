@@ -8,6 +8,7 @@ import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Gift, Clock, Mail } f
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
+import { useRouter } from "next/navigation"
 import type React from "react"
 
 // Sample Data for account balances (keeping as is)
@@ -59,6 +60,7 @@ export default function DashboardPage() {
   const [isNewUser, setIsNewUser] = useState(false)
   const [goals, setGoals] = useState<Goal[]>([])
   const supabase = createClient()
+  const router = useRouter()
 
   const fetchRecentExpenses = async (currentUserId: string) => {
     const { data, error } = await supabase
@@ -258,7 +260,7 @@ export default function DashboardPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
-            <Button variant="ghost" size="sm" className="text-muted-foreground">
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
               view all
             </Button>
           </div>
@@ -324,7 +326,12 @@ export default function DashboardPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
-            <Button variant="ghost" size="sm" className="text-muted-foreground">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => router.push("/insights")}
+            >
               view all
             </Button>
           </div>
