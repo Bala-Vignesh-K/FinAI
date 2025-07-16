@@ -1,6 +1,6 @@
 "use client"
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts"
+import { useState, useEffect } from "react"
 
 interface ChartData {
   name: string
@@ -13,62 +13,25 @@ interface DoughnutChartProps {
   data: ChartData[]
 }
 
-const CustomTooltip = ({ active, payload }: any) => {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload
-    return (
-      <div className="bg-background border-2 border-border rounded-lg p-4 shadow-xl backdrop-blur-sm">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: data.color }} />
-            <p className="font-bold text-foreground">{data.name}</p>
-          </div>
-          <div className="space-y-1 text-sm">
-            <p className="text-muted-foreground">
-              <span className="font-semibold text-foreground">Amount:</span> ₹{data.value.toLocaleString("en-IN")}
-            </p>
-            <p className="text-muted-foreground">
-              <span className="font-semibold text-foreground">Percentage:</span> {data.percentage}%
-            </p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-  return null
-}
-
-const CustomLegend = ({ payload }: any) => {
-  if (!payload || !Array.isArray(payload)) {
-    return null
-  }
-
-  return (
-    <div className="flex flex-wrap justify-center gap-3 mt-6">
-      {payload.slice(0, 6).map((entry: any, index: number) => (
-        <div key={index} className="flex items-center gap-2 px-3 py-1 bg-muted/30 rounded-full">
-          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }} />
-          <span className="text-xs font-medium text-foreground">{entry.value}</span>
-        </div>
-      ))}
-      {payload.length > 6 && (
-        <div className="flex items-center gap-2 px-3 py-1 bg-muted/30 rounded-full">
-          <span className="text-xs font-medium text-muted-foreground">+{payload.length - 6} more</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
 export function DoughnutChart({ data }: DoughnutChartProps) {
+  const [hoveredSegment, setHoveredSegment] = useState<number | null>(null)
+  const [clickedSegment, setClickedSegment] = useState<number | null>(null)
+
   console.log("DoughnutChart received data:", data)
-  console.log("Chart data received by DoughnutChart:", {
-    isArray: Array.isArray(data),
-    length: data?.length,
-    items: data,
-    hasValidItems: data?.every((item) => item.value > 0),
-    totalValue: data?.reduce((sum, item) => sum + item.value, 0),
-  })
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element
+      if (!target.closest("svg") && !target.closest(".legend-item")) {
+        setClickedSegment(null)
+      }
+    }
+
+    document.addEventListener("click", handleClickOutside)
+    return () => {
+      document.removeEventListener("click", handleClickOutside)
+    }
+  }, [])
 
   if (!data || !Array.isArray(data) || data.length === 0) {
     console.log("DoughnutChart: No valid data provided")
@@ -79,38 +42,71 @@ export function DoughnutChart({ data }: DoughnutChartProps) {
     )
   }
 
-  // Calculate total for display
   const totalSpent = data.reduce((sum, item) => sum + item.value, 0)
+  const radius = 120
+  const innerRadius = 70
+  const centerX = 150
+  const centerY = 150
+
+  // Calculate angles for each segment
+  let currentAngle = -90 // Start from top
+  const segments = data.map((item, index) => {
+    const angle = (item.value / totalSpent) * 360
+    const startAngle = currentAngle
+    const endAngle = currentAngle + angle
+    currentAngle = endAngle
+
+    // Calculate path for donut segment
+    const startAngleRad = (startAngle * Math.PI) / 180
+    const endAngleRad = (endAngle * Math.PI) / 180
+
+    const x1 = centerX + radius * Math.cos(startAngleRad)
+    const y1 = centerY + radius * Math.sin(startAngleRad)
+    const x2 = centerX + radius * Math.cos(endAngleRad)
+    const y2 = centerY + radius * Math.sin(endAngleRad)
+
+    const x3 = centerX + innerRadius * Math.cos(endAngleRad)
+    const y3 = centerY + innerRadius * Math.sin(endAngleRad)
+    const x4 = centerX + innerRadius * Math.cos(startAngleRad)
+    const y4 = centerY + innerRadius * Math.sin(startAngleRad)
+
+    const largeArcFlag = angle > 180 ? 1 : 0
+
+    const pathData = [
+      `M ${x1} ${y1}`,
+      `A ${radius} ${radius} 0 ${largeArcFlag} 1 ${x2} ${y2}`,
+      `L ${x3} ${y3}`,
+      `A ${innerRadius} ${innerRadius} 0 ${largeArcFlag} 0 ${x4} ${y4}`,
+      "Z",
+    ].join(" ")
+
+    return {
+      ...item,
+      pathData,
+      index,
+    }
+  })
+
+  const activeSegment = clickedSegment !== null ? clickedSegment : hoveredSegment
 
   return (
     <div className="w-full">
-      {/* Total spent display in center */}
-      <div className="relative">
-        <div className="w-full h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={data}
-                cx="50%"
-                cy="50%"
-                innerRadius={70}
-                outerRadius={120}
-                paddingAngle={2}
-                dataKey="value"
-                stroke="none"
-              >
-                {data.map((entry, index) => (
-                  <Cell
-                    key={`cell-${index}`}
-                    fill={entry.color}
-                    className="hover:opacity-80 transition-opacity cursor-pointer"
-                  />
-                ))}
-              </Pie>
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: "transparent" }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+      <div className="relative flex items-center justify-center">
+        <svg width="300" height="300" className="drop-shadow-sm">
+          {segments.map((segment) => (
+            <path
+              key={segment.index}
+              d={segment.pathData}
+              fill={segment.color}
+              className={`cursor-pointer transition-all duration-200 ${
+                hoveredSegment === segment.index ? "opacity-80 drop-shadow-lg" : "opacity-100"
+              }`}
+              onMouseEnter={() => setHoveredSegment(segment.index)}
+              onMouseLeave={() => setHoveredSegment(null)}
+              onClick={() => setClickedSegment(clickedSegment === segment.index ? null : segment.index)}
+            />
+          ))}
+        </svg>
 
         {/* Center text showing total */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -119,10 +115,47 @@ export function DoughnutChart({ data }: DoughnutChartProps) {
             <p className="text-sm text-muted-foreground">Total Spent</p>
           </div>
         </div>
+
+        {/* Tooltip */}
+        {activeSegment !== null && (
+          <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-background border-2 border-border rounded-lg p-4 shadow-xl backdrop-blur-sm z-10">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: segments[activeSegment].color }} />
+                <p className="font-bold text-foreground">{segments[activeSegment].name}</p>
+              </div>
+              <div className="space-y-1 text-sm">
+                <p className="text-muted-foreground">
+                  <span className="font-semibold text-foreground">Amount:</span> ₹
+                  {segments[activeSegment].value.toLocaleString("en-IN")}
+                </p>
+                <p className="text-muted-foreground">
+                  <span className="font-semibold text-foreground">Percentage:</span>{" "}
+                  {segments[activeSegment].percentage}%
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Legend */}
-      <CustomLegend payload={data.map((item) => ({ value: item.name, color: item.color }))} />
+      <div className="flex flex-wrap justify-center gap-3 mt-6">
+        {data.map((item, index) => (
+          <div
+            key={index}
+            className={`legend-item flex items-center gap-2 px-3 py-1 bg-muted/30 rounded-full cursor-pointer transition-all ${
+              activeSegment === index ? "bg-muted/50 scale-105" : ""
+            }`}
+            onMouseEnter={() => setHoveredSegment(index)}
+            onMouseLeave={() => setHoveredSegment(null)}
+            onClick={() => setClickedSegment(clickedSegment === index ? null : index)}
+          >
+            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+            <span className="text-xs font-medium text-foreground">{item.name}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
