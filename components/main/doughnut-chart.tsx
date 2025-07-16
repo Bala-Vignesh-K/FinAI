@@ -1,6 +1,9 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import type React from "react"
+
+import { useState, useEffect, useRef } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 interface ChartData {
   name: string
@@ -11,59 +14,74 @@ interface ChartData {
 
 interface DoughnutChartProps {
   data: ChartData[]
+  title?: string
 }
 
-export function DoughnutChart({ data }: DoughnutChartProps) {
+export function DoughnutChart({ data, title = "Category Breakdown" }: DoughnutChartProps) {
   const [hoveredSegment, setHoveredSegment] = useState<number | null>(null)
   const [clickedSegment, setClickedSegment] = useState<number | null>(null)
+  const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 })
+  const chartRef = useRef<HTMLDivElement>(null)
 
-  console.log("DoughnutChart received data:", data)
+  console.log("DoughnutChart - Received data:", data)
+  console.log("DoughnutChart - Data length:", data.length)
+  console.log(
+    "DoughnutChart - Data items:",
+    data.map((item) => ({ name: item.name, value: item.value })),
+  )
 
+  const total = data.reduce((sum, item) => sum + item.value, 0)
+  console.log("DoughnutChart - Total calculated:", total)
+
+  // Handle click outside to hide tooltip
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Element
-      if (!target.closest("svg") && !target.closest(".legend-item")) {
+      if (chartRef.current && !chartRef.current.contains(target) && !target.closest(".legend-item")) {
         setClickedSegment(null)
       }
     }
 
     document.addEventListener("click", handleClickOutside)
-    return () => {
-      document.removeEventListener("click", handleClickOutside)
-    }
+    return () => document.removeEventListener("click", handleClickOutside)
   }, [])
 
-  if (!data || !Array.isArray(data) || data.length === 0) {
-    console.log("DoughnutChart: No valid data provided")
+  if (!data || data.length === 0) {
     return (
-      <div className="w-full h-80 flex items-center justify-center">
-        <p className="text-muted-foreground">No data available for chart</p>
-      </div>
+      <Card className="cred-card">
+        <CardHeader>
+          <CardTitle className="text-lg font-semibold">{title}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center h-64">
+            <p className="text-muted-foreground">No spending data for this month</p>
+          </div>
+        </CardContent>
+      </Card>
     )
   }
-
-  const totalSpent = data.reduce((sum, item) => sum + item.value, 0)
-  const radius = 120
-  const innerRadius = 70
-  const centerX = 150
-  const centerY = 150
 
   // Calculate angles for each segment
   let currentAngle = -90 // Start from top
   const segments = data.map((item, index) => {
-    const angle = (item.value / totalSpent) * 360
+    const angle = (item.value / total) * 360
     const startAngle = currentAngle
     const endAngle = currentAngle + angle
-    currentAngle = endAngle
+    currentAngle += angle
 
     // Calculate path for donut segment
+    const centerX = 150
+    const centerY = 150
+    const outerRadius = 80
+    const innerRadius = 50
+
     const startAngleRad = (startAngle * Math.PI) / 180
     const endAngleRad = (endAngle * Math.PI) / 180
 
-    const x1 = centerX + radius * Math.cos(startAngleRad)
-    const y1 = centerY + radius * Math.sin(startAngleRad)
-    const x2 = centerX + radius * Math.cos(endAngleRad)
-    const y2 = centerY + radius * Math.sin(endAngleRad)
+    const x1 = centerX + outerRadius * Math.cos(startAngleRad)
+    const y1 = centerY + outerRadius * Math.sin(startAngleRad)
+    const x2 = centerX + outerRadius * Math.cos(endAngleRad)
+    const y2 = centerY + outerRadius * Math.sin(endAngleRad)
 
     const x3 = centerX + innerRadius * Math.cos(endAngleRad)
     const y3 = centerY + innerRadius * Math.sin(endAngleRad)
@@ -74,7 +92,7 @@ export function DoughnutChart({ data }: DoughnutChartProps) {
 
     const pathData = [
       `M ${x1} ${y1}`,
-      `A ${radius} ${radius} 0 ${largeArcFlag} 1 ${x2} ${y2}`,
+      `A ${outerRadius} ${outerRadius} 0 ${largeArcFlag} 1 ${x2} ${y2}`,
       `L ${x3} ${y3}`,
       `A ${innerRadius} ${innerRadius} 0 ${largeArcFlag} 0 ${x4} ${y4}`,
       "Z",
@@ -84,78 +102,121 @@ export function DoughnutChart({ data }: DoughnutChartProps) {
       ...item,
       pathData,
       index,
+      startAngle,
+      endAngle,
+      midAngle: startAngle + angle / 2,
     }
   })
 
+  const handleMouseMove = (event: React.MouseEvent, index: number) => {
+    if (clickedSegment === null) {
+      setHoveredSegment(index)
+      setTooltipPosition({ x: event.clientX, y: event.clientY })
+    }
+  }
+
+  const handleMouseLeave = () => {
+    if (clickedSegment === null) {
+      setHoveredSegment(null)
+    }
+  }
+
+  const handleClick = (index: number) => {
+    if (clickedSegment === index) {
+      setClickedSegment(null)
+    } else {
+      setClickedSegment(index)
+      setHoveredSegment(null)
+    }
+  }
+
+  const handleLegendClick = (index: number) => {
+    handleClick(index)
+  }
+
   const activeSegment = clickedSegment !== null ? clickedSegment : hoveredSegment
+  const showTooltip = activeSegment !== null
+  const tooltipData = showTooltip ? segments[activeSegment] : null
 
   return (
-    <div className="w-full">
-      <div className="relative flex items-center justify-center">
-        <svg width="300" height="300" className="drop-shadow-sm">
-          {segments.map((segment) => (
-            <path
-              key={segment.index}
-              d={segment.pathData}
-              fill={segment.color}
-              className={`cursor-pointer transition-all duration-200 ${
-                hoveredSegment === segment.index ? "opacity-80 drop-shadow-lg" : "opacity-100"
-              }`}
-              onMouseEnter={() => setHoveredSegment(segment.index)}
-              onMouseLeave={() => setHoveredSegment(null)}
-              onClick={() => setClickedSegment(clickedSegment === segment.index ? null : segment.index)}
-            />
-          ))}
-        </svg>
+    <Card className="cred-card">
+      <CardHeader>
+        <CardTitle className="text-lg font-semibold">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="relative" ref={chartRef}>
+          {/* SVG Chart */}
+          <div className="flex justify-center mb-6">
+            <svg width="300" height="300" className="overflow-visible">
+              {segments.map((segment, index) => (
+                <path
+                  key={index}
+                  d={segment.pathData}
+                  fill={segment.color}
+                  stroke="white"
+                  strokeWidth="2"
+                  className={`cursor-pointer transition-all duration-200 ${
+                    activeSegment === index ? "opacity-80 scale-105" : "hover:opacity-80"
+                  }`}
+                  onMouseMove={(e) => handleMouseMove(e, index)}
+                  onMouseLeave={handleMouseLeave}
+                  onClick={() => handleClick(index)}
+                  style={{
+                    transformOrigin: "150px 150px",
+                    transform: activeSegment === index ? "scale(1.05)" : "scale(1)",
+                  }}
+                />
+              ))}
 
-        {/* Center text showing total */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="text-center">
-            <p className="text-2xl font-bold text-foreground">₹{totalSpent.toLocaleString("en-IN")}</p>
-            <p className="text-sm text-muted-foreground">Total Spent</p>
+              {/* Center text */}
+              <text x="150" y="145" textAnchor="middle" className="text-sm font-medium fill-current">
+                Total Spent
+              </text>
+              <text x="150" y="165" textAnchor="middle" className="text-lg font-bold fill-current">
+                ₹{total.toLocaleString("en-IN")}
+              </text>
+            </svg>
           </div>
-        </div>
 
-        {/* Tooltip */}
-        {activeSegment !== null && (
-          <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-background border-2 border-border rounded-lg p-4 shadow-xl backdrop-blur-sm z-10">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: segments[activeSegment].color }} />
-                <p className="font-bold text-foreground">{segments[activeSegment].name}</p>
+          {/* Legend */}
+          <div className="grid grid-cols-2 gap-2">
+            {data.map((item, index) => (
+              <div
+                key={index}
+                className={`legend-item flex items-center space-x-2 p-2 rounded-lg cursor-pointer transition-all duration-200 ${
+                  activeSegment === index ? "bg-muted/50" : "hover:bg-muted/30"
+                }`}
+                onClick={() => handleLegendClick(index)}
+              >
+                <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: item.color }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{item.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1 text-sm">
-                <p className="text-muted-foreground">
-                  <span className="font-semibold text-foreground">Amount:</span> ₹
-                  {segments[activeSegment].value.toLocaleString("en-IN")}
-                </p>
-                <p className="text-muted-foreground">
-                  <span className="font-semibold text-foreground">Percentage:</span>{" "}
-                  {segments[activeSegment].percentage}%
-                </p>
+            ))}
+          </div>
+
+          {/* Tooltip */}
+          {showTooltip && tooltipData && (
+            <div
+              className="fixed z-50 bg-black text-white px-3 py-2 rounded-lg shadow-lg pointer-events-none"
+              style={{
+                left: tooltipPosition.x + 10,
+                top: tooltipPosition.y - 10,
+                transform: "translate(-50%, -100%)",
+              }}
+            >
+              <div className="text-sm font-medium">{tooltipData.name}</div>
+              <div className="text-xs">
+                ₹{tooltipData.value.toLocaleString("en-IN")} ({tooltipData.percentage}%)
               </div>
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap justify-center gap-3 mt-6">
-        {data.map((item, index) => (
-          <div
-            key={index}
-            className={`legend-item flex items-center gap-2 px-3 py-1 bg-muted/30 rounded-full cursor-pointer transition-all ${
-              activeSegment === index ? "bg-muted/50 scale-105" : ""
-            }`}
-            onMouseEnter={() => setHoveredSegment(index)}
-            onMouseLeave={() => setHoveredSegment(null)}
-            onClick={() => setClickedSegment(clickedSegment === index ? null : index)}
-          >
-            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-            <span className="text-xs font-medium text-foreground">{item.name}</span>
-          </div>
-        ))}
-      </div>
-    </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
