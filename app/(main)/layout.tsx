@@ -1,5 +1,6 @@
 import type React from "react"
 import { BottomNavbar } from "@/components/main/bottom-navbar"
+import { GmailStatusChecker } from "@/components/main/gmail-status-checker"
 
 export default function MainAppLayout({
   children,
@@ -8,9 +9,10 @@ export default function MainAppLayout({
 }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <main className="flex-1 pb-20">
+      <GmailStatusChecker />
+      <main className="flex-1 pb-16">
         {" "}
-        {/* padding-bottom to avoid overlap with navbar */}
+        {/* Adjusted padding-bottom to match new navbar height */}
         {children}
       </main>
       <BottomNavbar />

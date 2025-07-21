@@ -5,7 +5,7 @@ import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, PiggyBank, ChevronUp, ChevronDown, AlertCircle } from "lucide-react"
+import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -38,7 +38,7 @@ export default function GoalsPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([initialMessage])
   const [isChatLoading, setIsChatLoading] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
-  const [isChatExpanded, setIsChatExpanded] = useState(false)
+  const [isChatOpen, setIsChatOpen] = useState(false)
   const [connectionError, setConnectionError] = useState(false)
   const supabase = createClient()
 
@@ -307,29 +307,42 @@ export default function GoalsPage() {
         </div>
       </div>
 
-      {/* Chatbox */}
-      <div
-        className={`${
-          isChatExpanded ? "fixed inset-0 z-50 bg-background p-4 pt-12 pb-24" : "h-[250px]"
-        } transition-all duration-300`}
-      >
-        <div className="relative h-full">
+      {/* Chatbox Area */}
+      {!isChatOpen ? (
+        <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
+          <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+            Goals AI
+          </span>
           <Button
-            variant="ghost"
             size="icon"
-            onClick={() => setIsChatExpanded(!isChatExpanded)}
-            className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+            className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+            onClick={() => setIsChatOpen(true)}
           >
-            {isChatExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+            <Bot className="h-7 w-7 text-white" />
+            <span className="sr-only">Open Goals AI</span>
           </Button>
-          <Chatbox
-            messages={messages}
-            onSendMessage={handleChatSubmit}
-            isLoading={isChatLoading}
-            placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
-          />
         </div>
-      </div>
+      ) : (
+        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+          <div className="relative h-full">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsChatOpen(false)}
+              className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+            >
+              <ChevronDown className="h-5 w-5" />
+              <span className="sr-only">Close Chat</span>
+            </Button>
+            <Chatbox
+              messages={messages}
+              onSendMessage={handleChatSubmit}
+              isLoading={isChatLoading}
+              placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

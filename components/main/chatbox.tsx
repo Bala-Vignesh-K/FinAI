@@ -276,15 +276,15 @@ export function Chatbox({
 
   return (
     <Card className="flex h-full flex-col cred-card">
-      <ScrollArea className="flex-1 p-2" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 p-1 sm:p-2" ref={scrollAreaRef}>
         <div className="space-y-2">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`flex items-start space-x-1.5 max-w-[85%] ${msg.sender === "user" ? "flex-row-reverse space-x-reverse" : ""}`}
+                className={`flex items-start space-x-1.5 max-w-[90%] sm:max-w-[85%] ${msg.sender === "user" ? "flex-row-reverse space-x-reverse" : ""}`}
               >
                 <div
-                  className={`p-1.5 rounded-full flex-shrink-0 ${msg.sender === "user" ? "bg-green-500" : "bg-muted"}`}
+                  className={`p-1.5 rounded-full flex-shrink-0 ${msg.sender === "user" ? "bg-zinc-800" : "bg-muted"}`}
                 >
                   {msg.sender === "user" ? (
                     <User className="h-3 w-3 text-white" />
@@ -294,9 +294,7 @@ export function Chatbox({
                 </div>
                 <div
                   className={`rounded-2xl px-3 py-2 text-sm ${
-                    msg.sender === "user"
-                      ? "bg-green-500 text-white"
-                      : "bg-white dark:bg-gray-800 text-foreground border border-gray-200 dark:border-gray-700 shadow-sm"
+                    msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
                   }`}
                 >
                   {msg.sender === "ai" ? (

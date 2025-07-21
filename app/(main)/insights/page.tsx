@@ -8,7 +8,7 @@ import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { createClient } from "@/lib/supabase/client"
-import { PieChart, TrendingUp, ChevronUp, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle } from "lucide-react"
+import { PieChart, TrendingUp, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle, Bot } from "lucide-react"
 
 // Valid category values from the database - EXACT MATCH
 const VALID_CATEGORIES = [
@@ -70,7 +70,7 @@ export default function InsightsPage() {
   const currentDate = new Date()
   const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
   const [selectedMonth, setSelectedMonth] = useState(currentMonthFormatted)
-  const [isChatExpanded, setIsChatExpanded] = useState(false)
+  const [isChatOpen, setIsChatOpen] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [isPopupOpen, setIsPopupOpen] = useState(false)
@@ -388,23 +388,37 @@ export default function InsightsPage() {
               </Card>
             </div>
 
-            <div
-              className={`${
-                isChatExpanded ? "fixed inset-0 z-50 bg-background p-4 pt-12 pb-24" : "h-[250px]"
-              } transition-all duration-300`}
-            >
-              <div className="relative h-full">
+            {/* Chatbox Area */}
+            {!isChatOpen ? (
+              <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
+                <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+                  Insights AI
+                </span>
                 <Button
-                  variant="ghost"
                   size="icon"
-                  onClick={() => setIsChatExpanded(!isChatExpanded)}
-                  className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+                  onClick={() => setIsChatOpen(true)}
                 >
-                  {isChatExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                  <Bot className="h-7 w-7 text-white" />
+                  <span className="sr-only">Open Insights AI</span>
                 </Button>
-                <Chatbox placeholder="Ask about your spending habits..." />
               </div>
-            </div>
+            ) : (
+              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+                <div className="relative h-full">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsChatOpen(false)}
+                    className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+                  >
+                    <ChevronDown className="h-5 w-5" />
+                    <span className="sr-only">Close Chat</span>
+                  </Button>
+                  <Chatbox placeholder="Ask about your spending habits..." />
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
