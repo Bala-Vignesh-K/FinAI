@@ -42,7 +42,7 @@ export default function ProcessingPage() {
           <div className="space-y-2">
             <h3 className="font-semibold text-center">What's happening now?</h3>
             <p className="text-sm text-center text-muted-foreground">
-              Our AI is reading through your emails from the past 30 days to identify transactions, subscriptions, and
+              Our AI is reading through your emails from the past 10 days to identify transactions, subscriptions, and
               spending patterns.
             </p>
           </div>

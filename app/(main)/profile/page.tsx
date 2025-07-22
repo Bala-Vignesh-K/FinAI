@@ -6,10 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { User, Mail, Calendar, Settings, Shield, Smartphone } from "lucide-react"
+import { User, Mail, Calendar, Settings, Shield, Smartphone, Trash2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
+import { DeleteAccountDialog } from "@/components/main/delete-account-dialog"
 
 interface UserProfile {
   full_name: string | null
@@ -20,6 +21,7 @@ interface UserProfile {
 export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const supabase = createClient()
 
   const router = useRouter()
@@ -238,20 +240,38 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Sign Out Section */}
+      {/* Account Actions */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardContent className="p-4">
+        <CardContent className="p-4 space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium">Sign Out</p>
               <p className="text-sm text-muted-foreground">Sign out of your FinAI account on this device.</p>
             </div>
-            <Button variant="destructive" size="sm" onClick={handleSignOut}>
+            <Button variant="outline" size="sm" onClick={handleSignOut}>
               Sign Out
+            </Button>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-red-600">Delete Account</p>
+              <p className="text-sm text-muted-foreground">Permanently delete your account and all associated data.</p>
+            </div>
+            <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete Account
             </Button>
           </div>
         </CardContent>
       </Card>
+
+      {/* Delete Account Dialog */}
+      <DeleteAccountDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        userEmail={profile?.email || ""}
+      />
     </div>
   )
 }

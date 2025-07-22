@@ -5,10 +5,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { Mail, Shield, CheckCircle, ArrowLeft, Loader2 } from "lucide-react"
+import { Mail, Shield, CheckCircle, Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import Link from "next/link"
 
 export default function GmailIntegrationPage() {
   const [isConnected, setIsConnected] = useState(false)
@@ -79,12 +78,7 @@ export default function GmailIntegrationPage() {
 
   return (
     <Card className="w-full">
-      <CardHeader className="relative text-center">
-        <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4 h-8 w-8">
-          <Link href="/onboarding/step-2">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
+      <CardHeader className="text-center">
         <div className="flex justify-center mb-4">
           <div className="p-3 bg-money-green-100 dark:bg-money-green-900/30 rounded-full">
             <Mail className="h-8 w-8 text-money-green-600" />

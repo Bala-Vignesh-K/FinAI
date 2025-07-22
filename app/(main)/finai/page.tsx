@@ -36,17 +36,17 @@ export default function FinAIPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [generalMessages, setGeneralMessages] = useState<ChatMessage[]>([
     {
-      id: "initial",
+      id: "initial-general",
       text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
       sender: "ai",
     },
   ])
   const [goalsMessages, setGoalsMessages] = useState<ChatMessage[]>([
-    { id: "1", text: "Welcome to Goals AI! How can I help you plan your financial future?", sender: "ai" },
+    { id: "initial-goals", text: "Welcome to Goals AI! How can I help you plan your financial future?", sender: "ai" },
   ])
   const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
     {
-      id: "1",
+      id: "initial-insights",
       text: "Insights AI here. What would you like to analyze about your spending patterns?",
       sender: "ai",
     },
@@ -57,6 +57,45 @@ export default function FinAIPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const supabase = createClient()
 
+  const formatChatHistory = (data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
+    const chatHistory: ChatMessage[] = [initialMessage]
+    if (data && data.length > 0) {
+      data.reverse().forEach((record) => {
+        if (record.message_pair && typeof record.message_pair === "object") {
+          const messagePair = record.message_pair as { user?: string; assistant?: string }
+          if (messagePair.user) {
+            chatHistory.push({ id: `user-${record.created_at}`, text: messagePair.user, sender: "user" })
+          }
+          if (messagePair.assistant) {
+            chatHistory.push({ id: `ai-${record.created_at}`, text: messagePair.assistant, sender: "ai" })
+          }
+        }
+      })
+    }
+    return chatHistory
+  }
+
+  const fetchChatHistory = async (
+    currentUserId: string,
+    agent: string,
+    setMessages: (messages: ChatMessage[]) => void,
+    initialMessage: ChatMessage,
+  ) => {
+    const { data, error } = await supabase
+      .from("user_message_pairs")
+      .select("message_pair, created_at")
+      .eq("user_id", currentUserId)
+      .eq("agent", agent)
+      .order("created_at", { ascending: false })
+      .limit(5)
+
+    if (error) {
+      console.error(`Error fetching ${agent} chat history:`, error)
+      return
+    }
+    setMessages(formatChatHistory(data, initialMessage))
+  }
+
   useEffect(() => {
     const setupPage = async () => {
       const {
@@ -64,59 +103,25 @@ export default function FinAIPage() {
       } = await supabase.auth.getUser()
       if (user) {
         setUserId(user.id)
-        fetchGoalsChatHistory(user.id)
+        fetchChatHistory(user.id, "FinAdvisorAgent", setGeneralMessages, {
+          id: "initial-general",
+          text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
+          sender: "ai",
+        })
+        fetchChatHistory(user.id, "GoalAdvisorAI", setGoalsMessages, {
+          id: "initial-goals",
+          text: "Welcome to Goals AI! How can I help you plan your financial future?",
+          sender: "ai",
+        })
+        fetchChatHistory(user.id, "InsightsAgent", setInsightsMessages, {
+          id: "initial-insights",
+          text: "Insights AI here. What would you like to analyze about your spending patterns?",
+          sender: "ai",
+        })
       }
     }
     setupPage()
   }, [supabase])
-
-  const fetchGoalsChatHistory = async (currentUserId: string) => {
-    const { data, error } = await supabase
-      .from("user_message_pairs")
-      .select("message_pair, created_at")
-      .eq("user_id", currentUserId)
-      .eq("agent", "GoalAdvisorAI") // Changed from "Goal Tracker" to "GoalAdvisorAI"
-      .order("created_at", { ascending: false })
-      .limit(20) // Show more message history
-
-    if (error) {
-      console.error("Error fetching goals chat history:", error)
-      return
-    }
-
-    if (data && data.length > 0) {
-      const initialGoalsMessage: ChatMessage = {
-        id: "1",
-        text: "Welcome to Goals AI! How can I help you plan your financial future?",
-        sender: "ai",
-      }
-      const chatHistory: ChatMessage[] = [initialGoalsMessage]
-
-      data.reverse().forEach((record) => {
-        if (record.message_pair && typeof record.message_pair === "object") {
-          const messagePair = record.message_pair as { user?: string; assistant?: string }
-
-          if (messagePair.user) {
-            chatHistory.push({
-              id: `user-${record.created_at}`,
-              text: messagePair.user,
-              sender: "user",
-            })
-          }
-
-          if (messagePair.assistant) {
-            chatHistory.push({
-              id: `ai-${record.created_at}`,
-              text: messagePair.assistant,
-              sender: "ai",
-            })
-          }
-        }
-      })
-
-      setGoalsMessages(chatHistory)
-    }
-  }
 
   const handleGeneralChatSubmit = async (message: string) => {
     if (!userId || isGeneralLoading) return
@@ -126,7 +131,7 @@ export default function FinAIPage() {
     setGeneralMessages((prev) => [...prev, userMessage])
 
     try {
-      const response = await fetch("/api/fincoach-chat", {
+      const response = await fetch("/api/finadvisor-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId, message: message }),
@@ -138,7 +143,7 @@ export default function FinAIPage() {
       const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
       setGeneralMessages((prev) => [...prev, aiReply])
     } catch (error) {
-      console.error("Error in fincoach chat:", error)
+      console.error("Error in finadvisor chat:", error)
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         text: "Sorry, I couldn't process that. Please try again.",
@@ -190,7 +195,7 @@ export default function FinAIPage() {
     setInsightsMessages((prev) => [...prev, userMessage])
 
     try {
-      const response = await fetch("/api/fincoach-chat", {
+      const response = await fetch("/api/insights-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId, message: message }),

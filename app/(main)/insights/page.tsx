@@ -66,6 +66,12 @@ interface ChartData {
   percentage: number
 }
 
+interface ChatMessage {
+  id: string
+  text: string
+  sender: "user" | "ai"
+}
+
 export default function InsightsPage() {
   const currentDate = new Date()
   const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
@@ -80,6 +86,15 @@ export default function InsightsPage() {
   const [lastMonthTotal, setLastMonthTotal] = useState(0)
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
   const [allExpenses, setAllExpenses] = useState<Expense[]>([])
+
+  const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
+    {
+      id: "initial-insights",
+      text: "Insights AI here. What would you like to analyze about your spending patterns?",
+      sender: "ai",
+    },
+  ])
+  const [isInsightsLoading, setIsInsightsLoading] = useState(false)
 
   const supabase = createClient()
 
@@ -108,6 +123,81 @@ export default function InsightsPage() {
     }
     setupPage()
   }, [supabase])
+
+  useEffect(() => {
+    const fetchInsightsChatHistory = async (currentUserId: string) => {
+      const { data, error } = await supabase
+        .from("user_message_pairs")
+        .select("message_pair, created_at")
+        .eq("user_id", currentUserId)
+        .eq("agent", "InsightsAgent")
+        .order("created_at", { ascending: false })
+        .limit(5)
+
+      if (error) {
+        console.error("Error fetching insights chat history:", error)
+        return
+      }
+
+      const initialMessage: ChatMessage = {
+        id: "initial-insights",
+        text: "Insights AI here. What would you like to analyze about your spending patterns?",
+        sender: "ai",
+      }
+      const chatHistory: ChatMessage[] = [initialMessage]
+
+      if (data && data.length > 0) {
+        data.reverse().forEach((record) => {
+          if (record.message_pair && typeof record.message_pair === "object") {
+            const messagePair = record.message_pair as { user?: string; assistant?: string }
+            if (messagePair.user) {
+              chatHistory.push({ id: `user-${record.created_at}`, text: messagePair.user, sender: "user" })
+            }
+            if (messagePair.assistant) {
+              chatHistory.push({ id: `ai-${record.created_at}`, text: messagePair.assistant, sender: "ai" })
+            }
+          }
+        })
+      }
+      setInsightsMessages(chatHistory)
+    }
+
+    if (userId) {
+      fetchInsightsChatHistory(userId)
+    }
+  }, [userId, supabase])
+
+  const handleInsightsChatSubmit = async (message: string) => {
+    if (!userId || isInsightsLoading) return
+
+    setIsInsightsLoading(true)
+    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
+    setInsightsMessages((prev) => [...prev, userMessage])
+
+    try {
+      const response = await fetch("/api/insights-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, message: message }),
+      })
+
+      if (!response.ok) throw new Error("API request failed")
+
+      const data = await response.json()
+      const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
+      setInsightsMessages((prev) => [...prev, aiReply])
+    } catch (error) {
+      console.error("Error in insights chat:", error)
+      const errorMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        text: "Sorry, I couldn't process that. Please try again.",
+        sender: "ai",
+      }
+      setInsightsMessages((prev) => [...prev, errorMessage])
+    } finally {
+      setIsInsightsLoading(false)
+    }
+  }
 
   useEffect(() => {
     const fetchInsightsData = async () => {
@@ -415,7 +505,12 @@ export default function InsightsPage() {
                     <ChevronDown className="h-5 w-5" />
                     <span className="sr-only">Close Chat</span>
                   </Button>
-                  <Chatbox placeholder="Ask about your spending habits..." />
+                  <Chatbox
+                    messages={insightsMessages}
+                    onSendMessage={handleInsightsChatSubmit}
+                    isLoading={isInsightsLoading}
+                    placeholder="Ask about your spending habits..."
+                  />
                 </div>
               </div>
             )}

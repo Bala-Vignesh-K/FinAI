@@ -178,9 +178,21 @@ const parseMarkdown = (text: string) => {
   // Clean up multiple consecutive <br> tags
   processedText = processedText.replace(/(<br>){2,}/g, "<br>")
 
+  // IMPORTANT: Handle URLs BEFORE other formatting to prevent interference
+  processedText = processedText.replace(
+    /(https?:\/\/[^\s<>()]+)/g,
+    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline break-all">$1</a>',
+  )
+
+  // Handle email addresses
+  processedText = processedText.replace(
+    /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
+    '<a href="mailto:$&" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">$&</a>',
+  )
+
   // Enhanced financial formatting
   processedText = processedText.replace(
-    /₹([\d,]+(?:\.\d{2})?)/g,
+    /₹([\d,]+(?:\.\d+)?)/g,
     '<span class="font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-1 rounded">₹$1</span>',
   )
 
@@ -190,9 +202,9 @@ const parseMarkdown = (text: string) => {
     '<span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-1 rounded">$1%</span>',
   )
 
-  // Handle years and dates
+  // Handle years and dates - but avoid years inside HTML tags (like URLs)
   processedText = processedText.replace(
-    /\b(20\d{2})\b/g,
+    /(?<!<[^>]*)\b(20\d{2})\b(?![^<]*>)/g,
     '<span class="font-medium text-purple-600 dark:text-purple-400">$1</span>',
   )
 

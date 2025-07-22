@@ -29,7 +29,7 @@ export default function AllSetPage() {
           },
           body: JSON.stringify({
             user_id: user.id,
-            days: 10,
+            days: 40,
           }),
         }).catch((error) => {
           console.error("Error making extract emails request:", error)
@@ -46,7 +46,7 @@ export default function AllSetPage() {
     <Card className="w-full">
       <CardHeader className="relative">
         <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4 h-8 w-8">
-          <Link href="/onboarding/step-4">
+          <Link href="/onboarding/step-3">
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
@@ -70,21 +70,9 @@ export default function AllSetPage() {
               insights.
             </p>
           </div>
-
-          <div className="grid grid-cols-1 gap-4">
-            <div className="p-4 border rounded-lg bg-muted/20">
-              <h4 className="font-semibold text-sm mb-2">What's Next?</h4>
-              <ul className="text-xs text-muted-foreground space-y-1">
-                <li>• Explore your personalized dashboard</li>
-                <li>• Set up your first financial goal</li>
-                <li>• Connect additional accounts (optional)</li>
-                <li>• Ask FinAI for financial insights</li>
-              </ul>
-            </div>
-          </div>
         </div>
 
-        <OnboardingStepper currentStep={5} totalSteps={5} />
+        <OnboardingStepper currentStep={4} totalSteps={4} />
       </CardContent>
       <CardFooter>
         <Button onClick={handleGoToDashboard} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">

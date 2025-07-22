@@ -1,73 +1,54 @@
 "use client"
-
-import type React from "react"
-
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Badge } from "@/components/ui/badge"
-import { Bell, TrendingUp, Target, Lightbulb, ShoppingCart } from "lucide-react"
+import { Bell, TrendingUp, Target, Lightbulb, ShoppingCart, Loader2 } from "lucide-react"
 import Link from "next/link"
+import { createClient } from "@/lib/supabase/client"
 
-interface Notification {
+// This interface now matches the 'nudges' table structure
+interface Nudge {
   id: string
-  emoji: string
-  icon: React.ReactNode
+  emoji: string | null
   headline: string
-  subCopy: string
-  ctaText: string
-  ctaLink: string
-  timestamp: string
-  isRead: boolean
+  sub_copy: string
+  cta_text: string
+  cta_link: string
+  created_at: string
+  is_read: boolean
+  type: string
 }
 
-const mockNotifications: Notification[] = [
-  {
-    id: "1",
-    emoji: "🎯",
-    icon: <Target className="h-5 w-5 text-red-500" />,
-    headline: "You overspent on Take-outs",
-    subCopy: "₹1,950 this week (↑ ₹550). Try cooking twice next week.",
-    ctaText: "Show Insights",
-    ctaLink: "/insights",
-    timestamp: "2 hours ago",
-    isRead: false,
-  },
-  {
-    id: "2",
-    emoji: "💡",
-    icon: <Lightbulb className="h-5 w-5 text-yellow-500" />,
-    headline: "Great job on your Emergency Fund!",
-    subCopy: "You're 80% closer to your goal. Keep it up!",
-    ctaText: "View Goals",
-    ctaLink: "/goals",
-    timestamp: "1 day ago",
-    isRead: false,
-  },
-  {
-    id: "3",
-    emoji: "🛒",
-    icon: <ShoppingCart className="h-5 w-5 text-purple-500" />,
-    headline: "Shopping spree alert",
-    subCopy: "₹3,200 spent on online shopping this month (↑ ₹800).",
-    ctaText: "Show Insights",
-    ctaLink: "/insights",
-    timestamp: "3 days ago",
-    isRead: true,
-  },
-  {
-    id: "4",
-    emoji: "📈",
-    icon: <TrendingUp className="h-5 w-5 text-green-500" />,
-    headline: "Investment portfolio is up!",
-    subCopy: "Your investments gained ₹12,500 this month.",
-    ctaText: "View Dashboard",
-    ctaLink: "/dashboard",
-    timestamp: "1 week ago",
-    isRead: true,
-  },
-]
+const NudgeIcon = ({ type }: { type: string }) => {
+  switch (type) {
+    case "overspending":
+      return <ShoppingCart className="h-5 w-5 text-purple-500" />
+    case "goal_progress":
+      return <Target className="h-5 w-5 text-red-500" />
+    case "savings_suggestion":
+      return <Lightbulb className="h-5 w-5 text-yellow-500" />
+    case "investment_update":
+      return <TrendingUp className="h-5 w-5 text-green-500" />
+    default:
+      return <Bell className="h-5 w-5 text-gray-500" />
+  }
+}
+
+const formatTimeAgo = (dateString: string) => {
+  const now = new Date()
+  const nudgeDate = new Date(dateString)
+  const diffInSeconds = Math.floor((now.getTime() - nudgeDate.getTime()) / 1000)
+
+  if (diffInSeconds < 60) return "just now"
+  const diffInMinutes = Math.floor(diffInSeconds / 60)
+  if (diffInMinutes < 60) return `${diffInMinutes}m ago`
+  const diffInHours = Math.floor(diffInMinutes / 60)
+  if (diffInHours < 24) return `${diffInHours}h ago`
+  const diffInDays = Math.floor(diffInHours / 24)
+  return `${diffInDays}d ago`
+}
 
 interface NotificationPopupProps {
   isOpen: boolean
@@ -75,15 +56,69 @@ interface NotificationPopupProps {
 }
 
 export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
-  const [notifications, setNotifications] = useState(mockNotifications)
-  const unreadCount = notifications.filter((n) => !n.isRead).length
+  const [notifications, setNotifications] = useState<Nudge[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const supabase = createClient()
 
-  const markAsRead = (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)))
+  const unreadCount = notifications.filter((n) => !n.is_read).length
+
+  const fetchNotifications = useCallback(async () => {
+    setIsLoading(true)
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) {
+      setIsLoading(false)
+      return
+    }
+
+    const { data, error } = await supabase
+      .from("nudges")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("Error fetching notifications:", error)
+    } else if (data) {
+      setNotifications(data)
+    }
+    setIsLoading(false)
+  }, [supabase])
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchNotifications()
+    }
+  }, [isOpen, fetchNotifications])
+
+  const markAsRead = async (id: string) => {
+    // Optimistically update UI
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
+
+    // Update DB
+    const { error } = await supabase.from("nudges").update({ is_read: true }).eq("id", id)
+    if (error) {
+      console.error("Error marking notification as read:", error)
+      // Revert UI on error
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: false } : n)))
+    }
   }
 
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+  const markAllAsRead = async () => {
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id)
+    if (unreadIds.length === 0) return
+
+    // Optimistically update UI
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+
+    // Update DB
+    const { error } = await supabase.from("nudges").update({ is_read: true }).in("id", unreadIds)
+    if (error) {
+      console.error("Error marking all as read:", error)
+      // Revert UI on error
+      setNotifications((prev) => prev.map((n) => (unreadIds.includes(n.id) ? { ...n, is_read: false } : n)))
+    }
   }
 
   return (
@@ -100,7 +135,7 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
                 </Badge>
               )}
             </SheetTitle>
-            <Button variant="ghost" size="sm" onClick={markAllAsRead}>
+            <Button variant="ghost" size="sm" onClick={markAllAsRead} disabled={unreadCount === 0}>
               Mark all read
             </Button>
           </div>
@@ -108,19 +143,24 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
         </SheetHeader>
 
         <div className="mt-6 space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto">
-          {notifications.length === 0 ? (
+          {isLoading ? (
+            <div className="flex justify-center items-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : notifications.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Bell className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No notifications yet</p>
+              <p className="text-xs mt-1">We'll let you know when we have something for you.</p>
             </div>
           ) : (
             notifications.map((notification) => (
               <Card
                 key={notification.id}
                 className={`cursor-pointer transition-colors ${
-                  !notification.isRead ? "border-[#036704]/20 bg-[#036704]/5" : ""
+                  !notification.is_read ? "border-[#036704]/20 bg-[#036704]/5" : ""
                 }`}
-                onClick={() => markAsRead(notification.id)}
+                onClick={() => !notification.is_read && markAsRead(notification.id)}
               >
                 <CardHeader className="pb-2">
                   <div className="flex items-start gap-3">
@@ -128,18 +168,19 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
                     <div className="flex-1 min-w-0">
                       <CardTitle className="text-sm font-semibold leading-tight">
                         {notification.headline}
-                        {!notification.isRead && (
+                        {!notification.is_read && (
                           <div className="inline-block w-2 h-2 bg-[#036704] rounded-full ml-2" />
                         )}
                       </CardTitle>
                       <CardDescription className="text-xs text-muted-foreground mt-1">
-                        {notification.timestamp}
+                        {formatTimeAgo(notification.created_at)}
                       </CardDescription>
                     </div>
+                    <NudgeIcon type={notification.type} />
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <p className="text-sm text-muted-foreground mb-3">{notification.subCopy}</p>
+                  <p className="text-sm text-muted-foreground mb-3">{notification.sub_copy}</p>
                   <Button
                     asChild
                     size="sm"
@@ -149,7 +190,7 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
                       onClose()
                     }}
                   >
-                    <Link href={notification.ctaLink}>{notification.ctaText}</Link>
+                    <Link href={notification.cta_link}>{notification.cta_text}</Link>
                   </Button>
                 </CardContent>
               </Card>
