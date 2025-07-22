@@ -11,7 +11,7 @@ interface OnboardingStepperProps {
 export function OnboardingStepper({ currentStep, totalSteps }: OnboardingStepperProps) {
   return (
     <div className="flex items-center justify-center space-x-4 mb-8">
-      {Array.from({ length: totalSteps }, (_, i) => {
+      {Array.from({ length: 4 }, (_, i) => {
         const stepNumber = i + 1
         const isCompleted = stepNumber < currentStep
         const isCurrent = stepNumber === currentStep
@@ -30,7 +30,7 @@ export function OnboardingStepper({ currentStep, totalSteps }: OnboardingStepper
             >
               {isCompleted ? <Check className="w-4 h-4" /> : <span className="text-sm font-medium">{stepNumber}</span>}
             </div>
-            {stepNumber < totalSteps && (
+            {stepNumber < 4 && (
               <div
                 className={cn(
                   "w-12 h-0.5 ml-4 transition-colors",
