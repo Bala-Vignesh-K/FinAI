@@ -63,7 +63,7 @@ export default function GmailIntegrationPage() {
   }
 
   const handleContinue = () => {
-    router.push("/onboarding/step-4")
+    router.push("/onboarding/step-5")
   }
 
   if (loading) {
@@ -160,7 +160,7 @@ export default function GmailIntegrationPage() {
           </div>
         </div>
 
-        <OnboardingStepper currentStep={3} totalSteps={5} />
+        <OnboardingStepper currentStep={3} totalSteps={4} />
 
         {isConnected && (
           <Button onClick={handleContinue} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
