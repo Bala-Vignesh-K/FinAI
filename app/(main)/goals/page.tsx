@@ -225,7 +225,7 @@ export default function GoalsPage() {
 
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
-        text: "I'm having trouble connecting to the goal tracking service right now. But I can still help you plan your financial goals! What would you like to save for? Please include the amount and timeline.",
+        text: "Sorry, I'm having trouble processing your request right now. Please try again in a moment.",
         sender: "ai",
       }
       setMessages((prev) => [...prev, errorMessage])
