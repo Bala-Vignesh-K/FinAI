@@ -1,9 +1,11 @@
 "use client"
 
 import type React from "react"
+
+import { useState, useRef, useImperativeHandle, forwardRef } from "react"
 import { motion, type PanInfo } from "framer-motion"
-import { Trash2, Pencil } from "lucide-react"
-import { useState } from "react"
+import { Edit3, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 
 interface SwipeableGoalCardProps {
   children: React.ReactNode
@@ -11,50 +13,88 @@ interface SwipeableGoalCardProps {
   onDelete: () => void
 }
 
-const ACTION_WIDTH = 160 // Width of the actions container in pixels
-
-export function SwipeableGoalCard({ children, onEdit, onDelete }: SwipeableGoalCardProps) {
-  const [isDragging, setIsDragging] = useState(false)
-
-  const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    setIsDragging(false)
-    const { offset, velocity } = info
-    // Logic to snap open/closed can be added here if needed
-    // For now, it just reveals on drag
-  }
-
-  return (
-    <div className="relative w-full overflow-hidden">
-      {/* Actions Container (behind the card) */}
-      <div className="absolute top-0 right-0 h-full flex items-center">
-        <button
-          onClick={onEdit}
-          className="h-full w-20 flex flex-col items-center justify-center bg-blue-500 text-white transition-colors hover:bg-blue-600"
-        >
-          <Pencil className="h-5 w-5" />
-          <span className="text-xs mt-1">Edit</span>
-        </button>
-        <button
-          onClick={onDelete}
-          className="h-full w-20 flex flex-col items-center justify-center bg-red-500 text-white transition-colors hover:bg-red-600"
-        >
-          <Trash2 className="h-5 w-5" />
-          <span className="text-xs mt-1">Delete</span>
-        </button>
-      </div>
-
-      {/* Draggable Card */}
-      <motion.div
-        drag="x"
-        dragConstraints={{ left: -ACTION_WIDTH, right: 0 }}
-        dragElastic={0.1}
-        onDragStart={() => setIsDragging(true)}
-        onDragEnd={handleDragEnd}
-        className="relative bg-card z-10"
-        style={{ touchAction: "pan-y" }} // Allow vertical scroll on touch devices
-      >
-        {children}
-      </motion.div>
-    </div>
-  )
+export interface SwipeableGoalCardRef {
+  resetPosition: () => void
 }
+
+export const SwipeableGoalCard = forwardRef<SwipeableGoalCardRef, SwipeableGoalCardProps>(
+  ({ children, onEdit, onDelete }, ref) => {
+    const [isRevealed, setIsRevealed] = useState(false)
+    const constraintsRef = useRef(null)
+
+    useImperativeHandle(ref, () => ({
+      resetPosition: () => {
+        setIsRevealed(false)
+      },
+    }))
+
+    const handleDragEnd = (event: any, info: PanInfo) => {
+      const threshold = 80
+
+      if (info.offset.x > threshold) {
+        setIsRevealed(true)
+      } else {
+        setIsRevealed(false)
+      }
+    }
+
+    const handleEdit = () => {
+      onEdit()
+      setIsRevealed(false)
+    }
+
+    const handleDelete = () => {
+      onDelete()
+      setIsRevealed(false)
+    }
+
+    return (
+      <div className="relative overflow-hidden rounded-lg" ref={constraintsRef}>
+        {/* Action Buttons (Hidden behind the card) */}
+        <div className="absolute inset-y-0 left-0 flex items-center">
+          <div className="flex h-full">
+            <Button
+              onClick={handleEdit}
+              className="h-full rounded-none bg-blue-500 hover:bg-blue-600 text-white px-6 flex flex-col items-center justify-center space-y-1"
+            >
+              <Edit3 className="h-5 w-5" />
+              <span className="text-xs">Edit</span>
+            </Button>
+            <Button
+              onClick={handleDelete}
+              className="h-full rounded-none bg-red-500 hover:bg-red-600 text-white px-6 flex flex-col items-center justify-center space-y-1"
+            >
+              <Trash2 className="h-5 w-5" />
+              <span className="text-xs">Delete</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Main Card Content */}
+        <motion.div
+          drag="x"
+          dragConstraints={constraintsRef}
+          dragElastic={0.1}
+          onDragEnd={handleDragEnd}
+          animate={{
+            x: isRevealed ? 120 : 0,
+          }}
+          transition={{
+            type: "spring",
+            stiffness: 300,
+            damping: 30,
+          }}
+          className="relative z-10 bg-background"
+          style={{ touchAction: "pan-y" }}
+        >
+          {children}
+        </motion.div>
+
+        {/* Overlay to close when tapping outside */}
+        {isRevealed && <div className="fixed inset-0 z-0" onClick={() => setIsRevealed(false)} />}
+      </div>
+    )
+  },
+)
+
+SwipeableGoalCard.displayName = "SwipeableGoalCard"

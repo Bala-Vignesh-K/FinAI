@@ -3,14 +3,15 @@
 import type React from "react"
 
 import { useState, useEffect, useMemo } from "react"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Calendar, Flag, Target, Milestone, X } from "lucide-react"
+import { Progress } from "@/components/ui/progress"
+import { X, Calendar, Target } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 
-// Expanded Goal type to include all fields
 export interface Goal {
   id: string
   name: string
@@ -19,6 +20,7 @@ export interface Goal {
   target_amount: number
   start_date: string
   due_date: string
+  progress: number
   milestones: any
   last_celebrated_milestone: any
 }
@@ -74,116 +76,161 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
     await onSave({
       id: goal.id,
       ...formData,
-      progress: progress, // Also save the calculated progress
+      progress: progress,
     })
     setIsSaving(false)
     onClose()
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    })
   }
 
   if (!goal) return null
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px] bg-gray-50 dark:bg-gray-900 border-0">
-        <DialogHeader>
-          <DialogTitle className="text-xl">Edit Goal</DialogTitle>
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="flex flex-row items-center justify-between">
+          <DialogTitle className="text-xl font-bold">Edit Goal</DialogTitle>
+          <Button variant="ghost" size="icon" onClick={onClose} className="h-6 w-6">
+            <X className="h-4 w-4" />
+          </Button>
         </DialogHeader>
-        <DialogClose className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-          <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
-        </DialogClose>
 
-        <div className="grid gap-6 py-4">
+        <div className="space-y-6 py-4">
+          {/* Progress Overview */}
+          <div className="bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 p-4 rounded-lg">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-muted-foreground">Current Progress</span>
+              <Badge
+                variant="secondary"
+                className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
+              >
+                {progress.toFixed(1)}%
+              </Badge>
+            </div>
+            <Progress value={progress} className="h-2 mb-2" />
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>₹{formData.current_amount.toLocaleString("en-IN")}</span>
+              <span>₹{formData.target_amount.toLocaleString("en-IN")}</span>
+            </div>
+          </div>
+
           {/* Editable Fields */}
-          <div className="grid gap-2">
-            <Label htmlFor="name">Goal Name</Label>
-            <Input id="name" name="name" value={formData.name} onChange={handleInputChange} className="col-span-3" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              name="description"
-              value={formData.description}
-              onChange={handleInputChange}
-              className="col-span-3"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="current_amount">Current Amount (₹)</Label>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="name" className="text-sm font-medium">
+                Goal Name
+              </Label>
               <Input
-                id="current_amount"
-                name="current_amount"
-                type="number"
-                value={formData.current_amount}
+                id="name"
+                name="name"
+                value={formData.name}
                 onChange={handleInputChange}
+                placeholder="Enter goal name"
+                className="mt-1"
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="target_amount">Target Amount (₹)</Label>
-              <Input
-                id="target_amount"
-                name="target_amount"
-                type="number"
-                value={formData.target_amount}
+
+            <div>
+              <Label htmlFor="description" className="text-sm font-medium">
+                Description
+              </Label>
+              <Textarea
+                id="description"
+                name="description"
+                value={formData.description}
                 onChange={handleInputChange}
+                placeholder="Describe your goal..."
+                className="mt-1 min-h-[80px]"
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="target_amount" className="text-sm font-medium">
+                  Target Amount (₹)
+                </Label>
+                <Input
+                  id="target_amount"
+                  name="target_amount"
+                  type="number"
+                  value={formData.target_amount}
+                  onChange={handleInputChange}
+                  placeholder="0"
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="current_amount" className="text-sm font-medium">
+                  Current Amount (₹)
+                </Label>
+                <Input
+                  id="current_amount"
+                  name="current_amount"
+                  type="number"
+                  value={formData.current_amount}
+                  onChange={handleInputChange}
+                  placeholder="0"
+                  className="mt-1"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Progress Bar */}
-          <div className="space-y-2">
-            <Label>Progress</Label>
-            <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
-              <div
-                className="bg-blue-600 h-2.5 rounded-full transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              ></div>
+          {/* Read-only Information */}
+          <div className="space-y-4 pt-4 border-t">
+            <h4 className="font-medium text-sm text-muted-foreground">Goal Information</h4>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex items-center space-x-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Start Date</p>
+                  <p className="text-sm font-medium">{formatDate(goal.start_date)}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Target className="h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Due Date</p>
+                  <p className="text-sm font-medium">{formatDate(goal.due_date)}</p>
+                </div>
+              </div>
             </div>
-            <p className="text-sm text-right text-muted-foreground">{progress.toFixed(0)}%</p>
+
+            {goal.milestones && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Milestones</p>
+                <p className="text-sm">{JSON.stringify(goal.milestones)}</p>
+              </div>
+            )}
+
+            {goal.last_celebrated_milestone && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Last Celebrated Milestone</p>
+                <p className="text-sm">{JSON.stringify(goal.last_celebrated_milestone)}</p>
+              </div>
+            )}
           </div>
 
-          {/* Read-only Info */}
-          <div className="border-t pt-4 mt-2 grid grid-cols-2 gap-4 text-sm">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Start Date</p>
-                <p className="text-muted-foreground">{new Date(goal.start_date).toLocaleDateString()}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Flag className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Due Date</p>
-                <p className="text-muted-foreground">{new Date(goal.due_date).toLocaleDateString()}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Target className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Milestones</p>
-                <p className="text-muted-foreground">
-                  {goal.milestones ? Object.keys(goal.milestones).length : "None"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Milestone className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Last Celebrated</p>
-                <p className="text-muted-foreground">{goal.last_celebrated_milestone || "None"}</p>
-              </div>
-            </div>
+          {/* Action Buttons */}
+          <div className="flex justify-end space-x-3 pt-4">
+            <Button variant="outline" onClick={onClose} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={isSaving} className="bg-green-600 hover:bg-green-700">
+              {isSaving ? "Saving..." : "Save Changes"}
+            </Button>
           </div>
         </div>
-
-        <DialogFooter>
-          <Button type="submit" onClick={handleSave} disabled={isSaving}>
-            {isSaving ? "Saving..." : "Save Changes"}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

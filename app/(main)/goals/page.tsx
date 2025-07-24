@@ -1,17 +1,18 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot } from "lucide-react"
+import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
-import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
+import { SwipeableGoalCard, type SwipeableGoalCardRef } from "@/components/main/swipeable-goal-card"
 import { EditGoalDialog, type Goal as GoalType } from "@/components/main/edit-goal-dialog"
+import { GoalDetailsDialog } from "@/components/main/goal-details-dialog"
 import { toast } from "sonner"
 
 interface Goal extends GoalType {
@@ -40,6 +41,8 @@ export default function GoalsPage() {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [connectionError, setConnectionError] = useState(false)
   const [editingGoal, setEditingGoal] = useState<GoalType | null>(null)
+  const [viewingGoal, setViewingGoal] = useState<GoalType | null>(null)
+  const swipeableRefs = useRef<{ [key: string]: SwipeableGoalCardRef }>({})
   const supabase = createClient()
 
   const fetchGoals = useCallback(
@@ -100,6 +103,25 @@ export default function GoalsPage() {
         await fetchGoals(userId)
       }
     }
+    // Reset the swipe position after editing
+    if (swipeableRefs.current[updatedGoal.id]) {
+      swipeableRefs.current[updatedGoal.id].resetPosition()
+    }
+  }
+
+  const handleEditGoal = (goal: Goal) => {
+    setEditingGoal(goal)
+  }
+
+  const handleViewGoal = (goal: Goal) => {
+    setViewingGoal(goal)
+  }
+
+  const handleCloseEditDialog = () => {
+    if (editingGoal && swipeableRefs.current[editingGoal.id]) {
+      swipeableRefs.current[editingGoal.id].resetPosition()
+    }
+    setEditingGoal(null)
   }
 
   const fetchChatHistory = async (currentUserId: string) => {
@@ -108,7 +130,7 @@ export default function GoalsPage() {
         .from("user_message_pairs")
         .select("message_pair, created_at")
         .eq("user_id", currentUserId)
-        .in("agent", ["GoalAdvisorAI", "Goal Tracker"]) // Check both possible agent names
+        .in("agent", ["GoalAdvisorAI", "Goal Tracker"])
         .order("created_at", { ascending: false })
         .limit(10)
 
@@ -118,9 +140,8 @@ export default function GoalsPage() {
       }
 
       if (data && data.length > 0) {
-        const chatHistory: ChatMessage[] = [initialMessage] // Start with the initial greeting
+        const chatHistory: ChatMessage[] = [initialMessage]
 
-        // Reverse to get chronological order (oldest first)
         data.reverse().forEach((record) => {
           if (record.message_pair && typeof record.message_pair === "object") {
             const messagePair = record.message_pair as { user?: string; assistant?: string }
@@ -178,8 +199,6 @@ export default function GoalsPage() {
     setMessages((prev) => [...prev, userMessage])
 
     try {
-      console.log("Sending request to /api/goal-chat with:", { user_id: userId, message })
-
       const response = await fetch("/api/goal-chat", {
         method: "POST",
         headers: {
@@ -189,9 +208,6 @@ export default function GoalsPage() {
         body: JSON.stringify({ user_id: userId, message: message }),
       })
 
-      console.log("Response status:", response.status)
-      console.log("Response ok:", response.ok)
-
       if (!response.ok) {
         const errorText = await response.text()
         console.error("API response error:", errorText)
@@ -199,7 +215,6 @@ export default function GoalsPage() {
       }
 
       const data = await response.json()
-      console.log("API response data:", data)
 
       if (data.error) {
         throw new Error(data.error)
@@ -214,7 +229,6 @@ export default function GoalsPage() {
       }
       setMessages((prev) => [...prev, aiReply])
 
-      // Refresh goals list to show any new goals
       await fetchGoals(userId)
     } catch (error) {
       console.error("Error in goal chat:", error)
@@ -285,10 +299,16 @@ export default function GoalsPage() {
               goals.map((goal) => (
                 <SwipeableGoalCard
                   key={goal.id}
-                  onEdit={() => setEditingGoal(goal)}
+                  ref={(ref) => {
+                    if (ref) swipeableRefs.current[goal.id] = ref
+                  }}
+                  onEdit={() => handleEditGoal(goal)}
                   onDelete={() => handleDeleteGoal(goal.id)}
                 >
-                  <div className={`financial-card ${goal.card_type}`}>
+                  <div
+                    className={`financial-card ${goal.card_type} cursor-pointer`}
+                    onClick={() => handleViewGoal(goal)}
+                  >
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
                         <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
@@ -316,9 +336,10 @@ export default function GoalsPage() {
                       <p className="text-white/70 text-xs">
                         ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
                       </p>
-                      <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
-                        Add Money
-                      </Button>
+                      <div className="flex items-center space-x-2 text-white/70">
+                        <ArrowLeft className="h-4 w-4" />
+                        <span className="text-xs">swipe to edit</span>
+                      </div>
                     </div>
                   </div>
                 </SwipeableGoalCard>
@@ -381,12 +402,17 @@ export default function GoalsPage() {
           </div>
         )}
       </div>
+
+      {/* Edit Goal Dialog */}
       <EditGoalDialog
         isOpen={!!editingGoal}
-        onClose={() => setEditingGoal(null)}
+        onClose={handleCloseEditDialog}
         goal={editingGoal}
         onSave={handleUpdateGoal}
       />
+
+      {/* View Goal Details Dialog */}
+      <GoalDetailsDialog isOpen={!!viewingGoal} onClose={() => setViewingGoal(null)} goal={viewingGoal} />
     </>
   )
 }
