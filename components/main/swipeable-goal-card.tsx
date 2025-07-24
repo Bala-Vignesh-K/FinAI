@@ -1,10 +1,9 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
 import { motion, type PanInfo } from "framer-motion"
-import { Edit, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Trash2, Pencil } from "lucide-react"
+import { useState } from "react"
 
 interface SwipeableGoalCardProps {
   children: React.ReactNode
@@ -12,73 +11,47 @@ interface SwipeableGoalCardProps {
   onDelete: () => void
 }
 
+const ACTION_WIDTH = 160 // Width of the actions container in pixels
+
 export function SwipeableGoalCard({ children, onEdit, onDelete }: SwipeableGoalCardProps) {
-  const [dragX, setDragX] = useState(0)
-  const [isRevealed, setIsRevealed] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
 
   const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    const threshold = 80
-
-    if (info.offset.x > threshold) {
-      setIsRevealed(true)
-      setDragX(120)
-    } else if (info.offset.x < -threshold && isRevealed) {
-      setIsRevealed(false)
-      setDragX(0)
-    } else {
-      setDragX(isRevealed ? 120 : 0)
-    }
-  }
-
-  const handleEdit = () => {
-    onEdit()
-    setIsRevealed(false)
-    setDragX(0)
-  }
-
-  const handleDelete = () => {
-    onDelete()
-    setIsRevealed(false)
-    setDragX(0)
+    setIsDragging(false)
+    const { offset, velocity } = info
+    // Logic to snap open/closed can be added here if needed
+    // For now, it just reveals on drag
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl">
-      {/* Action buttons background */}
-      <div className="absolute inset-y-0 right-0 flex items-center">
-        <motion.div
-          className="flex h-full"
-          initial={{ x: 120 }}
-          animate={{ x: isRevealed ? 0 : 120 }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+    <div className="relative w-full overflow-hidden">
+      {/* Actions Container (behind the card) */}
+      <div className="absolute top-0 right-0 h-full flex items-center">
+        <button
+          onClick={onEdit}
+          className="h-full w-20 flex flex-col items-center justify-center bg-blue-500 text-white transition-colors hover:bg-blue-600"
         >
-          <Button
-            onClick={handleEdit}
-            className="h-full rounded-none bg-blue-500 hover:bg-blue-600 text-white px-6 flex flex-col items-center justify-center gap-1"
-          >
-            <Edit className="h-5 w-5" />
-            <span className="text-xs font-medium">Edit</span>
-          </Button>
-          <Button
-            onClick={handleDelete}
-            className="h-full rounded-none bg-red-500 hover:bg-red-600 text-white px-6 flex flex-col items-center justify-center gap-1"
-          >
-            <Trash2 className="h-5 w-5" />
-            <span className="text-xs font-medium">Delete</span>
-          </Button>
-        </motion.div>
+          <Pencil className="h-5 w-5" />
+          <span className="text-xs mt-1">Edit</span>
+        </button>
+        <button
+          onClick={onDelete}
+          className="h-full w-20 flex flex-col items-center justify-center bg-red-500 text-white transition-colors hover:bg-red-600"
+        >
+          <Trash2 className="h-5 w-5" />
+          <span className="text-xs mt-1">Delete</span>
+        </button>
       </div>
 
-      {/* Main card content */}
+      {/* Draggable Card */}
       <motion.div
         drag="x"
-        dragConstraints={{ left: 0, right: 120 }}
+        dragConstraints={{ left: -ACTION_WIDTH, right: 0 }}
         dragElastic={0.1}
+        onDragStart={() => setIsDragging(true)}
         onDragEnd={handleDragEnd}
-        animate={{ x: dragX }}
-        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-        className="relative z-10 bg-background"
-        style={{ touchAction: "pan-y" }}
+        className="relative bg-card z-10"
+        style={{ touchAction: "pan-y" }} // Allow vertical scroll on touch devices
       >
         {children}
       </motion.div>

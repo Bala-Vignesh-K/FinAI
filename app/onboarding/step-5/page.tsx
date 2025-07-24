@@ -29,7 +29,7 @@ export default function AllSetPage() {
           },
           body: JSON.stringify({
             user_id: user.id,
-            days: 40,
+            days: 25,
           }),
         }).catch((error) => {
           console.error("Error making extract emails request:", error)
