@@ -1,11 +1,9 @@
 "use client"
 
 import type React from "react"
-
-import { useState, useRef, useImperativeHandle, forwardRef } from "react"
-import { motion, type PanInfo } from "framer-motion"
-import { Edit3, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { useRef } from "react"
+import { motion, useAnimationControls, type PanInfo } from "framer-motion"
+import { Edit, Trash2 } from "lucide-react"
 
 interface SwipeableGoalCardProps {
   children: React.ReactNode
@@ -13,88 +11,57 @@ interface SwipeableGoalCardProps {
   onDelete: () => void
 }
 
-export interface SwipeableGoalCardRef {
-  resetPosition: () => void
-}
+const ACTION_WIDTH = 160 // 80px for each button
 
-export const SwipeableGoalCard = forwardRef<SwipeableGoalCardRef, SwipeableGoalCardProps>(
-  ({ children, onEdit, onDelete }, ref) => {
-    const [isRevealed, setIsRevealed] = useState(false)
-    const constraintsRef = useRef(null)
+export function SwipeableGoalCard({ children, onEdit, onDelete }: SwipeableGoalCardProps) {
+  const controls = useAnimationControls()
+  const dragContainerRef = useRef<HTMLDivElement>(null)
 
-    useImperativeHandle(ref, () => ({
-      resetPosition: () => {
-        setIsRevealed(false)
-      },
-    }))
+  const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const offset = info.offset.x
+    const velocity = info.velocity.x
 
-    const handleDragEnd = (event: any, info: PanInfo) => {
-      const threshold = 80
-
-      if (info.offset.x > threshold) {
-        setIsRevealed(true)
-      } else {
-        setIsRevealed(false)
-      }
+    if (offset > ACTION_WIDTH / 2 || velocity > 500) {
+      controls.start({ x: ACTION_WIDTH })
+    } else {
+      controls.start({ x: 0 })
     }
+  }
 
-    const handleEdit = () => {
-      onEdit()
-      setIsRevealed(false)
-    }
+  const handleActionClick = (action: () => void) => {
+    controls.start({ x: 0 })
+    action()
+  }
 
-    const handleDelete = () => {
-      onDelete()
-      setIsRevealed(false)
-    }
-
-    return (
-      <div className="relative overflow-hidden rounded-lg" ref={constraintsRef}>
-        {/* Action Buttons (Hidden behind the card) */}
-        <div className="absolute inset-y-0 left-0 flex items-center">
-          <div className="flex h-full">
-            <Button
-              onClick={handleEdit}
-              className="h-full rounded-none bg-blue-500 hover:bg-blue-600 text-white px-6 flex flex-col items-center justify-center space-y-1"
-            >
-              <Edit3 className="h-5 w-5" />
-              <span className="text-xs">Edit</span>
-            </Button>
-            <Button
-              onClick={handleDelete}
-              className="h-full rounded-none bg-red-500 hover:bg-red-600 text-white px-6 flex flex-col items-center justify-center space-y-1"
-            >
-              <Trash2 className="h-5 w-5" />
-              <span className="text-xs">Delete</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Main Card Content */}
-        <motion.div
-          drag="x"
-          dragConstraints={constraintsRef}
-          dragElastic={0.1}
-          onDragEnd={handleDragEnd}
-          animate={{
-            x: isRevealed ? 120 : 0,
-          }}
-          transition={{
-            type: "spring",
-            stiffness: 300,
-            damping: 30,
-          }}
-          className="relative z-10 bg-background"
-          style={{ touchAction: "pan-y" }}
+  return (
+    <div ref={dragContainerRef} className="relative w-full overflow-hidden rounded-lg">
+      <div className="absolute top-0 left-0 h-full flex items-center">
+        <button
+          onClick={() => handleActionClick(onEdit)}
+          className="flex flex-col items-center justify-center w-20 h-full bg-blue-500 text-white transition-colors hover:bg-blue-600"
         >
-          {children}
-        </motion.div>
-
-        {/* Overlay to close when tapping outside */}
-        {isRevealed && <div className="fixed inset-0 z-0" onClick={() => setIsRevealed(false)} />}
+          <Edit className="h-5 w-5 mb-1" />
+          <span className="text-xs font-medium">Edit</span>
+        </button>
+        <button
+          onClick={() => handleActionClick(onDelete)}
+          className="flex flex-col items-center justify-center w-20 h-full bg-red-500 text-white transition-colors hover:bg-red-600"
+        >
+          <Trash2 className="h-5 w-5 mb-1" />
+          <span className="text-xs font-medium">Delete</span>
+        </button>
       </div>
-    )
-  },
-)
-
-SwipeableGoalCard.displayName = "SwipeableGoalCard"
+      <motion.div
+        className="relative"
+        drag="x"
+        dragConstraints={{ left: 0, right: ACTION_WIDTH }}
+        dragElastic={0.2}
+        onDragEnd={handleDragEnd}
+        animate={controls}
+        transition={{ type: "tween", ease: "easeOut", duration: 0.3 }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  )
+}

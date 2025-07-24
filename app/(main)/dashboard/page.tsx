@@ -296,6 +296,9 @@ export default function DashboardPage() {
                     <p className="text-white/70 text-xs">
                       ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
                     </p>
+                    <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
+                      Add Money
+                    </Button>
                   </div>
                 </div>
               ))
