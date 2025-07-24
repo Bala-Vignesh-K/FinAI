@@ -70,7 +70,8 @@ export default function EmailOTPPage() {
   // Initialize Supabase client with error handling
   const [supabase, setSupabase] = useState(() => {
     try {
-      return createClient()
+      const client = createClient()
+      return client
     } catch (error) {
       console.error("Failed to initialize Supabase client:", error)
       return null
@@ -92,12 +93,14 @@ export default function EmailOTPPage() {
     setError("")
 
     try {
-      const { error } = await supabase.auth.signInWithOtp({
+      const authOptions = {
         email: email,
         options: {
           shouldCreateUser: true,
         },
-      })
+      }
+
+      const { error } = await supabase.auth.signInWithOtp(authOptions)
 
       if (error) {
         setError(error.message)
@@ -126,11 +129,13 @@ export default function EmailOTPPage() {
     setError("")
 
     try {
-      const { error } = await supabase.auth.verifyOtp({
+      const verifyOptions = {
         email,
         token: otp,
-        type: "email",
-      })
+        type: "email" as const,
+      }
+
+      const { error } = await supabase.auth.verifyOtp(verifyOptions)
 
       if (error) {
         setError(error.message)

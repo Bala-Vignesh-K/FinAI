@@ -4,7 +4,12 @@ import { createClient } from "@/lib/supabase/server"
 
 export async function checkUserGmailIntegration() {
   try {
-    const supabase = createClient()
+    let supabase
+    try {
+      supabase = createClient()
+    } catch (clientError: any) {
+      return { hasGmail: false, error: "Failed to initialize database connection" }
+    }
 
     const {
       data: { user },
@@ -42,7 +47,12 @@ export async function checkUserGmailIntegration() {
 
 export async function saveUserProfile(fullName: string) {
   try {
-    const supabase = createClient()
+    let supabase
+    try {
+      supabase = createClient()
+    } catch (clientError: any) {
+      return { success: false, error: "Failed to initialize database connection" }
+    }
 
     const {
       data: { user },
