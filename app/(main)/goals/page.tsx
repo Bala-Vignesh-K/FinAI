@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,12 +10,11 @@ import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
+import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
+import { EditGoalDialog, type Goal as GoalType } from "@/components/main/edit-goal-dialog"
+import { toast } from "sonner"
 
-interface Goal {
-  id: string
-  name: string
-  current_amount: number
-  target_amount: number
+interface Goal extends GoalType {
   icon: React.ReactNode
   card_type: string
   progress: number
@@ -40,36 +39,66 @@ export default function GoalsPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [connectionError, setConnectionError] = useState(false)
+  const [editingGoal, setEditingGoal] = useState<GoalType | null>(null)
   const supabase = createClient()
 
-  const fetchGoals = async (currentUserId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from("goals")
-        .select("*")
-        .eq("user_id", currentUserId)
-        .order("created_at", { ascending: false })
+  const fetchGoals = useCallback(
+    async (currentUserId: string) => {
+      try {
+        const { data, error } = await supabase
+          .from("goals")
+          .select("*")
+          .eq("user_id", currentUserId)
+          .order("created_at", { ascending: false })
 
-      if (error) {
-        console.error("Error fetching goals:", error)
-        return
-      }
-
-      const mappedGoals: Goal[] = data.map((goal, index) => {
-        const { icon, card_type } = getGoalIconAndColor(goal.name, index)
-        return {
-          id: goal.id,
-          name: goal.name,
-          current_amount: goal.current_amount,
-          target_amount: goal.target_amount,
-          progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
-          icon,
-          card_type,
+        if (error) {
+          console.error("Error fetching goals:", error)
+          toast.error("Failed to fetch goals.")
+          return
         }
-      })
-      setGoals(mappedGoals)
-    } catch (error) {
-      console.error("Error in fetchGoals:", error)
+
+        const mappedGoals: Goal[] = data.map((goal, index) => {
+          const { icon, card_type } = getGoalIconAndColor(goal.name, index)
+          return {
+            ...goal,
+            progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
+            icon,
+            card_type,
+          }
+        })
+        setGoals(mappedGoals)
+      } catch (error) {
+        console.error("Error in fetchGoals:", error)
+        toast.error("An unexpected error occurred while fetching goals.")
+      }
+    },
+    [supabase],
+  )
+
+  const handleDeleteGoal = async (goalId: string) => {
+    const { error } = await supabase.from("goals").delete().eq("id", goalId)
+    if (error) {
+      console.error("Error deleting goal:", error)
+      toast.error("Failed to delete goal.")
+    } else {
+      toast.success("Goal deleted successfully!")
+      if (userId) {
+        await fetchGoals(userId)
+      }
+    }
+  }
+
+  const handleUpdateGoal = async (updatedGoal: Partial<GoalType> & { id: string }) => {
+    const { error } = await supabase.from("goals").update(updatedGoal).eq("id", updatedGoal.id)
+
+    if (error) {
+      console.error("Error updating goal:", error)
+      toast.error("Failed to update goal.")
+    } else {
+      toast.success("Goal updated successfully!")
+      if (userId) {
+        await fetchGoals(userId)
+      }
     }
   }
 
@@ -137,7 +166,7 @@ export default function GoalsPage() {
       }
     }
     setupPage()
-  }, [supabase])
+  }, [supabase, fetchGoals])
 
   const handleChatSubmit = async (message: string) => {
     if (!userId || isChatLoading) return
@@ -207,142 +236,157 @@ export default function GoalsPage() {
   const totalProgress = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0
 
   return (
-    <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-      <div className="flex-grow overflow-y-auto mb-4">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
-            <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
+    <>
+      <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex-grow overflow-y-auto mb-4">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
+              <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
+            </div>
           </div>
-        </div>
 
-        {/* Connection Error Alert */}
-        {connectionError && (
-          <Alert className="mb-4 border-yellow-200 bg-yellow-50 dark:bg-yellow-900/30">
-            <AlertCircle className="h-4 w-4 text-yellow-600" />
-            <AlertDescription className="text-yellow-700 dark:text-yellow-300">
-              Goal tracking service is temporarily unavailable. You can still chat about your goals, and I'll provide
-              general advice!
-            </AlertDescription>
-          </Alert>
-        )}
+          {/* Connection Error Alert */}
+          {connectionError && (
+            <Alert className="mb-4 border-yellow-200 bg-yellow-50 dark:bg-yellow-900/30">
+              <AlertCircle className="h-4 w-4 text-yellow-600" />
+              <AlertDescription className="text-yellow-700 dark:text-yellow-300">
+                Goal tracking service is temporarily unavailable. You can still chat about your goals, and I'll provide
+                general advice!
+              </AlertDescription>
+            </Alert>
+          )}
 
-        {/* Goals Overview */}
-        <div className="mb-6">
-          <Card className="cred-card">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Total Progress</p>
-                  <p className="text-2xl font-bold amount-display">₹{totalCurrent.toLocaleString("en-IN")}</p>
-                  <p className="text-xs text-muted-foreground">of ₹{totalTarget.toLocaleString("en-IN")} target</p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <TrendingUp className="h-5 w-5 text-green-500" />
-                  <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">
-                    {totalProgress.toFixed(0)}% Complete
-                  </Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Goals List */}
-        <div className="space-y-4">
-          {goals.length > 0 ? (
-            goals.map((goal) => (
-              <div key={goal.id} className={`financial-card ${goal.card_type}`}>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center space-x-3">
-                    <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
-                    <div>
-                      <h3 className="text-white font-semibold">{goal.name}</h3>
-                      <p className="text-white/70 text-sm">
-                        ₹{goal.current_amount.toLocaleString("en-IN")} of ₹{goal.target_amount.toLocaleString("en-IN")}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
-                </div>
-
-                <div className="mb-4">
-                  <div className="bg-white/20 rounded-full h-2 overflow-hidden">
-                    <div
-                      className="bg-white h-full transition-all duration-500 ease-out rounded-full"
-                      style={{ width: `${goal.progress}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <p className="text-white/70 text-xs">
-                    ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
-                  </p>
-                  <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
-                    Add Money
-                  </Button>
-                </div>
-              </div>
-            ))
-          ) : (
+          {/* Goals Overview */}
+          <div className="mb-6">
             <Card className="cred-card">
-              <CardContent className="p-8 text-center">
-                <div className="flex justify-center mb-4">
-                  <div className="p-3 bg-muted/20 rounded-full">
-                    <PiggyBank className="h-8 w-8 text-muted-foreground" />
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Progress</p>
+                    <p className="text-2xl font-bold amount-display">₹{totalCurrent.toLocaleString("en-IN")}</p>
+                    <p className="text-xs text-muted-foreground">of ₹{totalTarget.toLocaleString("en-IN")} target</p>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <TrendingUp className="h-5 w-5 text-green-500" />
+                    <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">
+                      {totalProgress.toFixed(0)}% Complete
+                    </Badge>
                   </div>
                 </div>
-                <h3 className="text-lg font-semibold mb-2">No Goals Yet</h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Start by telling the AI about a financial goal you'd like to achieve!
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Try: "I want to save ₹1,00,000 for an emergency fund" or "Help me save for a vacation"
-                </p>
               </CardContent>
             </Card>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Chatbox Area */}
-      {!isChatOpen ? (
-        <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
-          <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
-            Goals AI
-          </span>
-          <Button
-            size="icon"
-            className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
-            onClick={() => setIsChatOpen(true)}
-          >
-            <Bot className="h-7 w-7 text-white" />
-            <span className="sr-only">Open Goals AI</span>
-          </Button>
-        </div>
-      ) : (
-        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-          <div className="relative h-full">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsChatOpen(false)}
-              className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
-            >
-              <ChevronDown className="h-5 w-5" />
-              <span className="sr-only">Close Chat</span>
-            </Button>
-            <Chatbox
-              messages={messages}
-              onSendMessage={handleChatSubmit}
-              isLoading={isChatLoading}
-              placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
-            />
+          {/* Goals List */}
+          <div className="space-y-4">
+            {goals.length > 0 ? (
+              goals.map((goal) => (
+                <SwipeableGoalCard
+                  key={goal.id}
+                  onEdit={() => setEditingGoal(goal)}
+                  onDelete={() => handleDeleteGoal(goal.id)}
+                >
+                  <div className={`financial-card ${goal.card_type}`}>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center space-x-3">
+                        <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
+                        <div>
+                          <h3 className="text-white font-semibold">{goal.name}</h3>
+                          <p className="text-white/70 text-sm">
+                            ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
+                            {goal.target_amount.toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
+                    </div>
+
+                    <div className="mb-4">
+                      <div className="bg-white/20 rounded-full h-2 overflow-hidden">
+                        <div
+                          className="bg-white h-full transition-all duration-500 ease-out rounded-full"
+                          style={{ width: `${goal.progress}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <p className="text-white/70 text-xs">
+                        ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
+                      </p>
+                      <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
+                        Add Money
+                      </Button>
+                    </div>
+                  </div>
+                </SwipeableGoalCard>
+              ))
+            ) : (
+              <Card className="cred-card">
+                <CardContent className="p-8 text-center">
+                  <div className="flex justify-center mb-4">
+                    <div className="p-3 bg-muted/20 rounded-full">
+                      <PiggyBank className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                  </div>
+                  <h3 className="text-lg font-semibold mb-2">No Goals Yet</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Start by telling the AI about a financial goal you'd like to achieve!
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Try: "I want to save ₹1,00,000 for an emergency fund" or "Help me save for a vacation"
+                  </p>
+                </CardContent>
+              </Card>
+            )}
           </div>
         </div>
-      )}
-    </div>
+
+        {/* Chatbox Area */}
+        {!isChatOpen ? (
+          <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
+            <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+              Goals AI
+            </span>
+            <Button
+              size="icon"
+              className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+              onClick={() => setIsChatOpen(true)}
+            >
+              <Bot className="h-7 w-7 text-white" />
+              <span className="sr-only">Open Goals AI</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+            <div className="relative h-full">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsChatOpen(false)}
+                className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+              >
+                <ChevronDown className="h-5 w-5" />
+                <span className="sr-only">Close Chat</span>
+              </Button>
+              <Chatbox
+                messages={messages}
+                onSendMessage={handleChatSubmit}
+                isLoading={isChatLoading}
+                placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+      <EditGoalDialog
+        isOpen={!!editingGoal}
+        onClose={() => setEditingGoal(null)}
+        goal={editingGoal}
+        onSave={handleUpdateGoal}
+      />
+    </>
   )
 }
