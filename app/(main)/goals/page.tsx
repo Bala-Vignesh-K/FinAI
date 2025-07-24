@@ -13,6 +13,7 @@ import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
 import { EditGoalDialog, type Goal as GoalType } from "@/components/main/edit-goal-dialog"
 import { toast } from "sonner"
+import { ViewGoalDialog } from "@/components/main/view-goal-dialog"
 
 interface Goal extends GoalType {
   icon: React.ReactNode
@@ -40,6 +41,8 @@ export default function GoalsPage() {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [connectionError, setConnectionError] = useState(false)
   const [editingGoal, setEditingGoal] = useState<GoalType | null>(null)
+  const [viewingGoal, setViewingGoal] = useState<GoalType | null>(null)
+  const [swipeResetFunctions, setSwipeResetFunctions] = useState<{ [key: string]: () => void }>({})
   const supabase = createClient()
 
   const fetchGoals = useCallback(
@@ -235,6 +238,30 @@ export default function GoalsPage() {
   const totalTarget = goals.reduce((sum, goal) => sum + goal.target_amount, 0)
   const totalProgress = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0
 
+  const handleGoalClick = (goal: GoalType) => {
+    setViewingGoal(goal)
+  }
+
+  const handleViewDialogClose = () => {
+    setViewingGoal(null)
+    // Reset swipe state for the viewed goal
+    if (viewingGoal && swipeResetFunctions[viewingGoal.id]) {
+      swipeResetFunctions[viewingGoal.id]()
+    }
+  }
+
+  const handleEditDialogClose = () => {
+    setEditingGoal(null)
+    // Reset swipe state for the edited goal
+    if (editingGoal && swipeResetFunctions[editingGoal.id]) {
+      swipeResetFunctions[editingGoal.id]()
+    }
+  }
+
+  const registerSwipeReset = (goalId: string, resetFn: () => void) => {
+    setSwipeResetFunctions((prev) => ({ ...prev, [goalId]: resetFn }))
+  }
+
   return (
     <>
       <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
@@ -287,8 +314,12 @@ export default function GoalsPage() {
                   key={goal.id}
                   onEdit={() => setEditingGoal(goal)}
                   onDelete={() => handleDeleteGoal(goal.id)}
+                  resetSwipe={() => registerSwipeReset(goal.id, () => {})}
                 >
-                  <div className={`financial-card ${goal.card_type}`}>
+                  <div
+                    className={`financial-card ${goal.card_type} cursor-pointer`}
+                    onClick={() => handleGoalClick(goal)}
+                  >
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
                         <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
@@ -316,9 +347,12 @@ export default function GoalsPage() {
                       <p className="text-white/70 text-xs">
                         ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
                       </p>
-                      <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
-                        Add Money
-                      </Button>
+                      <div className="flex items-center space-x-1 text-white/70">
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                        <span className="text-xs">swipe to edit</span>
+                      </div>
                     </div>
                   </div>
                 </SwipeableGoalCard>
@@ -381,9 +415,10 @@ export default function GoalsPage() {
           </div>
         )}
       </div>
+      <ViewGoalDialog isOpen={!!viewingGoal} onClose={handleViewDialogClose} goal={viewingGoal} />
       <EditGoalDialog
         isOpen={!!editingGoal}
-        onClose={() => setEditingGoal(null)}
+        onClose={handleEditDialogClose}
         goal={editingGoal}
         onSave={handleUpdateGoal}
       />
