@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Chatbox } from "@/components/main/chatbox"
@@ -9,6 +9,7 @@ import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { createClient } from "@/lib/supabase/client"
 import { PieChart, TrendingUp, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle, Bot } from "lucide-react"
+import { toast } from "sonner"
 
 // Valid category values from the database - EXACT MATCH
 const VALID_CATEGORIES = [
@@ -29,7 +30,7 @@ const VALID_CATEGORIES = [
   "Others",
 ] as const
 
-const CATEGORY_COLORS = {
+const CATEGORY_COLORS: Record<string, string> = {
   "Food & Dining": "#f97316",
   Groceries: "#fb923c",
   Shopping: "#3b82f6",
@@ -47,13 +48,14 @@ const CATEGORY_COLORS = {
   Others: "#78716c",
 }
 
-interface Expense {
+export interface Expense {
   id: string
+  user_id: string
   spend_category: string
   amount: number
   direction: string
-  account_last4?: string
-  card_last4?: string
+  account_last4?: string | null
+  card_last4?: string | null
   created_at: string
   date: string
   category: string
@@ -98,15 +100,65 @@ export default function InsightsPage() {
 
   const supabase = createClient()
 
-  // Helper function to check if direction is debit (case-insensitive)
-  const isDebitTransaction = (direction: string): boolean => {
-    return direction?.toLowerCase() === "debit"
-  }
+  const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
+  const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
 
-  // Helper function to check if direction is credit (case-insensitive)
-  const isCreditTransaction = (direction: string): boolean => {
-    return direction?.toLowerCase() === "credit"
-  }
+  const fetchInsightsData = useCallback(
+    async (currentUserId: string) => {
+      setLoading(true)
+      const [year, month] = selectedMonth.split("-").map(Number)
+      const startDate = new Date(Date.UTC(year, month - 1, 1)).toISOString()
+      const endDate = new Date(Date.UTC(year, month, 1)).toISOString()
+
+      const { data: expenses, error } = await supabase
+        .from("expenses")
+        .select("id, user_id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date")
+        .eq("user_id", currentUserId)
+        .gte("date", startDate)
+        .lt("date", endDate)
+        .order("created_at", { ascending: false })
+
+      if (error) {
+        console.error("Error fetching expenses:", error)
+        toast.error("Failed to fetch spending data.")
+        setLoading(false)
+        return
+      }
+
+      const formattedExpenses = (expenses as Expense[]) || []
+      setAllExpenses(formattedExpenses)
+      setRecentExpenses(formattedExpenses.slice(0, 4))
+
+      const debitExpenses = formattedExpenses.filter(
+        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      )
+
+      const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      setTotalSpent(total)
+
+      const categoryTotals: { [key: string]: number } = {}
+      debitExpenses.forEach((exp) => {
+        const category = exp.spend_category
+        if (VALID_CATEGORIES.includes(category as any)) {
+          categoryTotals[category] = (categoryTotals[category] || 0) + (exp.amount || 0)
+        }
+      })
+
+      const newChartData = Object.entries(categoryTotals)
+        .filter(([, amount]) => amount > 0)
+        .map(([name, value]) => ({
+          name,
+          value,
+          color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
+          percentage: total > 0 ? Math.round((value / total) * 100) : 0,
+        }))
+        .sort((a, b) => b.value - a.value)
+
+      setChartData(newChartData)
+      setLoading(false)
+    },
+    [selectedMonth, supabase],
+  )
 
   useEffect(() => {
     const setupPage = async () => {
@@ -115,57 +167,54 @@ export default function InsightsPage() {
       } = await supabase.auth.getUser()
       if (user) {
         setUserId(user.id)
-        console.log("User ID:", user.id)
       } else {
         setLoading(false)
-        console.log("No user found")
       }
     }
     setupPage()
   }, [supabase])
 
   useEffect(() => {
-    const fetchInsightsChatHistory = async (currentUserId: string) => {
-      const { data, error } = await supabase
-        .from("user_message_pairs")
-        .select("message_pair, created_at")
-        .eq("user_id", currentUserId)
-        .eq("agent", "InsightsAgent")
-        .order("created_at", { ascending: false })
-        .limit(5)
-
-      if (error) {
-        console.error("Error fetching insights chat history:", error)
-        return
-      }
-
-      const initialMessage: ChatMessage = {
-        id: "initial-insights",
-        text: "Insights AI here. What would you like to analyze about your spending patterns?",
-        sender: "ai",
-      }
-      const chatHistory: ChatMessage[] = [initialMessage]
-
-      if (data && data.length > 0) {
-        data.reverse().forEach((record) => {
-          if (record.message_pair && typeof record.message_pair === "object") {
-            const messagePair = record.message_pair as { user?: string; assistant?: string }
-            if (messagePair.user) {
-              chatHistory.push({ id: `user-${record.created_at}`, text: messagePair.user, sender: "user" })
-            }
-            if (messagePair.assistant) {
-              chatHistory.push({ id: `ai-${record.created_at}`, text: messagePair.assistant, sender: "ai" })
-            }
-          }
-        })
-      }
-      setInsightsMessages(chatHistory)
-    }
-
     if (userId) {
-      fetchInsightsChatHistory(userId)
+      fetchInsightsData(userId)
     }
-  }, [userId, supabase])
+  }, [userId, selectedMonth, fetchInsightsData])
+
+  const handleAddTransaction = async (newTransaction: Partial<Expense>) => {
+    if (!userId) return
+    const { data, error } = await supabase.from("expenses").insert([newTransaction]).select()
+    if (error) {
+      toast.error("Failed to add transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction added successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
+
+  const handleEditTransaction = async (updatedTransaction: Pick<Expense, "id" | "spend_category">) => {
+    if (!userId) return
+    const { error } = await supabase
+      .from("expenses")
+      .update({ spend_category: updatedTransaction.spend_category })
+      .eq("id", updatedTransaction.id)
+    if (error) {
+      toast.error("Failed to update transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction updated successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
+
+  const handleDeleteTransaction = async (transactionId: string) => {
+    if (!userId) return
+    const { error } = await supabase.from("expenses").delete().eq("id", transactionId)
+    if (error) {
+      toast.error("Failed to delete transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction deleted successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
 
   const handleInsightsChatSubmit = async (message: string) => {
     if (!userId || isInsightsLoading) return
@@ -199,137 +248,10 @@ export default function InsightsPage() {
     }
   }
 
-  useEffect(() => {
-    const fetchInsightsData = async () => {
-      if (!userId) return
-      setLoading(true)
-
-      const [year, month] = selectedMonth.split("-").map(Number)
-
-      // Calculate date range for the selected month
-      const startDate = new Date(Date.UTC(year, month - 1, 1)).toISOString()
-      const endDate = new Date(Date.UTC(year, month, 1)).toISOString()
-
-      console.log("Fetching expenses for date range:", {
-        selectedMonth,
-        startDate: new Date(startDate).toLocaleDateString(),
-        endDate: new Date(endDate).toLocaleDateString(),
-      })
-
-      // Fetch expenses for the selected month
-      const { data: expenses, error: fetchError } = await supabase
-        .from("expenses")
-        .select("id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date")
-        .eq("user_id", userId)
-        .gte("date", startDate)
-        .lt("date", endDate)
-        .order("created_at", { ascending: false })
-
-      if (fetchError) {
-        console.error("Error fetching expenses:", fetchError)
-        setLoading(false)
-        return
-      }
-
-      console.log("Raw expenses data:", expenses)
-      console.log("Expenses found:", expenses?.length || 0)
-
-      if (expenses && expenses.length > 0) {
-        // Log sample data to understand the structure
-        console.log("Sample expense:", expenses[0])
-        console.log("Available categories in data:", [...new Set(expenses.map((e) => e.spend_category))])
-        console.log("Available directions in data:", [...new Set(expenses.map((e) => e.direction))])
-        console.log("Direction case analysis:", {
-          directions: expenses.map((e) => ({ original: e.direction, lowercase: e.direction?.toLowerCase() })),
-          debitCount: expenses.filter((e) => isDebitTransaction(e.direction)).length,
-          creditCount: expenses.filter((e) => isCreditTransaction(e.direction)).length,
-        })
-      }
-
-      const formattedExpenses = expenses || []
-
-      setAllExpenses(formattedExpenses)
-      setRecentExpenses(formattedExpenses.slice(0, 4))
-
-      // Filter for DEBIT transactions only (case-insensitive) and valid categories
-      const debitExpenses = formattedExpenses.filter((e) => {
-        const isDebit = isDebitTransaction(e.direction)
-        const hasValidCategory = VALID_CATEGORIES.includes(e.spend_category as any)
-
-        console.log("Expense filter check:", {
-          id: e.id,
-          category: e.spend_category,
-          direction: e.direction,
-          directionLower: e.direction?.toLowerCase(),
-          amount: e.amount,
-          isDebit,
-          hasValidCategory,
-          included: isDebit && hasValidCategory,
-        })
-
-        return isDebit && hasValidCategory
-      })
-
-      console.log("Debit expenses after filtering:", debitExpenses)
-      console.log("Debit expenses count:", debitExpenses.length)
-
-      // Calculate total spent (debit only)
-      const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
-      setTotalSpent(total)
-
-      console.log("Total spent calculation:", {
-        debitExpensesCount: debitExpenses.length,
-        totalSpent: total,
-        amounts: debitExpenses.map((e) => e.amount),
-      })
-
-      // Group by spend_category and sum amounts
-      const categoryTotals: { [key: string]: number } = {}
-
-      debitExpenses.forEach((exp) => {
-        const category = exp.spend_category
-        if (VALID_CATEGORIES.includes(category as any)) {
-          if (!categoryTotals[category]) {
-            categoryTotals[category] = 0
-          }
-          categoryTotals[category] += exp.amount || 0
-        }
-      })
-
-      console.log("Category totals:", categoryTotals)
-
-      // Create chart data from category totals
-      const newChartData = Object.entries(categoryTotals)
-        .filter(([, amount]) => amount > 0)
-        .map(([name, value]) => ({
-          name,
-          value,
-          color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
-          percentage: total > 0 ? Math.round((value / total) * 100) : 0,
-        }))
-        .sort((a, b) => b.value - a.value)
-
-      console.log("Final chart data:", newChartData)
-      console.log("Chart data validation:", {
-        chartDataLength: newChartData.length,
-        hasValidData: newChartData.length > 0 && newChartData.some((item) => item.value > 0),
-        totalValue: newChartData.reduce((sum, item) => sum + item.value, 0),
-      })
-
-      setChartData(newChartData)
-      setLoading(false)
-    }
-
-    if (userId) {
-      fetchInsightsData()
-    }
-  }, [selectedMonth, userId, supabase])
-
   const formatTimeAgo = (dateString: string) => {
     const now = new Date()
     const expenseDate = new Date(dateString)
     const diffInMinutes = Math.floor((now.getTime() - expenseDate.getTime()) / (1000 * 60))
-
     if (diffInMinutes < 60) return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`
     return `${Math.floor(diffInMinutes / 1440)}d ago`
@@ -338,7 +260,7 @@ export default function InsightsPage() {
   const getAccountInfo = (expense: Expense) => {
     if (expense.account_last4) return `Account •••• ${expense.account_last4}`
     if (expense.card_last4) return `Card •••• ${expense.card_last4}`
-    return "General"
+    return "Manual Entry"
   }
 
   const selectedMonthName = new Date(selectedMonth + "-02").toLocaleString("default", {
@@ -387,8 +309,7 @@ export default function InsightsPage() {
               <Card className="cred-card">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg font-semibold cred-heading">
-                    <PieChart className="h-5 w-5 text-green-500" />
-                    Category Breakdown
+                    <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -416,10 +337,6 @@ export default function InsightsPage() {
                   ) : (
                     <div className="text-center py-12 text-muted-foreground">
                       <p>No spending data for this month.</p>
-                      <p className="text-xs mt-2">
-                        Found {allExpenses.length} total transactions,{" "}
-                        {allExpenses.filter((e) => isDebitTransaction(e.direction)).length} debits
-                      </p>
                     </div>
                   )}
                 </CardContent>
@@ -459,9 +376,7 @@ export default function InsightsPage() {
                         </div>
                         <div className="text-right">
                           <p
-                            className={`font-bold amount-display ${
-                              isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"
-                            }`}
+                            className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
                           >
                             ₹{expense.amount.toLocaleString("en-IN")}
                           </p>
@@ -522,6 +437,10 @@ export default function InsightsPage() {
         onClose={() => setIsPopupOpen(false)}
         expenses={allExpenses}
         month={selectedMonthName}
+        userId={userId}
+        onAddTransaction={handleAddTransaction}
+        onEditTransaction={handleEditTransaction}
+        onDeleteTransaction={handleDeleteTransaction}
       />
     </>
   )

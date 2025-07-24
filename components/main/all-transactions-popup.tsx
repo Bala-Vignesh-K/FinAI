@@ -1,104 +1,155 @@
 "use client"
+
+import { useState, useMemo } from "react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { ArrowUpCircle, ArrowDownCircle } from "lucide-react"
-
-interface Expense {
-  id: string
-  category: string // Changed from spend_category
-  amount: number
-  direction: string // Changed to string to handle both cases
-  account_last4?: string
-  card_last4?: string
-  created_at: string
-}
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Button } from "@/components/ui/button"
+import { PlusCircle, X } from "lucide-react"
+import { SwipeableTransactionItem } from "./swipeable-transaction-item"
+import { AddTransactionDialog } from "./add-transaction-dialog"
+import { EditTransactionDialog } from "./edit-transaction-dialog"
+import type { Expense } from "@/app/(main)/insights/page"
 
 interface AllTransactionsPopupProps {
   isOpen: boolean
   onClose: () => void
   expenses: Expense[]
   month: string
+  userId: string | null
+  onAddTransaction: (newTransaction: Partial<Expense>) => Promise<void>
+  onEditTransaction: (updatedTransaction: Pick<Expense, "id" | "spend_category">) => Promise<void>
+  onDeleteTransaction: (transactionId: string) => Promise<void>
 }
 
-// Helper function to check if direction is credit (case-insensitive)
-const isCreditTransaction = (direction: string): boolean => {
-  return direction?.toLowerCase() === "credit"
-}
+export function AllTransactionsPopup({
+  isOpen,
+  onClose,
+  expenses,
+  month,
+  userId,
+  onAddTransaction,
+  onEditTransaction,
+  onDeleteTransaction,
+}: AllTransactionsPopupProps) {
+  const [accountFilter, setAccountFilter] = useState<string>("all")
+  const [typeFilter, setTypeFilter] = useState<string>("all")
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
 
-const formatTimeAgo = (dateString: string) => {
-  const now = new Date()
-  const expenseDate = new Date(dateString)
-  const diffInMinutes = Math.floor((now.getTime() - expenseDate.getTime()) / (1000 * 60))
+  const accountOptions = useMemo(() => {
+    const accounts = new Set<string>()
+    expenses.forEach((exp) => {
+      if (exp.account_last4) accounts.add(`Account •••• ${exp.account_last4}`)
+      if (exp.card_last4) accounts.add(`Card •••• ${exp.card_last4}`)
+    })
+    return Array.from(accounts)
+  }, [expenses])
 
-  if (diffInMinutes < 60) {
-    return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
-  } else if (diffInMinutes < 1440) {
-    const hours = Math.floor(diffInMinutes / 60)
-    return `${hours}h ago`
-  } else {
-    const days = Math.floor(diffInMinutes / 1440)
-    return `${days}d ago`
+  const filteredExpenses = useMemo(() => {
+    return expenses
+      .filter((exp) => {
+        if (typeFilter === "all") return true
+        return exp.direction.toLowerCase() === typeFilter
+      })
+      .filter((exp) => {
+        if (accountFilter === "all") return true
+        const accountId = accountFilter.split("•••• ")[1]
+        return exp.account_last4 === accountId || exp.card_last4 === accountId
+      })
+  }, [expenses, accountFilter, typeFilter])
+
+  const clearFilters = () => {
+    setAccountFilter("all")
+    setTypeFilter("all")
   }
-}
 
-const getAccountInfo = (expense: Expense) => {
-  if (expense.account_last4) {
-    return `Account •••• ${expense.account_last4}`
-  } else if (expense.card_last4) {
-    return `Card •••• ${expense.card_last4}`
+  const handleEdit = (transaction: Expense) => {
+    setEditingTransaction(transaction)
   }
-  return "General"
-}
 
-export function AllTransactionsPopup({ isOpen, onClose, expenses, month }: AllTransactionsPopupProps) {
   return (
-    <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="bottom" className="h-[80vh] flex flex-col">
-        <SheetHeader>
-          <SheetTitle>All Transactions for {month}</SheetTitle>
-          <SheetDescription>Here's a complete list of your activity for the selected month.</SheetDescription>
-        </SheetHeader>
-        <ScrollArea className="flex-grow mt-4">
-          <div className="space-y-3 pr-4">
-            {expenses.length > 0 ? (
-              expenses.map((expense) => (
-                <div
-                  key={expense.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-background rounded-lg shadow-sm">
-                      {isCreditTransaction(expense.direction) ? (
-                        <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                      ) : (
-                        <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm">{expense.category}</p>
-                      <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={`font-bold amount-display ${
-                        isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"
-                      }`}
-                    >
-                      ₹{expense.amount.toLocaleString("en-IN")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-center py-12 text-muted-foreground">
-                <p>No transactions found for this month.</p>
-              </div>
-            )}
+    <>
+      <Sheet open={isOpen} onOpenChange={onClose}>
+        <SheetContent side="bottom" className="h-[90vh] flex flex-col">
+          <SheetHeader>
+            <SheetTitle>All Transactions for {month}</SheetTitle>
+            <SheetDescription>
+              A complete list of your activity. Swipe left on an item to edit or delete.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex flex-col sm:flex-row gap-2 my-4">
+            <Select value={accountFilter} onValueChange={setAccountFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by account..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Accounts</SelectItem>
+                {accountOptions.map((acc) => (
+                  <SelectItem key={acc} value={acc}>
+                    {acc}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by type..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                <SelectItem value="debit">Debit</SelectItem>
+                <SelectItem value="credit">Credit</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button variant="ghost" onClick={clearFilters} className="flex items-center gap-1">
+              <X className="h-4 w-4" /> Clear
+            </Button>
           </div>
-        </ScrollArea>
-      </SheetContent>
-    </Sheet>
+
+          <div className="flex-grow relative">
+            <ScrollArea className="absolute inset-0 pr-4">
+              <div className="space-y-3">
+                {filteredExpenses.length > 0 ? (
+                  filteredExpenses.map((expense) => (
+                    <SwipeableTransactionItem
+                      key={expense.id}
+                      transaction={expense}
+                      onEdit={handleEdit}
+                      onDelete={onDeleteTransaction}
+                    />
+                  ))
+                ) : (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <p>No transactions match your filters.</p>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+          </div>
+
+          <div className="mt-4 border-t pt-4">
+            <Button className="w-full" onClick={() => setIsAddDialogOpen(true)}>
+              <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <AddTransactionDialog
+        isOpen={isAddDialogOpen}
+        onClose={() => setIsAddDialogOpen(false)}
+        onSave={onAddTransaction}
+        userId={userId}
+      />
+
+      <EditTransactionDialog
+        isOpen={!!editingTransaction}
+        onClose={() => setEditingTransaction(null)}
+        transaction={editingTransaction}
+        onSave={onEditTransaction}
+      />
+    </>
   )
 }
