@@ -90,7 +90,7 @@ export default function GmailIntegrationPage() {
         <CardDescription>
           {isConnected
             ? "Your Gmail account is successfully connected to FinAI."
-            : "Connect your Gmail to automatically track expenses from email receipts and get comprehensive financial insights."}
+            : "Connect the Gmail account that receives your bank alerts and transaction notifications so our AI can analyze your expenses automatically."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
