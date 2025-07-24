@@ -1,9 +1,10 @@
 "use client"
 
 import type React from "react"
-import { useRef } from "react"
-import { motion, useAnimationControls, type PanInfo } from "framer-motion"
+import { useState } from "react"
+import { motion, type PanInfo } from "framer-motion"
 import { Edit, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 
 interface SwipeableGoalCardProps {
   children: React.ReactNode
@@ -11,54 +12,73 @@ interface SwipeableGoalCardProps {
   onDelete: () => void
 }
 
-const ACTION_WIDTH = 160 // 80px for each button
-
 export function SwipeableGoalCard({ children, onEdit, onDelete }: SwipeableGoalCardProps) {
-  const controls = useAnimationControls()
-  const dragContainerRef = useRef<HTMLDivElement>(null)
+  const [dragX, setDragX] = useState(0)
+  const [isRevealed, setIsRevealed] = useState(false)
 
   const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    const offset = info.offset.x
-    const velocity = info.velocity.x
+    const threshold = 80
 
-    if (offset > ACTION_WIDTH / 2 || velocity > 500) {
-      controls.start({ x: ACTION_WIDTH })
+    if (info.offset.x > threshold) {
+      setIsRevealed(true)
+      setDragX(120)
+    } else if (info.offset.x < -threshold && isRevealed) {
+      setIsRevealed(false)
+      setDragX(0)
     } else {
-      controls.start({ x: 0 })
+      setDragX(isRevealed ? 120 : 0)
     }
   }
 
-  const handleActionClick = (action: () => void) => {
-    controls.start({ x: 0 })
-    action()
+  const handleEdit = () => {
+    onEdit()
+    setIsRevealed(false)
+    setDragX(0)
+  }
+
+  const handleDelete = () => {
+    onDelete()
+    setIsRevealed(false)
+    setDragX(0)
   }
 
   return (
-    <div ref={dragContainerRef} className="relative w-full overflow-hidden rounded-lg">
-      <div className="absolute top-0 left-0 h-full flex items-center">
-        <button
-          onClick={() => handleActionClick(onEdit)}
-          className="flex flex-col items-center justify-center w-20 h-full bg-blue-500 text-white transition-colors hover:bg-blue-600"
+    <div className="relative overflow-hidden rounded-xl">
+      {/* Action buttons background */}
+      <div className="absolute inset-y-0 right-0 flex items-center">
+        <motion.div
+          className="flex h-full"
+          initial={{ x: 120 }}
+          animate={{ x: isRevealed ? 0 : 120 }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
         >
-          <Edit className="h-5 w-5 mb-1" />
-          <span className="text-xs font-medium">Edit</span>
-        </button>
-        <button
-          onClick={() => handleActionClick(onDelete)}
-          className="flex flex-col items-center justify-center w-20 h-full bg-red-500 text-white transition-colors hover:bg-red-600"
-        >
-          <Trash2 className="h-5 w-5 mb-1" />
-          <span className="text-xs font-medium">Delete</span>
-        </button>
+          <Button
+            onClick={handleEdit}
+            className="h-full rounded-none bg-blue-500 hover:bg-blue-600 text-white px-6 flex flex-col items-center justify-center gap-1"
+          >
+            <Edit className="h-5 w-5" />
+            <span className="text-xs font-medium">Edit</span>
+          </Button>
+          <Button
+            onClick={handleDelete}
+            className="h-full rounded-none bg-red-500 hover:bg-red-600 text-white px-6 flex flex-col items-center justify-center gap-1"
+          >
+            <Trash2 className="h-5 w-5" />
+            <span className="text-xs font-medium">Delete</span>
+          </Button>
+        </motion.div>
       </div>
+
+      {/* Main card content */}
       <motion.div
-        className="relative"
         drag="x"
-        dragConstraints={{ left: 0, right: ACTION_WIDTH }}
-        dragElastic={0.2}
+        dragConstraints={{ left: 0, right: 120 }}
+        dragElastic={0.1}
         onDragEnd={handleDragEnd}
-        animate={controls}
-        transition={{ type: "tween", ease: "easeOut", duration: 0.3 }}
+        animate={{ x: dragX }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        className="relative z-10 bg-background"
+        style={{ touchAction: "pan-y" }}
       >
         {children}
       </motion.div>
