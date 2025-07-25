@@ -59,6 +59,7 @@ export interface Expense {
   created_at: string
   date: string
   category: string
+  is_manual_entry?: boolean
 }
 
 interface ChartData {
@@ -112,7 +113,9 @@ export default function InsightsPage() {
 
       const { data: expenses, error } = await supabase
         .from("expenses")
-        .select("id, user_id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date")
+        .select(
+          "id, user_id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date, is_manual_entry",
+        )
         .eq("user_id", currentUserId)
         .gte("date", startDate)
         .lt("date", endDate)
@@ -191,13 +194,16 @@ export default function InsightsPage() {
     }
   }
 
-  const handleEditTransaction = async (updatedTransaction: Pick<Expense, "id" | "category" | "spend_category">) => {
+  const handleEditTransaction = async (
+    updatedTransaction: Pick<Expense, "id" | "category" | "spend_category" | "account_last4">,
+  ) => {
     if (!userId) return
     const { error } = await supabase
       .from("expenses")
       .update({
         category: updatedTransaction.category,
         spend_category: updatedTransaction.spend_category,
+        account_last4: updatedTransaction.account_last4,
       })
       .eq("id", updatedTransaction.id)
     if (error) {
@@ -251,6 +257,19 @@ export default function InsightsPage() {
     }
   }
 
+  const getAccountInfo = (expense: Expense) => {
+    if (expense.is_manual_entry) {
+      return "Manual Entry"
+    }
+    if (expense.account_last4) {
+      return `Account •••• ${expense.account_last4}`
+    }
+    if (expense.card_last4) {
+      return `Card •••• ${expense.card_last4}`
+    }
+    return "Account Unknown"
+  }
+
   const formatTimeAgo = (dateString: string) => {
     const now = new Date()
     const expenseDate = new Date(dateString)
@@ -258,12 +277,6 @@ export default function InsightsPage() {
     if (diffInMinutes < 60) return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`
     return `${Math.floor(diffInMinutes / 1440)}d ago`
-  }
-
-  const getAccountInfo = (expense: Expense) => {
-    if (expense.account_last4) return `Account •••• ${expense.account_last4}`
-    if (expense.card_last4) return `Card •••• ${expense.card_last4}`
-    return "Manual Entry"
   }
 
   const selectedMonthName = new Date(selectedMonth + "-02").toLocaleString("default", {

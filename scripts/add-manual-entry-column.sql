@@ -1,0 +1,2 @@
+ALTER TABLE expenses
+ADD COLUMN is_manual_entry BOOLEAN DEFAULT FALSE;

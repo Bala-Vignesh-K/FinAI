@@ -1,4 +1,5 @@
 "use client"
+
 import { motion, useMotionValue } from "framer-motion"
 import { ArrowUpCircle, ArrowDownCircle, Trash2, Pencil } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -31,20 +32,23 @@ const formatTimeAgo = (dateString: string) => {
 }
 
 const getAccountInfo = (expense: Expense) => {
+  if (expense.is_manual_entry) {
+    return "Manual Entry"
+  }
   if (expense.account_last4) {
     return `Account •••• ${expense.account_last4}`
-  } else if (expense.card_last4) {
+  }
+  if (expense.card_last4) {
     return `Card •••• ${expense.card_last4}`
   }
-  return "Manual Entry"
+  return "Account Unknown"
 }
 
 export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: SwipeableTransactionItemProps) {
   const x = useMotionValue(0)
 
   return (
-    <div className="relative overflow-hidden rounded-lg">
-      {/* Hidden action buttons - only visible when swiped */}
+    <div className="relative bg-muted/30 rounded-lg overflow-hidden">
       <div className="absolute inset-y-0 right-0 flex items-center justify-end px-4 bg-red-500 w-32">
         <Button variant="ghost" size="icon" className="text-white hover:bg-red-600" onClick={() => onEdit(transaction)}>
           <Pencil className="h-4 w-4" />
@@ -59,14 +63,13 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         </Button>
       </div>
 
-      {/* Main transaction item */}
       <motion.div
         drag="x"
         dragConstraints={{ left: -120, right: 0 }}
         style={{ x }}
-        className="bg-muted/30 hover:bg-muted/50 transition-colors"
+        className="relative z-10 bg-muted/30"
       >
-        <div className="flex items-center justify-between p-3 rounded-lg cursor-grab active:cursor-grabbing">
+        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-grab active:cursor-grabbing">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-background rounded-lg shadow-sm">
               {isCreditTransaction(transaction.direction) ? (

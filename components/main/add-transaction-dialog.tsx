@@ -30,10 +30,6 @@ const VALID_CATEGORIES = [
   "Others",
 ] as const
 
-type NewTransactionData = Omit<Expense, "id" | "user_id" | "created_at" | "date"> & {
-  description?: string
-}
-
 interface AddTransactionDialogProps {
   isOpen: boolean
   onClose: () => void
@@ -73,6 +69,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
       user_id: userId,
       date: new Date().toISOString(),
       created_at: new Date().toISOString(),
+      is_manual_entry: true, // Flag as manual entry
     }
     await onSave(newTransaction)
     setIsSaving(false)
@@ -101,7 +98,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
               <SelectTrigger>
                 <SelectValue placeholder="Select a category" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper" className="z-[70]">
                 {VALID_CATEGORIES.map((cat) => (
                   <SelectItem key={cat} value={cat}>
                     {cat}
