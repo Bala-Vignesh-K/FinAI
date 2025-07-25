@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot } from "lucide-react"
+import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -181,8 +181,6 @@ export default function GoalsPage() {
     setMessages((prev) => [...prev, userMessage])
 
     try {
-      console.log("Sending request to /api/goal-chat with:", { user_id: userId, message })
-
       const response = await fetch("/api/goal-chat", {
         method: "POST",
         headers: {
@@ -192,17 +190,12 @@ export default function GoalsPage() {
         body: JSON.stringify({ user_id: userId, message: message }),
       })
 
-      console.log("Response status:", response.status)
-      console.log("Response ok:", response.ok)
-
       if (!response.ok) {
         const errorText = await response.text()
-        console.error("API response error:", errorText)
         throw new Error(`HTTP error! status: ${response.status}, body: ${errorText}`)
       }
 
       const data = await response.json()
-      console.log("API response data:", data)
 
       if (data.error) {
         throw new Error(data.error)
@@ -217,7 +210,6 @@ export default function GoalsPage() {
       }
       setMessages((prev) => [...prev, aiReply])
 
-      // Refresh goals list to show any new goals
       await fetchGoals(userId)
     } catch (error) {
       console.error("Error in goal chat:", error)
@@ -244,7 +236,6 @@ export default function GoalsPage() {
 
   const handleViewDialogClose = () => {
     setViewingGoal(null)
-    // Reset swipe state for the viewed goal
     if (viewingGoal && swipeResetFunctions[viewingGoal.id]) {
       swipeResetFunctions[viewingGoal.id]()
     }
@@ -252,7 +243,6 @@ export default function GoalsPage() {
 
   const handleEditDialogClose = () => {
     setEditingGoal(null)
-    // Reset swipe state for the edited goal
     if (editingGoal && swipeResetFunctions[editingGoal.id]) {
       swipeResetFunctions[editingGoal.id]()
     }
@@ -264,10 +254,10 @@ export default function GoalsPage() {
 
   return (
     <>
-      <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
         <div className="flex-grow overflow-y-auto mb-4">
           {/* Header */}
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-4">
             <div>
               <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
               <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
@@ -286,9 +276,9 @@ export default function GoalsPage() {
           )}
 
           {/* Goals Overview */}
-          <div className="mb-6">
+          <div className="mb-4">
             <Card className="cred-card">
-              <CardContent className="p-4">
+              <CardContent className="p-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Total Progress</p>
@@ -307,20 +297,20 @@ export default function GoalsPage() {
           </div>
 
           {/* Goals List */}
-          <div className="space-y-4">
+          <div className="space-y-3">
             {goals.length > 0 ? (
               goals.map((goal) => (
                 <SwipeableGoalCard
                   key={goal.id}
                   onEdit={() => setEditingGoal(goal)}
                   onDelete={() => handleDeleteGoal(goal.id)}
-                  resetSwipe={() => registerSwipeReset(goal.id, () => {})}
+                  registerReset={() => {}}
                 >
                   <div
                     className={`financial-card ${goal.card_type} cursor-pointer`}
                     onClick={() => handleGoalClick(goal)}
                   >
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center space-x-3">
                         <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
                         <div>
@@ -334,7 +324,7 @@ export default function GoalsPage() {
                       <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
                     </div>
 
-                    <div className="mb-4">
+                    <div className="mb-3">
                       <div className="bg-white/20 rounded-full h-2 overflow-hidden">
                         <div
                           className="bg-white h-full transition-all duration-500 ease-out rounded-full"
@@ -348,9 +338,7 @@ export default function GoalsPage() {
                         ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
                       </p>
                       <div className="flex items-center space-x-1 text-white/70">
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                        </svg>
+                        <ArrowLeft className="h-3 w-3" />
                         <span className="text-xs">swipe to edit</span>
                       </div>
                     </div>
@@ -359,7 +347,7 @@ export default function GoalsPage() {
               ))
             ) : (
               <Card className="cred-card">
-                <CardContent className="p-8 text-center">
+                <CardContent className="p-6 text-center">
                   <div className="flex justify-center mb-4">
                     <div className="p-3 bg-muted/20 rounded-full">
                       <PiggyBank className="h-8 w-8 text-muted-foreground" />
@@ -394,7 +382,7 @@ export default function GoalsPage() {
             </Button>
           </div>
         ) : (
-          <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+          <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
             <div className="relative h-full">
               <Button
                 variant="ghost"

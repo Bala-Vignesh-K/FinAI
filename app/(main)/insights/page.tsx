@@ -286,8 +286,8 @@ export default function InsightsPage() {
 
   return (
     <>
-      <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mb-4">
           <div>
             <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
             <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
@@ -301,8 +301,8 @@ export default function InsightsPage() {
           </div>
         ) : (
           <>
-            <div className="space-y-6 overflow-y-auto flex-grow mb-4 pr-2">
-              <div className="grid grid-cols-2 gap-3 mb-6">
+            <div className="space-y-4 overflow-y-auto flex-grow mb-4 pr-1">
+              <div className="grid grid-cols-2 gap-3">
                 <Card className="cred-card">
                   <CardContent className="p-3 text-center">
                     <p className="text-lg font-bold amount-display text-red-500">
@@ -323,26 +323,26 @@ export default function InsightsPage() {
               </div>
 
               <Card className="cred-card">
-                <CardHeader>
+                <CardHeader className="p-3 sm:p-4">
                   <CardTitle className="flex items-center gap-2 text-lg font-semibold cred-heading">
                     <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-3 sm:p-4">
                   {chartData.length > 0 ? (
                     <>
                       <DoughnutChart data={chartData} />
-                      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {chartData.map((item) => (
                           <div
                             key={item.name}
-                            className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                            className="text-center p-2 bg-muted/20 rounded-lg hover:bg-muted/30 transition-colors"
                           >
                             <div
-                              className="w-4 h-4 rounded-full mx-auto mb-2"
+                              className="w-3 h-3 rounded-full mx-auto mb-1"
                               style={{ backgroundColor: item.color }}
                             />
-                            <p className="text-sm font-medium">{item.name}</p>
+                            <p className="text-xs font-medium">{item.name}</p>
                             <p className="text-xs text-muted-foreground amount-display">
                               ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
                             </p>
@@ -351,7 +351,7 @@ export default function InsightsPage() {
                       </div>
                     </>
                   ) : (
-                    <div className="text-center py-12 text-muted-foreground">
+                    <div className="text-center py-10 text-muted-foreground">
                       <p>No spending data for this month.</p>
                     </div>
                   )}
@@ -359,7 +359,7 @@ export default function InsightsPage() {
               </Card>
 
               <Card className="cred-card">
-                <CardHeader className="flex flex-row items-center justify-between">
+                <CardHeader className="flex flex-row items-center justify-between p-3 sm:p-4">
                   <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
                   <Button
                     variant="link"
@@ -370,14 +370,14 @@ export default function InsightsPage() {
                     View all
                   </Button>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-2 p-3 sm:p-4">
                   {recentExpenses.length > 0 ? (
                     recentExpenses.map((expense) => (
                       <div
                         key={expense.id}
-                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                        className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                       >
-                        <div className="flex items-center space-x-3">
+                        <div className="flex items-center space-x-2">
                           <div className="p-2 bg-background rounded-lg shadow-sm">
                             {isCreditTransaction(expense.direction) ? (
                               <ArrowUpCircle className="h-4 w-4 text-green-400" />
@@ -425,7 +425,7 @@ export default function InsightsPage() {
                 </Button>
               </div>
             ) : (
-              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
                 <div className="relative h-full">
                   <Button
                     variant="ghost"

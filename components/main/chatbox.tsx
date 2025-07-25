@@ -287,8 +287,8 @@ export function Chatbox({
   }
 
   return (
-    <Card className="flex h-full flex-col cred-card">
-      <ScrollArea className="flex-1 p-1 sm:p-2" ref={scrollAreaRef}>
+    <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
+      <ScrollArea className="flex-1 p-1" ref={scrollAreaRef}>
         <div className="space-y-2">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>

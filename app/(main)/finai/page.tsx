@@ -268,7 +268,7 @@ export default function FinAIPage() {
   return (
     <div className="flex flex-col h-[calc(100vh-5rem)]">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
+      <div className="flex items-center justify-between p-2 sm:p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full hover:bg-muted/50">
@@ -278,7 +278,7 @@ export default function FinAIPage() {
           <SheetContent side="left" className="w-80 p-0">
             <div className="flex flex-col h-full bg-background">
               {/* Sidebar Header */}
-              <div className="p-6 border-b border-border/50">
+              <div className="p-4 border-b border-border/50">
                 <div className="flex items-center space-x-3">
                   <div className="circular-icon w-10 h-10">
                     <Bot className="h-5 w-5" />
@@ -291,7 +291,7 @@ export default function FinAIPage() {
               </div>
 
               {/* AI Models Section */}
-              <div className="p-6 space-y-4">
+              <div className="p-4 space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-muted-foreground mb-3">AI Assistants</h3>
                   <div className="space-y-2">
@@ -363,7 +363,7 @@ export default function FinAIPage() {
       </div>
 
       {/* Chat Area */}
-      <div className="flex-grow min-h-0 p-4">
+      <div className="flex-grow min-h-0 p-2 sm:p-4">
         <Chatbox
           messages={getCurrentMessages()}
           onSendMessage={getCurrentHandler()}

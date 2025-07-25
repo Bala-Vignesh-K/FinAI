@@ -207,7 +207,7 @@ export default function DashboardPage() {
       <DashboardHeader />
 
       {/* Notification Banner */}
-      <div className="px-4 pt-4">
+      <div className="px-2 sm:px-4 pt-2 sm:pt-4">
         <div className="notification-banner">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
@@ -226,9 +226,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="container mx-auto p-4 space-y-6">
+      <div className="container mx-auto p-2 sm:p-4 space-y-4">
         {/* Account Balances */}
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Money Matters</h2>
             <Button variant="ghost" size="sm" className="text-muted-foreground">
@@ -236,7 +236,7 @@ export default function DashboardPage() {
             </Button>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2">
             {accountBalances.map((acc, idx) => (
               <div key={idx} className={`financial-card ${acc.cardType}`}>
                 <div className="flex items-center justify-between">
@@ -257,7 +257,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Goals Section */}
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
             <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
@@ -265,11 +265,11 @@ export default function DashboardPage() {
             </Button>
           </div>
 
-          <div className="grid gap-4">
+          <div className="grid gap-3">
             {goals.length > 0 ? (
               goals.map((goal) => (
                 <div key={goal.id} className={`financial-card ${goal.card_type}`}>
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center space-x-3">
                       <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
                       <div>
@@ -283,7 +283,7 @@ export default function DashboardPage() {
                     <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
                   </div>
 
-                  <div className="mb-4">
+                  <div className="mb-3">
                     <div className="bg-white/20 rounded-full h-2 overflow-hidden">
                       <div
                         className="bg-white h-full transition-all duration-500 ease-out rounded-full"
@@ -320,7 +320,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Recent Transactions */}
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
             <Button
@@ -334,14 +334,14 @@ export default function DashboardPage() {
           </div>
 
           <Card className="cred-card">
-            <CardContent className="p-4 space-y-3">
+            <CardContent className="p-2 sm:p-4 space-y-2">
               {recentExpenses.length > 0
                 ? recentExpenses.map((expense) => (
                     <div
                       key={expense.id}
-                      className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                      className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                     >
-                      <div className="flex items-center space-x-3">
+                      <div className="flex items-center space-x-2">
                         <div className="p-2 bg-background rounded-lg shadow-sm">
                           {expense.direction === "credit" ? (
                             <ArrowUpCircle className="h-4 w-4 text-green-400" />

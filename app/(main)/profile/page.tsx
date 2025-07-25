@@ -87,9 +87,9 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto p-6 max-w-4xl">
+      <div className="container mx-auto p-2 sm:p-4 md:p-6 max-w-4xl">
         <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
+          <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
           <div className="space-y-4">
             <div className="h-32 bg-gray-200 rounded"></div>
             <div className="h-48 bg-gray-200 rounded"></div>
@@ -100,7 +100,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="container mx-auto p-6 max-w-4xl space-y-6">
+    <div className="container mx-auto p-2 sm:p-4 md:p-6 max-w-4xl space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Profile</h1>
         <div className="space-x-2 flex items-center">
@@ -114,16 +114,16 @@ export default function ProfilePage() {
 
       {/* Profile Overview Card */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
+        <CardHeader className="p-4">
           <div className="flex items-center space-x-4">
-            <Avatar className="h-20 w-20">
+            <Avatar className="h-16 w-16">
               <AvatarFallback className="text-lg font-semibold bg-money-green-100 text-money-green-700">
                 {getInitials(profile?.full_name)}
               </AvatarFallback>
             </Avatar>
             <div className="space-y-1">
-              <CardTitle className="text-2xl">{profile?.full_name || "Name not provided"}</CardTitle>
-              <CardDescription className="flex items-center">
+              <CardTitle className="text-xl">{profile?.full_name || "Name not provided"}</CardTitle>
+              <CardDescription className="flex items-center text-xs">
                 <Mail className="h-4 w-4 mr-2" />
                 {profile?.email || "Email not available"}
               </CardDescription>
@@ -140,31 +140,31 @@ export default function ProfilePage() {
 
       {/* Account Information */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
-          <CardTitle className="flex items-center">
+        <CardHeader className="p-4">
+          <CardTitle className="flex items-center text-lg">
             <User className="h-5 w-5 mr-2" />
             Account Information
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Full Name</label>
+        <CardContent className="p-4 pt-0 space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Full Name</label>
               <p className="text-sm">{profile?.full_name || "Not provided"}</p>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Email Address</label>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Email Address</label>
               <p className="text-sm">{profile?.email || "Not available"}</p>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Member Since</label>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Member Since</label>
               <p className="text-sm flex items-center">
                 <Calendar className="h-4 w-4 mr-2" />
                 {formatDate(profile?.created_at)}
               </p>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Account Status</label>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Account Status</label>
               <Badge variant="secondary" className="bg-green-100 text-green-800">
                 Active
               </Badge>
@@ -175,18 +175,18 @@ export default function ProfilePage() {
 
       {/* Security & Privacy */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
-          <CardTitle className="flex items-center">
+        <CardHeader className="p-4">
+          <CardTitle className="flex items-center text-lg">
             <Shield className="h-5 w-5 mr-2" />
             Security & Privacy
           </CardTitle>
           <CardDescription>Manage your account security and privacy settings</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="p-4 pt-0 space-y-3">
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium">Two-Factor Authentication</p>
-              <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
+              <p className="text-xs text-muted-foreground">Add an extra layer of security to your account</p>
             </div>
             <Button variant="outline" size="sm">
               Enable
@@ -196,7 +196,7 @@ export default function ProfilePage() {
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium">Login Notifications</p>
-              <p className="text-sm text-muted-foreground">Get notified when someone logs into your account</p>
+              <p className="text-xs text-muted-foreground">Get notified when someone logs into your account</p>
             </div>
             <Button variant="outline" size="sm">
               <Smartphone className="h-4 w-4 mr-2" />
@@ -207,7 +207,7 @@ export default function ProfilePage() {
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium">Data Export</p>
-              <p className="text-sm text-muted-foreground">Download a copy of your data</p>
+              <p className="text-xs text-muted-foreground">Download a copy of your data</p>
             </div>
             <Button variant="outline" size="sm">
               Export
@@ -218,11 +218,11 @@ export default function ProfilePage() {
 
       {/* Connected Services */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
-          <CardTitle>Connected Services</CardTitle>
+        <CardHeader className="p-4">
+          <CardTitle className="text-lg">Connected Services</CardTitle>
           <CardDescription>Manage your connected accounts and integrations</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 pt-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <div className="p-2 bg-red-100 rounded-full">
@@ -230,7 +230,7 @@ export default function ProfilePage() {
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium">Gmail Integration</p>
-                <p className="text-sm text-muted-foreground">Connected for expense tracking</p>
+                <p className="text-xs text-muted-foreground">Connected for expense tracking</p>
               </div>
             </div>
             <Badge variant="secondary" className="bg-green-100 text-green-800">
@@ -242,11 +242,11 @@ export default function ProfilePage() {
 
       {/* Account Actions */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardContent className="p-4 space-y-4">
+        <CardContent className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium">Sign Out</p>
-              <p className="text-sm text-muted-foreground">Sign out of your FinAI account on this device.</p>
+              <p className="text-xs text-muted-foreground">Sign out of your FinAI account on this device.</p>
             </div>
             <Button variant="outline" size="sm" onClick={handleSignOut}>
               Sign Out
@@ -256,7 +256,7 @@ export default function ProfilePage() {
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium text-red-600">Delete Account</p>
-              <p className="text-sm text-muted-foreground">Permanently delete your account and all associated data.</p>
+              <p className="text-xs text-muted-foreground">Permanently delete your account and all associated data.</p>
             </div>
             <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
               <Trash2 className="h-4 w-4 mr-2" />
