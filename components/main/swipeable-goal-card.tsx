@@ -16,49 +16,52 @@ interface SwipeableGoalCardProps {
 const ACTION_WIDTH = 160 // Width of the actions container in pixels
 
 export function SwipeableGoalCard({ children, onEdit, onDelete, resetSwipe }: SwipeableGoalCardProps) {
-  const [isDragging, setIsDragging] = useState(false)
-  const [dragX, setDragX] = useState(0)
+  const [isOpen, setIsOpen] = useState(false)
 
   const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    setIsDragging(false)
-    setDragX(info.offset.x)
+    const { offset } = info
+
+    // Determine if we should snap to open or closed position
+    if (offset.x < -ACTION_WIDTH / 2) {
+      setIsOpen(true)
+    } else {
+      setIsOpen(false)
+    }
   }
 
   // Reset function to snap back to original position
   const resetPosition = () => {
-    setDragX(0)
+    setIsOpen(false)
   }
 
   // Expose reset function to parent
-  useState(() => {
-    if (resetSwipe) {
-      resetSwipe = resetPosition
-    }
-  }, [resetSwipe])
+  if (resetSwipe) {
+    resetSwipe = resetPosition
+  }
 
   return (
     <div className="relative w-full overflow-hidden">
       {/* Actions Container (behind the card) */}
-      <div className="absolute top-0 right-0 h-full flex items-center">
+      <div className="absolute top-0 right-0 h-full flex items-center justify-end px-4 w-40">
         <button
           onClick={() => {
             onEdit()
             resetPosition()
           }}
-          className="h-full w-20 flex flex-col items-center justify-center bg-blue-500 text-white transition-colors hover:bg-blue-600"
+          className="h-full w-20 flex flex-col items-center justify-center transition-colors"
         >
-          <Pencil className="h-5 w-5" />
-          <span className="text-xs mt-1">Edit</span>
+          <Pencil className="h-5 w-5 text-gray-500" />
+          <span className="text-xs mt-1 text-gray-500">Edit</span>
         </button>
         <button
           onClick={() => {
             onDelete()
             resetPosition()
           }}
-          className="h-full w-20 flex flex-col items-center justify-center bg-red-500 text-white transition-colors hover:bg-red-600"
+          className="h-full w-20 flex flex-col items-center justify-center transition-colors"
         >
-          <Trash2 className="h-5 w-5" />
-          <span className="text-xs mt-1">Delete</span>
+          <Trash2 className="h-5 w-5 text-red-500" />
+          <span className="text-xs mt-1 text-red-500">Delete</span>
         </button>
       </div>
 
@@ -66,10 +69,10 @@ export function SwipeableGoalCard({ children, onEdit, onDelete, resetSwipe }: Sw
       <motion.div
         drag="x"
         dragConstraints={{ left: -ACTION_WIDTH, right: 0 }}
-        dragElastic={0.1}
-        onDragStart={() => setIsDragging(true)}
+        dragElastic={0}
         onDragEnd={handleDragEnd}
-        animate={{ x: dragX }}
+        animate={{ x: isOpen ? -ACTION_WIDTH : 0 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
         className="relative bg-card z-10"
         style={{ touchAction: "pan-y" }}
       >

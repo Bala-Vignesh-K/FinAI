@@ -1,8 +1,8 @@
 "use client"
 
-import { motion, useMotionValue } from "framer-motion"
+import { motion, type PanInfo } from "framer-motion"
 import { ArrowUpCircle, ArrowDownCircle, Trash2, Pencil } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { useState } from "react"
 import type { Expense } from "@/app/(main)/insights/page"
 
 interface SwipeableTransactionItemProps {
@@ -10,6 +10,8 @@ interface SwipeableTransactionItemProps {
   onEdit: (transaction: Expense) => void
   onDelete: (transactionId: string) => void
 }
+
+const ACTION_WIDTH = 120 // Width of the actions container in pixels
 
 const isCreditTransaction = (direction: string): boolean => {
   return direction?.toLowerCase() === "credit"
@@ -45,30 +47,51 @@ const getAccountInfo = (expense: Expense) => {
 }
 
 export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: SwipeableTransactionItemProps) {
-  const x = useMotionValue(0)
+  const [isOpen, setIsOpen] = useState(false)
+
+  const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const { offset } = info
+
+    // Determine if we should snap to open or closed position
+    if (offset.x < -ACTION_WIDTH / 2) {
+      setIsOpen(true)
+    } else {
+      setIsOpen(false)
+    }
+  }
 
   return (
     <div className="relative overflow-hidden rounded-lg">
       {/* Hidden action buttons - positioned behind the main content */}
-      <div className="absolute inset-y-0 right-0 w-32 bg-red-500 flex items-center justify-end px-4 z-0">
-        <Button variant="ghost" size="icon" className="text-white hover:bg-red-600" onClick={() => onEdit(transaction)}>
-          <Pencil className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-white hover:bg-red-600"
-          onClick={() => onDelete(transaction.id)}
+      <div className="absolute inset-y-0 right-0 w-32 flex items-center justify-end px-4 z-0">
+        <button
+          onClick={() => {
+            onEdit(transaction)
+            setIsOpen(false)
+          }}
+          className="flex flex-col items-center justify-center p-2"
         >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+          <Pencil className="h-4 w-4 text-gray-500" />
+        </button>
+        <button
+          onClick={() => {
+            onDelete(transaction.id)
+            setIsOpen(false)
+          }}
+          className="flex flex-col items-center justify-center p-2"
+        >
+          <Trash2 className="h-4 w-4 text-red-500" />
+        </button>
       </div>
 
       {/* Main transaction content - solid black background to hide action buttons */}
       <motion.div
         drag="x"
-        dragConstraints={{ left: -120, right: 0 }}
-        style={{ x }}
+        dragConstraints={{ left: -ACTION_WIDTH, right: 0 }}
+        dragElastic={0}
+        onDragEnd={handleDragEnd}
+        animate={{ x: isOpen ? -ACTION_WIDTH : 0 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
         className="relative z-10 w-full bg-black hover:bg-gray-900 transition-colors"
       >
         <div className="flex items-center justify-between p-3 rounded-lg cursor-grab active:cursor-grabbing">
