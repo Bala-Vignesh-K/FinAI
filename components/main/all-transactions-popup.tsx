@@ -18,7 +18,9 @@ interface AllTransactionsPopupProps {
   month: string
   userId: string | null
   onAddTransaction: (newTransaction: Partial<Expense>) => Promise<void>
-  onEditTransaction: (updatedTransaction: Pick<Expense, "id" | "spend_category">) => Promise<void>
+  onEditTransaction: (
+    updatedTransaction: Pick<Expense, "id" | "spend_category" | "category" | "account_last4" | "card_last4">,
+  ) => Promise<void>
   onDeleteTransaction: (transactionId: string) => Promise<void>
 }
 
@@ -71,45 +73,51 @@ export function AllTransactionsPopup({
   return (
     <>
       <Sheet open={isOpen} onOpenChange={onClose}>
-        <SheetContent side="bottom" className="h-[80vh] flex flex-col">
-          <SheetHeader>
-            <SheetTitle>All Transactions for {month}</SheetTitle>
-            <SheetDescription>
+        <SheetContent side="bottom" className="h-[85vh] flex flex-col p-3 sm:p-6">
+          <SheetHeader className="pb-2">
+            <SheetTitle className="text-lg">All Transactions for {month}</SheetTitle>
+            <SheetDescription className="text-sm">
               A complete list of your activity. Swipe left on an item to edit or delete.
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex flex-col sm:flex-row gap-2 my-4">
-            <Select value={accountFilter} onValueChange={setAccountFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by account..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Accounts</SelectItem>
-                {accountOptions.map((acc) => (
-                  <SelectItem key={acc} value={acc}>
-                    {acc}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by type..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="debit">Debit</SelectItem>
-                <SelectItem value="credit">Credit</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="ghost" onClick={clearFilters} className="flex items-center gap-1">
-              <X className="h-4 w-4" /> Clear
+          <div className="flex flex-col gap-2 mb-3">
+            <div className="flex gap-2">
+              <Select value={accountFilter} onValueChange={setAccountFilter}>
+                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                  <SelectValue placeholder="Filter by account..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Accounts</SelectItem>
+                  {accountOptions.map((acc) => (
+                    <SelectItem key={acc} value={acc}>
+                      {acc}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                  <SelectValue placeholder="Filter by type..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="debit">Debit</SelectItem>
+                  <SelectItem value="credit">Credit</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              variant="ghost"
+              onClick={clearFilters}
+              className="flex items-center justify-center gap-1 bg-gray-800/30 hover:bg-gray-800/50 border border-gray-700/50 transition-colors w-full py-2"
+            >
+              <X className="h-4 w-4" /> Clear Filters
             </Button>
           </div>
 
-          <ScrollArea className="flex-grow mt-4">
-            <div className="space-y-3 pr-4">
+          <ScrollArea className="flex-1 -mx-1">
+            <div className="space-y-2 px-1">
               {filteredExpenses.length > 0 ? (
                 filteredExpenses.map((expense) => (
                   <SwipeableTransactionItem
@@ -120,15 +128,15 @@ export function AllTransactionsPopup({
                   />
                 ))
               ) : (
-                <div className="text-center py-12 text-muted-foreground">
+                <div className="text-center py-8 text-muted-foreground">
                   <p>No transactions match your filters.</p>
                 </div>
               )}
             </div>
           </ScrollArea>
 
-          <div className="mt-4 border-t pt-4">
-            <Button className="w-full" onClick={() => setIsAddDialogOpen(true)}>
+          <div className="pt-3 border-t border-gray-800">
+            <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsAddDialogOpen(true)}>
               <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
             </Button>
           </div>
