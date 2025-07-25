@@ -48,8 +48,9 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
   const x = useMotionValue(0)
 
   return (
-    <div className="relative bg-muted/30 rounded-lg overflow-hidden">
-      <div className="absolute inset-y-0 right-0 flex items-center justify-end px-4 bg-red-500 w-32">
+    <div className="relative overflow-hidden rounded-lg">
+      {/* Hidden action buttons - positioned behind the main content */}
+      <div className="absolute inset-y-0 right-0 w-32 bg-red-500 flex items-center justify-end px-4 z-0">
         <Button variant="ghost" size="icon" className="text-white hover:bg-red-600" onClick={() => onEdit(transaction)}>
           <Pencil className="h-4 w-4" />
         </Button>
@@ -63,13 +64,14 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         </Button>
       </div>
 
+      {/* Main transaction content - covers the action buttons completely */}
       <motion.div
         drag="x"
         dragConstraints={{ left: -120, right: 0 }}
         style={{ x }}
-        className="relative z-10 bg-muted/30"
+        className="relative z-10 w-full bg-muted/30 hover:bg-muted/50 transition-colors"
       >
-        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-grab active:cursor-grabbing">
+        <div className="flex items-center justify-between p-3 rounded-lg cursor-grab active:cursor-grabbing">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-background rounded-lg shadow-sm">
               {isCreditTransaction(transaction.direction) ? (
