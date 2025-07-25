@@ -64,12 +64,12 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         </Button>
       </div>
 
-      {/* Main transaction content - covers the action buttons completely */}
+      {/* Main transaction content - solid black background to hide action buttons */}
       <motion.div
         drag="x"
         dragConstraints={{ left: -120, right: 0 }}
         style={{ x }}
-        className="relative z-10 w-full bg-muted/30 hover:bg-muted/50 transition-colors"
+        className="relative z-10 w-full bg-black hover:bg-gray-900 transition-colors"
       >
         <div className="flex items-center justify-between p-3 rounded-lg cursor-grab active:cursor-grabbing">
           <div className="flex items-center space-x-3">
