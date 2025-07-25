@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { X, Loader2 } from "lucide-react"
 import type { Expense } from "@/app/(main)/insights/page"
@@ -30,15 +31,17 @@ interface EditTransactionDialogProps {
   transaction: Expense | null
   isOpen: boolean
   onClose: () => void
-  onSave: (updatedTransaction: Pick<Expense, "id" | "spend_category">) => Promise<void>
+  onSave: (updatedTransaction: Pick<Expense, "id" | "category" | "spend_category">) => Promise<void>
 }
 
 export function EditTransactionDialog({ transaction, isOpen, onClose, onSave }: EditTransactionDialogProps) {
+  const [category, setCategory] = useState("")
   const [spendCategory, setSpendCategory] = useState("")
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (transaction) {
+      setCategory(transaction.category)
       setSpendCategory(transaction.spend_category)
     }
   }, [transaction])
@@ -48,6 +51,7 @@ export function EditTransactionDialog({ transaction, isOpen, onClose, onSave }: 
     setIsSaving(true)
     await onSave({
       id: transaction.id,
+      category: category,
       spend_category: spendCategory,
     })
     setIsSaving(false)
@@ -69,10 +73,18 @@ export function EditTransactionDialog({ transaction, isOpen, onClose, onSave }: 
 
         <div className="grid gap-4 py-4">
           <div className="flex justify-between items-center">
-            <span className="font-medium">{transaction.category}</span>
             <span className={`font-bold ${transaction.direction === "credit" ? "text-green-500" : "text-red-500"}`}>
               ₹{transaction.amount.toLocaleString("en-IN")}
             </span>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="category">Category</Label>
+            <Input
+              id="category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="Enter category name"
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="spend_category">Spend Category</Label>

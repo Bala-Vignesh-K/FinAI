@@ -191,11 +191,14 @@ export default function InsightsPage() {
     }
   }
 
-  const handleEditTransaction = async (updatedTransaction: Pick<Expense, "id" | "spend_category">) => {
+  const handleEditTransaction = async (updatedTransaction: Pick<Expense, "id" | "category" | "spend_category">) => {
     if (!userId) return
     const { error } = await supabase
       .from("expenses")
-      .update({ spend_category: updatedTransaction.spend_category })
+      .update({
+        category: updatedTransaction.category,
+        spend_category: updatedTransaction.spend_category,
+      })
       .eq("id", updatedTransaction.id)
     if (error) {
       toast.error("Failed to update transaction.", { description: error.message })

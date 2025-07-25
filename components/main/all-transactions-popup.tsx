@@ -71,7 +71,7 @@ export function AllTransactionsPopup({
   return (
     <>
       <Sheet open={isOpen} onOpenChange={onClose}>
-        <SheetContent side="bottom" className="h-[90vh] flex flex-col">
+        <SheetContent side="bottom" className="h-[80vh] flex flex-col">
           <SheetHeader>
             <SheetTitle>All Transactions for {month}</SheetTitle>
             <SheetDescription>
@@ -108,26 +108,24 @@ export function AllTransactionsPopup({
             </Button>
           </div>
 
-          <div className="flex-grow relative">
-            <ScrollArea className="absolute inset-0 pr-4">
-              <div className="space-y-3">
-                {filteredExpenses.length > 0 ? (
-                  filteredExpenses.map((expense) => (
-                    <SwipeableTransactionItem
-                      key={expense.id}
-                      transaction={expense}
-                      onEdit={handleEdit}
-                      onDelete={onDeleteTransaction}
-                    />
-                  ))
-                ) : (
-                  <div className="text-center py-12 text-muted-foreground">
-                    <p>No transactions match your filters.</p>
-                  </div>
-                )}
-              </div>
-            </ScrollArea>
-          </div>
+          <ScrollArea className="flex-grow mt-4">
+            <div className="space-y-3 pr-4">
+              {filteredExpenses.length > 0 ? (
+                filteredExpenses.map((expense) => (
+                  <SwipeableTransactionItem
+                    key={expense.id}
+                    transaction={expense}
+                    onEdit={handleEdit}
+                    onDelete={onDeleteTransaction}
+                  />
+                ))
+              ) : (
+                <div className="text-center py-12 text-muted-foreground">
+                  <p>No transactions match your filters.</p>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
 
           <div className="mt-4 border-t pt-4">
             <Button className="w-full" onClick={() => setIsAddDialogOpen(true)}>

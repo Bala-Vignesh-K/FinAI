@@ -1,7 +1,5 @@
 "use client"
-
-import { useRef } from "react"
-import { motion, useMotionValue, useTransform } from "framer-motion"
+import { motion, useMotionValue } from "framer-motion"
 import { ArrowUpCircle, ArrowDownCircle, Trash2, Pencil } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { Expense } from "@/app/(main)/insights/page"
@@ -43,27 +41,32 @@ const getAccountInfo = (expense: Expense) => {
 
 export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: SwipeableTransactionItemProps) {
   const x = useMotionValue(0)
-  const background = useTransform(x, [-100, 0, 100], ["#ef4444", "#1f2937", "#3b82f6"])
-  const actionContainerRef = useRef<HTMLDivElement>(null)
 
   return (
-    <div className="relative bg-muted/30 rounded-lg overflow-hidden">
-      <motion.div className="absolute inset-y-0 right-0 flex items-center justify-end px-4" style={{ background }}>
-        <Button variant="ghost" size="icon" className="text-white" onClick={() => onEdit(transaction)}>
-          <Pencil className="h-5 w-5" />
+    <div className="relative overflow-hidden rounded-lg">
+      {/* Hidden action buttons - only visible when swiped */}
+      <div className="absolute inset-y-0 right-0 flex items-center justify-end px-4 bg-red-500 w-32">
+        <Button variant="ghost" size="icon" className="text-white hover:bg-red-600" onClick={() => onEdit(transaction)}>
+          <Pencil className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="text-white" onClick={() => onDelete(transaction.id)}>
-          <Trash2 className="h-5 w-5" />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-white hover:bg-red-600"
+          onClick={() => onDelete(transaction.id)}
+        >
+          <Trash2 className="h-4 w-4" />
         </Button>
-      </motion.div>
+      </div>
 
+      {/* Main transaction item */}
       <motion.div
         drag="x"
         dragConstraints={{ left: -120, right: 0 }}
         style={{ x }}
-        className="relative z-10 bg-muted/30"
+        className="bg-muted/30 hover:bg-muted/50 transition-colors"
       >
-        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-grab active:cursor-grabbing">
+        <div className="flex items-center justify-between p-3 rounded-lg cursor-grab active:cursor-grabbing">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-background rounded-lg shadow-sm">
               {isCreditTransaction(transaction.direction) ? (
