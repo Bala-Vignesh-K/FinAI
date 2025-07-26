@@ -76,6 +76,7 @@ interface ChatMessage {
 }
 
 export default function InsightsPage() {
+  const [isMounted, setIsMounted] = useState(false)
   const currentDate = new Date()
   const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
   const [selectedMonth, setSelectedMonth] = useState(currentMonthFormatted)
@@ -100,6 +101,10 @@ export default function InsightsPage() {
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
 
   const supabase = createClient()
+
+  useEffect(() => {
+    setIsMounted(true)
+  }, [])
 
   const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
   const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
@@ -283,6 +288,14 @@ export default function InsightsPage() {
     month: "long",
     year: "numeric",
   })
+
+  if (!isMounted) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
+      </div>
+    )
+  }
 
   return (
     <>
