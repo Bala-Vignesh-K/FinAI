@@ -99,12 +99,6 @@ export default function InsightsPage() {
   ])
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
 
-  const [isMounted, setIsMounted] = useState(false)
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
-
   const supabase = createClient()
 
   const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
@@ -289,16 +283,6 @@ export default function InsightsPage() {
     month: "long",
     year: "numeric",
   })
-
-  if (!isMounted) {
-    return (
-      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex-grow flex items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
-        </div>
-      </div>
-    )
-  }
 
   return (
     <>
