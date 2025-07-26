@@ -14,9 +14,9 @@ export async function POST(request: NextRequest) {
 
     console.log("Making request to backend API...")
 
-    // Create an AbortController for timeout handling
+    // Create an AbortController for timeout handling - increased to 30 seconds
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 15000) // 15 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
 
     try {
       const response = await fetch("https://finapp-j49d.onrender.com/goal_chat", {
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
 
       // Handle specific fetch errors
       if (fetchError.name === "AbortError") {
-        console.error("Request timed out after 15 seconds")
+        console.error("Request timed out after 30 seconds")
         return NextResponse.json(
           {
             reply:
