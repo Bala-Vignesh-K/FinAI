@@ -27,37 +27,22 @@ export default function WelcomePage() {
         </div>
 
         <div className="space-y-4">
-          <div className="space-y-2">
-            <h3 className="font-semibold text-center">Take control of your finances</h3>
-            <p className="text-sm text-center text-muted-foreground">
-              FinAI helps you track expenses, set budgets, and achieve your financial goals with AI-powered insights.
-            </p>
-          </div>
-
           <div className="grid grid-cols-2 gap-4">
             <div className="p-4 border rounded-lg bg-muted/20">
               <h4 className="font-semibold text-sm mb-2">📊 Smart Tracking</h4>
-              <p className="text-xs text-muted-foreground">
-                Automatically categorize and analyze your spending patterns
-              </p>
+              <p className="text-xs text-muted-foreground">Auto-categorize expenses</p>
             </div>
             <div className="p-4 border rounded-lg bg-muted/20">
               <h4 className="font-semibold text-sm mb-2">🎯 Goal Setting</h4>
-              <p className="text-xs text-muted-foreground">
-                Create and track financial goals with personalized recommendations
-              </p>
+              <p className="text-xs text-muted-foreground">Track financial goals</p>
             </div>
             <div className="p-4 border rounded-lg bg-muted/20">
               <h4 className="font-semibold text-sm mb-2">💡 AI Insights</h4>
-              <p className="text-xs text-muted-foreground">
-                Get personalized insights and recommendations for your finances
-              </p>
+              <p className="text-xs text-muted-foreground">Get personalized recommendations</p>
             </div>
             <div className="p-4 border rounded-lg bg-muted/20">
-              <h4 className="font-semibold text-sm mb-2">🔒 Secure & Private</h4>
-              <p className="text-xs text-muted-foreground">
-                Your financial data is encrypted and never shared with third parties
-              </p>
+              <h4 className="font-semibold text-sm mb-2">🔒 Secure</h4>
+              <p className="text-xs text-muted-foreground">Your data is encrypted and private</p>
             </div>
           </div>
         </div>
