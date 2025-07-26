@@ -1,372 +1,463 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
-import { Calendar, TrendingUp, TrendingDown, DollarSign, PieChart, BarChart3, MessageCircle } from "lucide-react"
+import { Chatbox } from "@/components/main/chatbox"
+import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
-import { Chatbox } from "@/components/main/chatbox"
-import { formatCurrency } from "@/lib/utils"
+import { createClient } from "@/lib/supabase/client"
+import { PieChart, TrendingUp, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle, Bot } from "lucide-react"
+import { toast } from "sonner"
 
-interface Transaction {
+// Valid category values from the database - EXACT MATCH
+const VALID_CATEGORIES = [
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Others",
+] as const
+
+const CATEGORY_COLORS: Record<string, string> = {
+  "Food & Dining": "#f97316",
+  Groceries: "#fb923c",
+  Shopping: "#3b82f6",
+  Transport: "#22c55e",
+  Entertainment: "#a855f7",
+  Utilities: "#6366f1",
+  "Health & Medical": "#ec4899",
+  Education: "#10b981",
+  "Kids & Baby": "#f472b6",
+  Subscriptions: "#8b5cf6",
+  "Bills & Dues": "#ef4444",
+  Investments: "#0ea5e9",
+  "Gifts & Donations": "#d946ef",
+  Income: "#14b8a6",
+  Others: "#78716c",
+}
+
+export interface Expense {
   id: string
-  description: string
+  user_id: string
+  spend_category: string
   amount: number
-  category: string
+  direction: string
+  account_last4?: string | null
+  card_last4?: string | null
+  created_at: string
   date: string
-  account: string
-  type: "debit" | "credit"
+  category: string
+  is_manual_entry?: boolean
 }
 
-interface CategoryData {
+interface ChartData {
   name: string
-  amount: number
-  percentage: number
+  value: number
   color: string
-  transactions: Transaction[]
+  percentage: number
 }
 
-interface SpendingInsight {
-  title: string
-  description: string
-  type: "warning" | "info" | "success"
-  amount?: number
-  percentage?: number
+interface ChatMessage {
+  id: string
+  text: string
+  sender: "user" | "ai"
 }
 
 export default function InsightsPage() {
-  const [selectedMonth, setSelectedMonth] = useState("Jul 2025")
-  const [showAllTransactions, setShowAllTransactions] = useState(false)
-  const [showChat, setShowChat] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
+  const currentDate = new Date()
+  const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthFormatted)
+  const [isChatOpen, setIsChatOpen] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [isPopupOpen, setIsPopupOpen] = useState(false)
 
-  // Mock data - replace with actual API calls
-  const [totalSpent] = useState(19164.74)
-  const [monthlyChange] = useState(-8.5)
-  const [categoryData] = useState<CategoryData[]>([
+  const [chartData, setChartData] = useState<ChartData[]>([])
+  const [totalSpent, setTotalSpent] = useState(0)
+  const [lastMonthTotal, setLastMonthTotal] = useState(0)
+  const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
+  const [allExpenses, setAllExpenses] = useState<Expense[]>([])
+
+  const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
     {
-      name: "Food & Dining",
-      amount: 5749.42,
-      percentage: 30,
-      color: "#FF6B6B",
-      transactions: [],
-    },
-    {
-      name: "Shopping",
-      amount: 4791.18,
-      percentage: 25,
-      color: "#4ECDC4",
-      transactions: [],
-    },
-    {
-      name: "Transportation",
-      amount: 3832.95,
-      percentage: 20,
-      color: "#45B7D1",
-      transactions: [],
-    },
-    {
-      name: "Entertainment",
-      amount: 2874.71,
-      percentage: 15,
-      color: "#96CEB4",
-      transactions: [],
-    },
-    {
-      name: "Others",
-      amount: 1916.47,
-      percentage: 10,
-      color: "#FFEAA7",
-      transactions: [],
+      id: "initial-insights",
+      text: "Insights AI here. What would you like to analyze about your spending patterns?",
+      sender: "ai",
     },
   ])
+  const [isInsightsLoading, setIsInsightsLoading] = useState(false)
 
-  const [insights] = useState<SpendingInsight[]>([
-    {
-      title: "High Food Spending",
-      description: "Your food expenses are 23% higher than last month",
-      type: "warning",
-      amount: 5749.42,
-      percentage: 23,
-    },
-    {
-      title: "Transportation Savings",
-      description: "You saved 15% on transportation this month",
-      type: "success",
-      amount: 3832.95,
-      percentage: -15,
-    },
-    {
-      title: "Weekend Spending Pattern",
-      description: "Most of your shopping happens on weekends",
-      type: "info",
-    },
-  ])
+  const supabase = createClient()
 
-  const [transactions] = useState<Transaction[]>([
-    {
-      id: "1",
-      description: "Groceries",
-      amount: -2500,
-      category: "Food & Dining",
-      date: "2025-07-25",
-      account: "Account •••• 5880",
-      type: "debit",
+  const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
+  const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
+
+  const fetchInsightsData = useCallback(
+    async (currentUserId: string) => {
+      setLoading(true)
+      const [year, month] = selectedMonth.split("-").map(Number)
+      const startDate = new Date(Date.UTC(year, month - 1, 1)).toISOString()
+      const endDate = new Date(Date.UTC(year, month, 1)).toISOString()
+
+      const { data: expenses, error } = await supabase
+        .from("expenses")
+        .select(
+          "id, user_id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date, is_manual_entry",
+        )
+        .eq("user_id", currentUserId)
+        .gte("date", startDate)
+        .lt("date", endDate)
+        .order("created_at", { ascending: false })
+
+      if (error) {
+        console.error("Error fetching expenses:", error)
+        toast.error("Failed to fetch spending data.")
+        setLoading(false)
+        return
+      }
+
+      const formattedExpenses = (expenses as Expense[]) || []
+      setAllExpenses(formattedExpenses)
+      setRecentExpenses(formattedExpenses.slice(0, 4))
+
+      const debitExpenses = formattedExpenses.filter(
+        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      )
+
+      const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      setTotalSpent(total)
+
+      const categoryTotals: { [key: string]: number } = {}
+      debitExpenses.forEach((exp) => {
+        const category = exp.spend_category
+        if (VALID_CATEGORIES.includes(category as any)) {
+          categoryTotals[category] = (categoryTotals[category] || 0) + (exp.amount || 0)
+        }
+      })
+
+      const newChartData = Object.entries(categoryTotals)
+        .filter(([, amount]) => amount > 0)
+        .map(([name, value]) => ({
+          name,
+          value,
+          color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
+          percentage: total > 0 ? Math.round((value / total) * 100) : 0,
+        }))
+        .sort((a, b) => b.value - a.value)
+
+      setChartData(newChartData)
+      setLoading(false)
     },
-    {
-      id: "2",
-      description: "RSP*Instamart",
-      amount: -547,
-      category: "Groceries",
-      date: "2025-07-25",
-      account: "Card •••• 1166",
-      type: "debit",
-    },
-    {
-      id: "3",
-      description: "Green Trends",
-      amount: -254,
-      category: "Others",
-      date: "2025-07-25",
-      account: "Account •••• 5880",
-      type: "debit",
-    },
-    {
-      id: "4",
-      description: "Swiggy",
-      amount: -438,
-      category: "Food & Dining",
-      date: "2025-07-25",
-      account: "Account Unknown",
-      type: "debit",
-    },
-  ])
+    [selectedMonth, supabase],
+  )
 
   useEffect(() => {
-    // Simulate loading
-    const timer = setTimeout(() => {
-      setIsLoading(false)
-    }, 1000)
+    const setupPage = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (user) {
+        setUserId(user.id)
+      } else {
+        setLoading(false)
+      }
+    }
+    setupPage()
+  }, [supabase])
 
-    return () => clearTimeout(timer)
-  }, [])
+  useEffect(() => {
+    if (userId) {
+      fetchInsightsData(userId)
+    }
+  }, [userId, selectedMonth, fetchInsightsData])
 
-  const chartData = categoryData.map((category) => ({
-    name: category.name,
-    value: category.amount,
-    color: category.color,
-  }))
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-black text-white p-2 sm:p-4">
-        <div className="max-w-md mx-auto space-y-4">
-          <div className="animate-pulse">
-            <div className="h-8 bg-gray-800 rounded mb-2"></div>
-            <div className="h-4 bg-gray-800 rounded mb-6"></div>
-            <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="h-24 bg-gray-800 rounded"></div>
-              <div className="h-24 bg-gray-800 rounded"></div>
-            </div>
-            <div className="h-80 bg-gray-800 rounded"></div>
-          </div>
-        </div>
-      </div>
-    )
+  const handleAddTransaction = async (newTransaction: Partial<Expense>) => {
+    if (!userId) return
+    const { data, error } = await supabase.from("expenses").insert([newTransaction]).select()
+    if (error) {
+      toast.error("Failed to add transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction added successfully!")
+      await fetchInsightsData(userId)
+    }
   }
 
+  const handleEditTransaction = async (
+    updatedTransaction: Pick<Expense, "id" | "category" | "spend_category" | "account_last4">,
+  ) => {
+    if (!userId) return
+    const { error } = await supabase
+      .from("expenses")
+      .update({
+        category: updatedTransaction.category,
+        spend_category: updatedTransaction.spend_category,
+        account_last4: updatedTransaction.account_last4,
+      })
+      .eq("id", updatedTransaction.id)
+    if (error) {
+      toast.error("Failed to update transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction updated successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
+
+  const handleDeleteTransaction = async (transactionId: string) => {
+    if (!userId) return
+    const { error } = await supabase.from("expenses").delete().eq("id", transactionId)
+    if (error) {
+      toast.error("Failed to delete transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction deleted successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
+
+  const handleInsightsChatSubmit = async (message: string) => {
+    if (!userId || isInsightsLoading) return
+
+    setIsInsightsLoading(true)
+    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
+    setInsightsMessages((prev) => [...prev, userMessage])
+
+    try {
+      const response = await fetch("/api/insights-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, message: message }),
+      })
+
+      if (!response.ok) throw new Error("API request failed")
+
+      const data = await response.json()
+      const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
+      setInsightsMessages((prev) => [...prev, aiReply])
+    } catch (error) {
+      console.error("Error in insights chat:", error)
+      const errorMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        text: "Sorry, I couldn't process that. Please try again.",
+        sender: "ai",
+      }
+      setInsightsMessages((prev) => [...prev, errorMessage])
+    } finally {
+      setIsInsightsLoading(false)
+    }
+  }
+
+  const getAccountInfo = (expense: Expense) => {
+    if (expense.is_manual_entry) {
+      return "Manual Entry"
+    }
+    if (expense.account_last4) {
+      return `Account •••• ${expense.account_last4}`
+    }
+    if (expense.card_last4) {
+      return `Card •••• ${expense.card_last4}`
+    }
+    return "Account Unknown"
+  }
+
+  const formatTimeAgo = (dateString: string) => {
+    const now = new Date()
+    const expenseDate = new Date(dateString)
+    const diffInMinutes = Math.floor((now.getTime() - expenseDate.getTime()) / (1000 * 60))
+    if (diffInMinutes < 60) return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
+    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`
+    return `${Math.floor(diffInMinutes / 1440)}d ago`
+  }
+
+  const selectedMonthName = new Date(selectedMonth + "-02").toLocaleString("default", {
+    month: "long",
+    year: "numeric",
+  })
+
   return (
-    <div className="min-h-screen bg-black text-white p-2 sm:p-4">
-      <div className="max-w-md mx-auto space-y-4">
-        {/* Header */}
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold">Spending Insights</h1>
-          <p className="text-gray-400">Your spending patterns for {selectedMonth}</p>
+    <>
+      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mb-4">
+          <div>
+            <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
+            <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
+          </div>
+          <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
         </div>
 
-        {/* Month Selector */}
-        <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-          <SelectTrigger className="w-full bg-gray-900 border-gray-700">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-green-500" />
-              <SelectValue />
-            </div>
-          </SelectTrigger>
-          <SelectContent className="bg-gray-900 border-gray-700">
-            <SelectItem value="Jul 2025">Jul 2025</SelectItem>
-            <SelectItem value="Jun 2025">Jun 2025</SelectItem>
-            <SelectItem value="May 2025">May 2025</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 gap-4">
-          <Card className="bg-gray-900 border-gray-800">
-            <CardContent className="p-4">
-              <div className="text-2xl font-bold text-red-500">{formatCurrency(totalSpent)}</div>
-              <div className="text-sm text-gray-400">Total Spent</div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gray-900 border-gray-800">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-1">
-                {monthlyChange < 0 ? (
-                  <TrendingDown className="h-4 w-4 text-red-500" />
-                ) : (
-                  <TrendingUp className="h-4 w-4 text-green-500" />
-                )}
-                <span className={`text-sm ${monthlyChange < 0 ? "text-red-500" : "text-green-500"}`}>
-                  {Math.abs(monthlyChange)}%
-                </span>
+        {loading ? (
+          <div className="flex-grow flex items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
+          </div>
+        ) : (
+          <>
+            <div className="space-y-4 overflow-y-auto flex-grow mb-4 pr-1">
+              <div className="grid grid-cols-2 gap-2 mb-4">
+                <Card className="cred-card">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-lg font-bold amount-display text-red-500">
+                      ₹{totalSpent.toLocaleString("en-IN")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Total Spent</p>
+                  </CardContent>
+                </Card>
+                <Card className="cred-card">
+                  <CardContent className="p-3 text-center">
+                    <div className="flex items-center justify-center space-x-1">
+                      <TrendingUp className="h-3 w-3 text-red-500" />
+                      <p className="text-lg font-bold amount-display text-red-500">--%</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">vs Last Month</p>
+                  </CardContent>
+                </Card>
               </div>
-              <div className="text-sm text-gray-400">vs Last Month</div>
-            </CardContent>
-          </Card>
-        </div>
 
-        {/* Category Breakdown */}
-        <Card className="bg-gray-900 border-gray-800">
-          <CardHeader className="pb-4">
-            <CardTitle className="flex items-center gap-2">
-              <PieChart className="h-5 w-5 text-green-500" />
-              Category Breakdown
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="relative">
-              <DoughnutChart data={chartData} centerText={formatCurrency(totalSpent)} centerSubtext="Total Spent" />
-            </div>
+              <Card className="cred-card">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg font-semibold cred-heading">
+                    <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {chartData.length > 0 ? (
+                    <>
+                      <DoughnutChart data={chartData} />
+                      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {chartData.map((item) => (
+                          <div
+                            key={item.name}
+                            className="text-center p-2 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                          >
+                            <div
+                              className="w-3 h-3 rounded-full mx-auto mb-1"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <p className="text-sm font-medium">{item.name}</p>
+                            <p className="text-xs text-muted-foreground amount-display">
+                              ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <p>No spending data for this month.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
 
-            <div className="space-y-3">
-              {categoryData.map((category, index) => (
-                <div key={index} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: category.color }} />
-                    <span className="text-sm">{category.name}</span>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-medium">{formatCurrency(category.amount)}</div>
-                    <div className="text-xs text-gray-400">{category.percentage}%</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Spending Insights */}
-        <Card className="bg-gray-900 border-gray-800">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5 text-green-500" />
-              Spending Insights
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {insights.map((insight, index) => (
-              <div key={index} className="p-3 rounded-lg bg-gray-800">
-                <div className="flex items-start justify-between mb-2">
-                  <h4 className="font-medium">{insight.title}</h4>
-                  <Badge
-                    variant={
-                      insight.type === "warning" ? "destructive" : insight.type === "success" ? "default" : "secondary"
-                    }
-                    className="text-xs"
+              <Card className="cred-card">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="text-money-green-500"
+                    onClick={() => setIsPopupOpen(true)}
                   >
-                    {insight.type}
-                  </Badge>
-                </div>
-                <p className="text-sm text-gray-400 mb-2">{insight.description}</p>
-                {insight.amount && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <DollarSign className="h-4 w-4" />
-                    <span>{formatCurrency(insight.amount)}</span>
-                    {insight.percentage && (
-                      <span
-                        className={`flex items-center gap-1 ${
-                          insight.percentage > 0 ? "text-red-500" : "text-green-500"
-                        }`}
+                    View all
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {recentExpenses.length > 0 ? (
+                    recentExpenses.map((expense) => (
+                      <div
+                        key={expense.id}
+                        className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                       >
-                        {insight.percentage > 0 ? (
-                          <TrendingUp className="h-3 w-3" />
-                        ) : (
-                          <TrendingDown className="h-3 w-3" />
-                        )}
-                        {Math.abs(insight.percentage)}%
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        {/* Recent Transactions */}
-        <Card className="bg-gray-900 border-gray-800">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Recent Transactions</CardTitle>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowAllTransactions(true)}
-                className="text-green-500 hover:text-green-400"
-              >
-                View All
-              </Button>
+                        <div className="flex items-center space-x-2">
+                          <div className="p-2 bg-background rounded-lg shadow-sm">
+                            {isCreditTransaction(expense.direction) ? (
+                              <ArrowUpCircle className="h-4 w-4 text-green-400" />
+                            ) : (
+                              <ArrowDownCircle className="h-4 w-4 text-red-400" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-sm">{expense.category}</p>
+                            <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
+                          >
+                            ₹{expense.amount.toLocaleString("en-IN")}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p>No recent transactions for this month.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {transactions.slice(0, 3).map((transaction) => (
-              <div key={transaction.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-800">
-                <div className="flex-1">
-                  <div className="font-medium">{transaction.description}</div>
-                  <div className="text-sm text-gray-400">{transaction.category}</div>
-                  <div className="text-xs text-gray-500">{transaction.account}</div>
-                </div>
-                <div className="text-right">
-                  <div className={`font-medium ${transaction.type === "debit" ? "text-red-500" : "text-green-500"}`}>
-                    {formatCurrency(Math.abs(transaction.amount))}
-                  </div>
-                  <div className="text-xs text-gray-400">{new Date(transaction.date).toLocaleDateString()}</div>
+
+            {/* Chatbox Area */}
+            {!isChatOpen ? (
+              <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
+                <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+                  Insights AI
+                </span>
+                <Button
+                  size="icon"
+                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+                  onClick={() => setIsChatOpen(true)}
+                >
+                  <Bot className="h-7 w-7 text-white" />
+                  <span className="sr-only">Open Insights AI</span>
+                </Button>
+              </div>
+            ) : (
+              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+                <div className="relative h-full">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsChatOpen(false)}
+                    className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+                  >
+                    <ChevronDown className="h-5 w-5" />
+                    <span className="sr-only">Close Chat</span>
+                  </Button>
+                  <Chatbox
+                    messages={insightsMessages}
+                    onSendMessage={handleInsightsChatSubmit}
+                    isLoading={isInsightsLoading}
+                    placeholder="Ask about your spending habits..."
+                  />
                 </div>
               </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        {/* Insights AI Button */}
-        <Button onClick={() => setShowChat(true)} className="w-full bg-green-600 hover:bg-green-700 text-white">
-          <MessageCircle className="h-4 w-4 mr-2" />
-          Insights AI
-        </Button>
-
-        {/* All Transactions Popup */}
-        {showAllTransactions && (
-          <AllTransactionsPopup
-            isOpen={showAllTransactions}
-            onClose={() => setShowAllTransactions(false)}
-            transactions={transactions}
-            month={selectedMonth}
-          />
-        )}
-
-        {/* Chat Interface */}
-        {showChat && (
-          <Chatbox
-            isOpen={showChat}
-            onClose={() => setShowChat(false)}
-            chatType="insights"
-            title="Insights AI"
-            subtitle="Get insights about your spending patterns"
-          />
+            )}
+          </>
         )}
       </div>
-    </div>
+      <AllTransactionsPopup
+        isOpen={isPopupOpen}
+        onClose={() => setIsPopupOpen(false)}
+        expenses={allExpenses}
+        month={selectedMonthName}
+        userId={userId}
+        onAddTransaction={handleAddTransaction}
+        onEditTransaction={handleEditTransaction}
+        onDeleteTransaction={handleDeleteTransaction}
+      />
+    </>
   )
 }
