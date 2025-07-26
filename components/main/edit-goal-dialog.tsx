@@ -3,13 +3,13 @@
 import type React from "react"
 
 import { useState, useEffect, useMemo } from "react"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Calendar, Flag, Target, Milestone } from "lucide-react"
+import { Calendar, Flag, Target, Milestone, X } from "lucide-react"
 
 // Expanded Goal type to include all fields
 export interface Goal {
@@ -85,12 +85,16 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-gray-50 dark:bg-gray-900 border-0 rounded-lg p-4 flex flex-col">
-        <DialogHeader className="p-0 pb-4 flex-shrink-0">
+      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-gray-50 dark:bg-gray-900 border-0 p-0 m-4">
+        <DialogHeader className="p-4 pb-0 flex-shrink-0">
           <DialogTitle className="text-lg">Edit Goal</DialogTitle>
         </DialogHeader>
+        <DialogClose className="absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground z-50">
+          <X className="h-4 w-4" />
+          <span className="sr-only">Close</span>
+        </DialogClose>
 
-        <ScrollArea className="flex-1 max-h-[calc(80vh-160px)]">
+        <ScrollArea className="flex-1 px-4 max-h-[50vh]">
           <div className="grid gap-4 py-2">
             {/* Editable Fields */}
             <div className="grid gap-2">
@@ -188,7 +192,7 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
           </div>
         </ScrollArea>
 
-        <DialogFooter className="p-0 pt-4 flex-shrink-0">
+        <DialogFooter className="p-4 pt-0 flex-shrink-0">
           <Button type="submit" onClick={handleSave} disabled={isSaving} className="w-full text-sm">
             {isSaving ? "Saving..." : "Save Changes"}
           </Button>

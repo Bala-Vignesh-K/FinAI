@@ -123,7 +123,7 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="right" className="w-full sm:max-w-md p-2 sm:p-6">
+      <SheetContent side="right" className="w-full sm:max-w-md">
         <SheetHeader>
           <div className="flex items-center justify-between">
             <SheetTitle className="flex items-center gap-2">

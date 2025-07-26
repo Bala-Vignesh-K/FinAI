@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { Chatbox } from "@/components/main/chatbox"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
-import { Bot, Target, BarChart3, AlertTriangle, Menu } from "lucide-react"
+import { Bot, Target, BarChart3, Sparkles, AlertTriangle, Menu } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 interface ChatMessage {
@@ -12,6 +13,12 @@ interface ChatMessage {
   text: string
   sender: "user" | "ai"
 }
+
+const quickActions = [
+  { label: "Budget Analysis", icon: <BarChart3 className="h-4 w-4" />, color: "bg-blue-500/10 text-blue-600" },
+  { label: "Goal Planning", icon: <Target className="h-4 w-4" />, color: "bg-purple-500/10 text-purple-600" },
+  { label: "Expense Tips", icon: <Sparkles className="h-4 w-4" />, color: "bg-orange-500/10 text-orange-600" },
+]
 
 const chatTypes = [
   {
@@ -271,7 +278,7 @@ export default function FinAIPage() {
           <SheetContent side="left" className="w-80 p-0">
             <div className="flex flex-col h-full bg-background">
               {/* Sidebar Header */}
-              <div className="p-2 sm:p-4 border-b border-border/50">
+              <div className="p-4 border-b border-border/50">
                 <div className="flex items-center space-x-3">
                   <div className="circular-icon w-10 h-10">
                     <Bot className="h-5 w-5" />
@@ -284,7 +291,7 @@ export default function FinAIPage() {
               </div>
 
               {/* AI Models Section */}
-              <div className="p-2 sm:p-4 space-y-4">
+              <div className="p-4 space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-muted-foreground mb-3">AI Assistants</h3>
                   <div className="space-y-2">
@@ -312,19 +319,35 @@ export default function FinAIPage() {
                   </div>
                 </div>
 
-                {/* Disclaimer */}
-                <div className="mt-auto p-2 sm:p-4 border-t border-border/50">
-                  <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
-                    <div className="flex items-start space-x-2">
-                      <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
-                      <div className="text-xs text-yellow-700 dark:text-yellow-300">
-                        <p className="font-medium mb-1">Important Disclaimer</p>
-                        <p>
-                          FinAI provides general financial education and guidance only. This is not personalized
-                          investment advice, tax advice, or professional financial planning. Always consult with
-                          qualified financial advisors for investment decisions and major financial planning.
-                        </p>
-                      </div>
+                {/* Quick Actions */}
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground mb-3">Quick Actions</h3>
+                  <div className="space-y-2">
+                    {quickActions.map((action, index) => (
+                      <Badge
+                        key={index}
+                        className={`w-full justify-start cred-pill ${action.color} border-0 cursor-pointer hover:scale-105 transition-transform p-3 h-auto`}
+                      >
+                        {action.icon}
+                        <span className="ml-2">{action.label}</span>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Disclaimer */}
+              <div className="mt-auto p-4 border-t border-border/50">
+                <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
+                  <div className="flex items-start space-x-2">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+                    <div className="text-xs text-yellow-700 dark:text-yellow-300">
+                      <p className="font-medium mb-1">Important Disclaimer</p>
+                      <p>
+                        FinAI provides general financial education and guidance only. This is not personalized
+                        investment advice, tax advice, or professional financial planning. Always consult with qualified
+                        financial advisors for investment decisions and major financial planning.
+                      </p>
                     </div>
                   </div>
                 </div>

@@ -100,7 +100,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="container mx-auto p-2 sm:p-6 max-w-4xl space-y-6">
+    <div className="container mx-auto p-6 max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Profile</h1>
         <div className="space-x-2 flex items-center">
