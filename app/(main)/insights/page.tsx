@@ -286,7 +286,7 @@ export default function InsightsPage() {
 
   return (
     <>
-      <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
@@ -425,7 +425,7 @@ export default function InsightsPage() {
                 </Button>
               </div>
             ) : (
-              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
                 <div className="relative h-full">
                   <Button
                     variant="ghost"

@@ -1,5 +1,5 @@
 "use client"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Calendar, Flag, Target, Milestone, X } from "lucide-react"
@@ -29,14 +29,17 @@ export function ViewGoalDialog({ goal, isOpen, onClose }: ViewGoalDialogProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-gray-50 dark:bg-gray-900 border-0 p-0 m-4">
-        <DialogHeader className="p-4 pb-0 flex-shrink-0">
+      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-gray-50 dark:bg-gray-900 border-0 p-0 m-4 rounded-2xl">
+        <DialogHeader className="p-4 pb-0 flex-shrink-0 text-center">
           <DialogTitle className="text-lg">Goal Details</DialogTitle>
         </DialogHeader>
-        <DialogClose className="absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground z-50">
-          <X className="h-4 w-4" />
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-full p-2 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600"
+        >
+          <X className="h-5 w-5" />
           <span className="sr-only">Close</span>
-        </DialogClose>
+        </button>
 
         <ScrollArea className="flex-1 px-4 max-h-[55vh]">
           <div className="grid gap-4 py-2">
