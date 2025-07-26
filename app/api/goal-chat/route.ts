@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
 
 export async function POST(request: NextRequest) {
   try {
@@ -7,31 +8,34 @@ export async function POST(request: NextRequest) {
 
     console.log("Goal chat request:", { user_id, message })
 
-    if (!user_id || !message) {
-      console.error("Missing required fields:", { user_id: !!user_id, message: !!message })
-      return NextResponse.json({ error: "Missing user_id or message" }, { status: 400 })
+    if (!message) {
+      return NextResponse.json({ error: "Message is required" }, { status: 400 })
     }
 
-    console.log("Making request to backend API...")
+    const supabase = createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
 
     // Create an AbortController for timeout handling - increased to 30 seconds
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
 
     try {
-      const response = await fetch("https://finapp-j49d.onrender.com/goal_chat", {
+      const response = await fetch(`${process.env.BACKEND_URL}/goal-chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Accept: "application/json",
-          "User-Agent": "FinAI-NextJS-App/1.0",
         },
         body: JSON.stringify({
-          user_id,
           message,
+          user_id: user.id,
         }),
         signal: controller.signal,
-        cache: "no-store",
       })
 
       clearTimeout(timeoutId)
@@ -247,7 +251,7 @@ export async function POST(request: NextRequest) {
         reply:
           "I'm experiencing technical difficulties with the goal tracking service right now. However, I can still help you plan your financial goals! What would you like to save for? Please include the amount and your target timeline.",
       },
-      { status: 200 },
+      { status: 500 },
     )
   }
 }
