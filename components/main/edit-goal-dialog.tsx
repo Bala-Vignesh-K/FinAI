@@ -85,85 +85,95 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-[95vw] max-w-md max-h-[85vh] bg-gray-50 dark:bg-gray-900 border-0 p-0">
-        <DialogHeader className="p-6 pb-0">
-          <DialogTitle className="text-xl">Edit Goal</DialogTitle>
+      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-gray-50 dark:bg-gray-900 border-0 p-0 m-4">
+        <DialogHeader className="p-4 pb-0 flex-shrink-0">
+          <DialogTitle className="text-lg">Edit Goal</DialogTitle>
         </DialogHeader>
-        <DialogClose className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+        <DialogClose className="absolute right-3 top-3 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground z-50">
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogClose>
 
-        <ScrollArea className="flex-1 px-6">
-          <div className="grid gap-6 py-4">
+        <ScrollArea className="flex-1 px-4 max-h-[50vh]">
+          <div className="grid gap-4 py-2">
             {/* Editable Fields */}
             <div className="grid gap-2">
-              <Label htmlFor="name">Goal Name</Label>
-              <Input id="name" name="name" value={formData.name} onChange={handleInputChange} className="col-span-3" />
+              <Label htmlFor="name" className="text-sm">
+                Goal Name
+              </Label>
+              <Input id="name" name="name" value={formData.name} onChange={handleInputChange} className="text-sm" />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description" className="text-sm">
+                Description
+              </Label>
               <Textarea
                 id="description"
                 name="description"
                 value={formData.description}
                 onChange={handleInputChange}
-                className="col-span-3 min-h-[80px]"
+                className="text-sm min-h-[60px]"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
-                <Label htmlFor="current_amount">Current Amount (₹)</Label>
+                <Label htmlFor="current_amount" className="text-sm">
+                  Current (₹)
+                </Label>
                 <Input
                   id="current_amount"
                   name="current_amount"
                   type="number"
                   value={formData.current_amount}
                   onChange={handleInputChange}
+                  className="text-sm"
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="target_amount">Target Amount (₹)</Label>
+                <Label htmlFor="target_amount" className="text-sm">
+                  Target (₹)
+                </Label>
                 <Input
                   id="target_amount"
                   name="target_amount"
                   type="number"
                   value={formData.target_amount}
                   onChange={handleInputChange}
+                  className="text-sm"
                 />
               </div>
             </div>
 
             {/* Progress Bar */}
             <div className="space-y-2">
-              <Label>Progress</Label>
-              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+              <Label className="text-sm">Progress</Label>
+              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                 <div
-                  className="bg-blue-600 h-2.5 rounded-full transition-all duration-500"
+                  className="bg-blue-600 h-2 rounded-full transition-all duration-500"
                   style={{ width: `${progress}%` }}
                 ></div>
               </div>
-              <p className="text-sm text-right text-muted-foreground">{progress.toFixed(0)}%</p>
+              <p className="text-xs text-right text-muted-foreground">{progress.toFixed(0)}%</p>
             </div>
 
             {/* Read-only Info */}
-            <div className="border-t pt-4 mt-2 grid grid-cols-2 gap-4 text-sm">
+            <div className="border-t pt-3 mt-2 grid grid-cols-2 gap-3 text-xs">
               <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <Calendar className="h-3 w-3 text-muted-foreground" />
                 <div>
                   <p className="font-medium">Start Date</p>
                   <p className="text-muted-foreground">{new Date(goal.start_date).toLocaleDateString()}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Flag className="h-4 w-4 text-muted-foreground" />
+                <Flag className="h-3 w-3 text-muted-foreground" />
                 <div>
                   <p className="font-medium">Due Date</p>
                   <p className="text-muted-foreground">{new Date(goal.due_date).toLocaleDateString()}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Target className="h-4 w-4 text-muted-foreground" />
+                <Target className="h-3 w-3 text-muted-foreground" />
                 <div>
                   <p className="font-medium">Milestones</p>
                   <p className="text-muted-foreground">
@@ -172,7 +182,7 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Milestone className="h-4 w-4 text-muted-foreground" />
+                <Milestone className="h-3 w-3 text-muted-foreground" />
                 <div>
                   <p className="font-medium">Last Celebrated</p>
                   <p className="text-muted-foreground">{goal.last_celebrated_milestone || "None"}</p>
@@ -182,8 +192,8 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
           </div>
         </ScrollArea>
 
-        <DialogFooter className="p-6 pt-0">
-          <Button type="submit" onClick={handleSave} disabled={isSaving} className="w-full">
+        <DialogFooter className="p-4 pt-0 flex-shrink-0">
+          <Button type="submit" onClick={handleSave} disabled={isSaving} className="w-full text-sm">
             {isSaving ? "Saving..." : "Save Changes"}
           </Button>
         </DialogFooter>

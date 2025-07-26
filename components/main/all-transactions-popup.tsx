@@ -1,161 +1,46 @@
-"use client"
-
-import { useState, useMemo } from "react"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
+import type React from "react"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import type { Transaction } from "@/lib/types"
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Button } from "@/components/ui/button"
-import { PlusCircle, X } from "lucide-react"
-import { SwipeableTransactionItem } from "./swipeable-transaction-item"
-import { AddTransactionDialog } from "./add-transaction-dialog"
-import { EditTransactionDialog } from "./edit-transaction-dialog"
-import type { Expense } from "@/app/(main)/insights/page"
+import { formatCurrency } from "@/lib/utils"
 
 interface AllTransactionsPopupProps {
-  isOpen: boolean
-  onClose: () => void
-  expenses: Expense[]
-  month: string
-  userId: string | null
-  onAddTransaction: (newTransaction: Partial<Expense>) => Promise<void>
-  onEditTransaction: (
-    updatedTransaction: Pick<Expense, "id" | "spend_category" | "category" | "account_last4" | "card_last4">,
-  ) => Promise<void>
-  onDeleteTransaction: (transactionId: string) => Promise<void>
+  transactions: Transaction[]
+  children: React.ReactNode
 }
 
-export function AllTransactionsPopup({
-  isOpen,
-  onClose,
-  expenses,
-  month,
-  userId,
-  onAddTransaction,
-  onEditTransaction,
-  onDeleteTransaction,
-}: AllTransactionsPopupProps) {
-  const [accountFilter, setAccountFilter] = useState<string>("all")
-  const [typeFilter, setTypeFilter] = useState<string>("all")
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
-  const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
-
-  const accountOptions = useMemo(() => {
-    const accounts = new Set<string>()
-    expenses.forEach((exp) => {
-      if (exp.account_last4) accounts.add(`Account •••• ${exp.account_last4}`)
-      if (exp.card_last4) accounts.add(`Card •••• ${exp.card_last4}`)
-    })
-    return Array.from(accounts)
-  }, [expenses])
-
-  const filteredExpenses = useMemo(() => {
-    return expenses
-      .filter((exp) => {
-        if (typeFilter === "all") return true
-        return exp.direction.toLowerCase() === typeFilter
-      })
-      .filter((exp) => {
-        if (accountFilter === "all") return true
-        const accountId = accountFilter.split("•••• ")[1]
-        return exp.account_last4 === accountId || exp.card_last4 === accountId
-      })
-  }, [expenses, accountFilter, typeFilter])
-
-  const clearFilters = () => {
-    setAccountFilter("all")
-    setTypeFilter("all")
-  }
-
-  const handleEdit = (transaction: Expense) => {
-    setEditingTransaction(transaction)
-  }
-
+export function AllTransactionsPopup({ transactions, children }: AllTransactionsPopupProps) {
   return (
-    <>
-      <Sheet open={isOpen} onOpenChange={onClose}>
-        <SheetContent side="bottom" className="h-[85vh] flex flex-col p-3 sm:p-6">
-          <SheetHeader className="pb-2">
-            <SheetTitle className="text-lg">All Transactions for {month}</SheetTitle>
-            <SheetDescription className="text-sm">
-              A complete list of your activity. Swipe left on an item to edit or delete.
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="flex flex-col gap-2 mb-3">
-            <div className="flex gap-2">
-              <Select value={accountFilter} onValueChange={setAccountFilter}>
-                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
-                  <SelectValue placeholder="Filter by account..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Accounts</SelectItem>
-                  {accountOptions.map((acc) => (
-                    <SelectItem key={acc} value={acc}>
-                      {acc}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
-                  <SelectValue placeholder="Filter by type..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="debit">Debit</SelectItem>
-                  <SelectItem value="credit">Credit</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <Button
-              variant="ghost"
-              onClick={clearFilters}
-              className="flex items-center justify-center gap-1 bg-gray-800/30 hover:bg-gray-800/50 border border-gray-700/50 transition-colors w-full py-2"
-            >
-              <X className="h-4 w-4" /> Clear Filters
-            </Button>
-          </div>
-
-          <ScrollArea className="flex-1 -mx-1">
-            <div className="space-y-2 px-1">
-              {filteredExpenses.length > 0 ? (
-                filteredExpenses.map((expense) => (
-                  <SwipeableTransactionItem
-                    key={expense.id}
-                    transaction={expense}
-                    onEdit={handleEdit}
-                    onDelete={onDeleteTransaction}
-                  />
-                ))
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>No transactions match your filters.</p>
-                </div>
-              )}
-            </div>
-          </ScrollArea>
-
-          <div className="pt-3 border-t border-gray-800">
-            <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsAddDialogOpen(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      <AddTransactionDialog
-        isOpen={isAddDialogOpen}
-        onClose={() => setIsAddDialogOpen(false)}
-        onSave={onAddTransaction}
-        userId={userId}
-      />
-
-      <EditTransactionDialog
-        isOpen={!!editingTransaction}
-        onClose={() => setEditingTransaction(null)}
-        transaction={editingTransaction}
-        onSave={onEditTransaction}
-      />
-    </>
+    <Sheet>
+      <SheetTrigger asChild>{children}</SheetTrigger>
+      <SheetContent className="w-full sm:max-w-md p-2 sm:p-4">
+        <SheetHeader>
+          <SheetTitle>All Transactions</SheetTitle>
+          <SheetDescription>Here's a detailed view of all your transactions.</SheetDescription>
+        </SheetHeader>
+        <ScrollArea className="h-[400px] w-full rounded-md border">
+          <Table>
+            <TableCaption>A list of your recent transactions.</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[100px]">Date</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {transactions.map((transaction) => (
+                <TableRow key={transaction.id}>
+                  <TableCell className="font-medium">{transaction.date}</TableCell>
+                  <TableCell>{transaction.description}</TableCell>
+                  <TableCell className="text-right">{formatCurrency(transaction.amount)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </ScrollArea>
+      </SheetContent>
+    </Sheet>
   )
 }

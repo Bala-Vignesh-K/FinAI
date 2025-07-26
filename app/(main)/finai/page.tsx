@@ -278,7 +278,7 @@ export default function FinAIPage() {
           <SheetContent side="left" className="w-80 p-0">
             <div className="flex flex-col h-full bg-background">
               {/* Sidebar Header */}
-              <div className="p-4 border-b border-border/50">
+              <div className="p-2 sm:p-4 border-b border-border/50">
                 <div className="flex items-center space-x-3">
                   <div className="circular-icon w-10 h-10">
                     <Bot className="h-5 w-5" />
@@ -291,7 +291,7 @@ export default function FinAIPage() {
               </div>
 
               {/* AI Models Section */}
-              <div className="p-4 space-y-4">
+              <div className="p-2 sm:p-4 space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-muted-foreground mb-3">AI Assistants</h3>
                   <div className="space-y-2">
@@ -337,7 +337,7 @@ export default function FinAIPage() {
               </div>
 
               {/* Disclaimer */}
-              <div className="mt-auto p-4 border-t border-border/50">
+              <div className="mt-auto p-2 sm:p-4 border-t border-border/50">
                 <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
                   <div className="flex items-start space-x-2">
                     <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
