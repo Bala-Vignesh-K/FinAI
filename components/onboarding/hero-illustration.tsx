@@ -23,7 +23,7 @@ export function HeroIllustration() {
   const bgColor = isDark ? "#0f172a" : "#ffffff"
 
   return (
-    <div className="w-64 h-64 relative">
+    <div className="w-64 h-48 relative">
       {/* Background grid pattern */}
       <div
         className="absolute inset-0 rounded-lg opacity-10"

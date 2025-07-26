@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from "react"
 import { Chatbox } from "@/components/main/chatbox"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
-import { Bot, Target, BarChart3, Sparkles, AlertTriangle, Menu } from "lucide-react"
+import { Bot, Target, BarChart3, AlertTriangle, Menu } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 interface ChatMessage {
@@ -13,12 +12,6 @@ interface ChatMessage {
   text: string
   sender: "user" | "ai"
 }
-
-const quickActions = [
-  { label: "Budget Analysis", icon: <BarChart3 className="h-4 w-4" />, color: "bg-blue-500/10 text-blue-600" },
-  { label: "Goal Planning", icon: <Target className="h-4 w-4" />, color: "bg-purple-500/10 text-purple-600" },
-  { label: "Expense Tips", icon: <Sparkles className="h-4 w-4" />, color: "bg-orange-500/10 text-orange-600" },
-]
 
 const chatTypes = [
   {
@@ -315,22 +308,6 @@ export default function FinAIPage() {
                           </div>
                         </div>
                       </Button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Quick Actions */}
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-3">Quick Actions</h3>
-                  <div className="space-y-2">
-                    {quickActions.map((action, index) => (
-                      <Badge
-                        key={index}
-                        className={`w-full justify-start cred-pill ${action.color} border-0 cursor-pointer hover:scale-105 transition-transform p-3 h-auto`}
-                      >
-                        {action.icon}
-                        <span className="ml-2">{action.label}</span>
-                      </Badge>
                     ))}
                   </div>
                 </div>

@@ -51,11 +51,11 @@ export default function WelcomePage() {
           </div>
         </div>
 
-        <div className="pt-1 sm:pt-2">
+        <div className="pt-3 sm:pt-4">
           <OnboardingStepper currentStep={1} totalSteps={5} />
         </div>
       </CardContent>
-      <CardFooter className="pt-2 sm:pt-4">
+      <CardFooter className="pt-1 sm:pt-2">
         <Button onClick={handleGetStarted} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
           Get Started
         </Button>

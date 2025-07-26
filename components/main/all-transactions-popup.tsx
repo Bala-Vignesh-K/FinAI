@@ -112,7 +112,7 @@ export function AllTransactionsPopup({
               onClick={clearFilters}
               className="flex items-center justify-center gap-1 bg-gray-800/30 hover:bg-gray-800/50 border border-gray-700/50 transition-colors w-full py-2"
             >
-              <X className="h-4 w-4" /> Clear Filters
+              <X className="h-6 w-6" /> Clear Filters
             </Button>
           </div>
 

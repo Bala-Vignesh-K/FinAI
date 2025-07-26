@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
-import { Paperclip, Send, Bot, User, Loader2 } from "lucide-react"
+import { Paperclip, Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
 interface ChatMessage {
@@ -292,18 +292,7 @@ export function Chatbox({
         <div className="space-y-2">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`flex items-start space-x-1.5 max-w-[90%] sm:max-w-[85%] ${msg.sender === "user" ? "flex-row-reverse space-x-reverse" : ""}`}
-              >
-                <div
-                  className={`p-1.5 rounded-full flex-shrink-0 ${msg.sender === "user" ? "bg-zinc-800" : "bg-muted"}`}
-                >
-                  {msg.sender === "user" ? (
-                    <User className="h-3 w-3 text-white" />
-                  ) : (
-                    <Bot className="h-3 w-3 text-muted-foreground" />
-                  )}
-                </div>
+              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "" : ""}`}>
                 <div
                   className={`rounded-2xl px-3 py-2 text-sm ${
                     msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
@@ -323,10 +312,7 @@ export function Chatbox({
           ))}
           {isLoading && (
             <div className="flex justify-start">
-              <div className="flex items-start space-x-1.5 max-w-[80%]">
-                <div className="p-1.5 rounded-full bg-muted">
-                  <Bot className="h-3 w-3 text-muted-foreground" />
-                </div>
+              <div className="max-w-[80%]">
                 <div className="rounded-2xl px-3 py-2 text-sm bg-muted text-foreground flex items-center">
                   <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
                   <span>Thinking...</span>

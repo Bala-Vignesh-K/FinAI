@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { User, Mail, Calendar, Settings, Shield, Smartphone, Trash2 } from "lucide-react"
+import { User, Mail, Calendar, Shield, Trash2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
@@ -104,10 +104,6 @@ export default function ProfilePage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Profile</h1>
         <div className="space-x-2 flex items-center">
-          <Button variant="outline" size="sm">
-            <Settings className="h-4 w-4 mr-2" />
-            Edit Profile
-          </Button>
           <ThemeToggle />
         </div>
       </div>
@@ -169,49 +165,6 @@ export default function ProfilePage() {
                 Active
               </Badge>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Security & Privacy */}
-      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <Shield className="h-5 w-5 mr-2" />
-            Security & Privacy
-          </CardTitle>
-          <CardDescription>Manage your account security and privacy settings</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Two-Factor Authentication</p>
-              <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
-            </div>
-            <Button variant="outline" size="sm">
-              Enable
-            </Button>
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Login Notifications</p>
-              <p className="text-sm text-muted-foreground">Get notified when someone logs into your account</p>
-            </div>
-            <Button variant="outline" size="sm">
-              <Smartphone className="h-4 w-4 mr-2" />
-              Configure
-            </Button>
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Data Export</p>
-              <p className="text-sm text-muted-foreground">Download a copy of your data</p>
-            </div>
-            <Button variant="outline" size="sm">
-              Export
-            </Button>
           </div>
         </CardContent>
       </Card>
