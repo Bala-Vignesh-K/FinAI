@@ -3,7 +3,7 @@
 import { useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Clock, Mail, Sparkles } from "lucide-react"
+import { Clock, Sparkles } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 export default function ProcessingPage() {
@@ -47,26 +47,15 @@ export default function ProcessingPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4">
-            <div className="p-4 border rounded-lg bg-muted/20">
-              <div className="flex items-center space-x-3 mb-2">
-                <Mail className="h-5 w-5 text-blue-500" />
-                <h4 className="font-semibold text-sm">Email Analysis</h4>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Scanning receipts, bills, and transaction confirmations from your inbox
-              </p>
+          <div className="p-4 border rounded-lg bg-muted/20">
+            <div className="flex items-center space-x-3 mb-2">
+              <Sparkles className="h-5 w-5 text-purple-500" />
+              <h4 className="font-semibold text-sm">AI Analysis</h4>
             </div>
-
-            <div className="p-4 border rounded-lg bg-muted/20">
-              <div className="flex items-center space-x-3 mb-2">
-                <Sparkles className="h-5 w-5 text-purple-500" />
-                <h4 className="font-semibold text-sm">AI Insights</h4>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Generating personalized spending insights and financial recommendations
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              Scanning receipts, bills, and transaction confirmations to generate personalized spending insights and
+              financial recommendations
+            </p>
           </div>
 
           <div className="p-4 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-700/50 rounded-lg">
