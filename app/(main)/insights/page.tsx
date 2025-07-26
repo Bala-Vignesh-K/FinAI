@@ -76,7 +76,6 @@ interface ChatMessage {
 }
 
 export default function InsightsPage() {
-  const [isMounted, setIsMounted] = useState(false)
   const currentDate = new Date()
   const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
   const [selectedMonth, setSelectedMonth] = useState(currentMonthFormatted)
@@ -101,10 +100,6 @@ export default function InsightsPage() {
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
 
   const supabase = createClient()
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
 
   const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
   const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
@@ -289,18 +284,10 @@ export default function InsightsPage() {
     year: "numeric",
   })
 
-  if (!isMounted) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
-      </div>
-    )
-  }
-
   return (
     <>
-      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mb-4">
+      <div className="container mx-auto p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
             <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
@@ -314,8 +301,8 @@ export default function InsightsPage() {
           </div>
         ) : (
           <>
-            <div className="space-y-4 overflow-y-auto flex-grow mb-4 pr-1">
-              <div className="grid grid-cols-2 gap-2 mb-4">
+            <div className="space-y-6 overflow-y-auto flex-grow mb-4 pr-2">
+              <div className="grid grid-cols-2 gap-3 mb-6">
                 <Card className="cred-card">
                   <CardContent className="p-3 text-center">
                     <p className="text-lg font-bold amount-display text-red-500">
@@ -345,14 +332,14 @@ export default function InsightsPage() {
                   {chartData.length > 0 ? (
                     <>
                       <DoughnutChart data={chartData} />
-                      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {chartData.map((item) => (
                           <div
                             key={item.name}
-                            className="text-center p-2 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                            className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
                           >
                             <div
-                              className="w-3 h-3 rounded-full mx-auto mb-1"
+                              className="w-4 h-4 rounded-full mx-auto mb-2"
                               style={{ backgroundColor: item.color }}
                             />
                             <p className="text-sm font-medium">{item.name}</p>
@@ -383,14 +370,14 @@ export default function InsightsPage() {
                     View all
                   </Button>
                 </CardHeader>
-                <CardContent className="space-y-2">
+                <CardContent className="space-y-3">
                   {recentExpenses.length > 0 ? (
                     recentExpenses.map((expense) => (
                       <div
                         key={expense.id}
-                        className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                       >
-                        <div className="flex items-center space-x-2">
+                        <div className="flex items-center space-x-3">
                           <div className="p-2 bg-background rounded-lg shadow-sm">
                             {isCreditTransaction(expense.direction) ? (
                               <ArrowUpCircle className="h-4 w-4 text-green-400" />
