@@ -53,9 +53,16 @@ const formatTimeAgo = (dateString: string) => {
 interface NotificationPopupProps {
   isOpen: boolean
   onClose: () => void
+  onNotificationRead?: () => void
+  onAllNotificationsRead?: () => void
 }
 
-export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
+export function NotificationPopup({
+  isOpen,
+  onClose,
+  onNotificationRead,
+  onAllNotificationsRead,
+}: NotificationPopupProps) {
   const [notifications, setNotifications] = useState<Nudge[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const supabase = createClient()
@@ -95,6 +102,7 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
   const markAsRead = async (id: string) => {
     // Optimistically update UI
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
+    onNotificationRead?.()
 
     // Update DB
     const { error } = await supabase.from("nudges").update({ is_read: true }).eq("id", id)
@@ -111,6 +119,7 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
 
     // Optimistically update UI
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+    onAllNotificationsRead?.()
 
     // Update DB
     const { error } = await supabase.from("nudges").update({ is_read: true }).in("id", unreadIds)

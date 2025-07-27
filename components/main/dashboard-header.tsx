@@ -1,22 +1,61 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Bell, UserCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
 import { NotificationPopup } from "./notification-popup"
+import { createClient } from "@/lib/supabase/client"
 
 export function DashboardHeader() {
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
-  const unreadNotifications = 2
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const supabase = createClient()
+
+  useEffect(() => {
+    const fetchUnreadCount = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data, error } = await supabase.from("nudges").select("id").eq("user_id", user.id).eq("is_read", false)
+
+      if (!error && data) {
+        setUnreadNotifications(data.length)
+      }
+    }
+
+    fetchUnreadCount()
+
+    // Set up real-time subscription for nudges changes
+    const channel = supabase
+      .channel("nudges_changes")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "nudges",
+        },
+        () => {
+          fetchUnreadCount()
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [supabase])
 
   return (
     <>
       <div className="flex items-center justify-between p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
         <Button asChild variant="ghost" size="icon" className="rounded-full hover:bg-muted/50">
           <Link href="/profile">
-            <UserCircle className="h-6 w-6" />
+            <UserCircle className="h-7 w-7" />
           </Link>
         </Button>
 
@@ -31,7 +70,7 @@ export function DashboardHeader() {
           className="relative rounded-full hover:bg-muted/50"
           onClick={() => setIsNotificationOpen(true)}
         >
-          <Bell className="h-5 w-5" />
+          <Bell className="h-7 w-7" />
           {unreadNotifications > 0 && (
             <Badge
               variant="destructive"
@@ -43,7 +82,12 @@ export function DashboardHeader() {
         </Button>
       </div>
 
-      <NotificationPopup isOpen={isNotificationOpen} onClose={() => setIsNotificationOpen(false)} />
+      <NotificationPopup
+        isOpen={isNotificationOpen}
+        onClose={() => setIsNotificationOpen(false)}
+        onNotificationRead={() => setUnreadNotifications((prev) => Math.max(0, prev - 1))}
+        onAllNotificationsRead={() => setUnreadNotifications(0)}
+      />
     </>
   )
 }

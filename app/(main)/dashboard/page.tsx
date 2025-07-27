@@ -27,7 +27,7 @@ const accountBalances = [
   },
   {
     name: "Investment Portfolio",
-    balance: "₹5,00,000",
+    balance: "Coming Soon!",
     icon: <Banknote className="text-green-400" />,
     cardType: "financial-card-green",
   },
@@ -219,7 +219,11 @@ export default function DashboardPage() {
                 <p className="text-xs text-muted-foreground">View your spending analysis</p>
               </div>
             </div>
-            <Button size="sm" className="cred-button bg-green-500 hover:bg-green-600 text-white">
+            <Button
+              size="sm"
+              className="cred-button bg-green-500 hover:bg-green-600 text-white"
+              onClick={() => router.push("/insights")}
+            >
               View
             </Button>
           </div>
