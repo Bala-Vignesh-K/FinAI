@@ -71,7 +71,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
           }}
           className="flex flex-col items-center justify-center p-2"
         >
-          <Pencil className="h-4 w-4 text-gray-500" />
+          <Pencil className="h-6 w-6 text-gray-500" />
         </button>
         <button
           onClick={() => {
@@ -80,7 +80,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
           }}
           className="flex flex-col items-center justify-center p-2"
         >
-          <Trash2 className="h-4 w-4 text-red-500" />
+          <Trash2 className="h-6 w-6 text-red-500" />
         </button>
       </div>
 
