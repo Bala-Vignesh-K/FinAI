@@ -1,154 +1,141 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { useState, useEffect } from "react"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
+import { Button } from "@/components/ui/button"
+import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Gift, Clock, Mail } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
-import {
-  TrendingUp,
-  TrendingDown,
-  Target,
-  PieChart,
-  ArrowUpCircle,
-  ArrowDownCircle,
-  Eye,
-  Plus,
-  Wallet,
-  CreditCard,
-  Banknote,
-} from "lucide-react"
+import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
+import { useRouter } from "next/navigation"
+import type React from "react"
+
+// Sample Data for account balances (keeping as is)
+const accountBalances = [
+  {
+    name: "Savings Account",
+    balance: "₹1,50,000",
+    icon: <Banknote className="text-blue-400" />,
+    cardType: "financial-card-blue",
+  },
+  {
+    name: "Credit Card",
+    balance: "-₹25,000",
+    icon: <Banknote className="text-red-400" />,
+    cardType: "financial-card-orange",
+  },
+  {
+    name: "Investment Portfolio",
+    balance: "Coming Soon!",
+    icon: <Banknote className="text-green-400" />,
+    cardType: "financial-card-green",
+  },
+]
+
+interface RecentExpense {
+  id: string
+  category: string
+  amount: number
+  direction: "debit" | "credit"
+  account_last4?: string
+  card_last4?: string
+  created_at: string
+}
 
 interface Goal {
   id: string
   name: string
-  target_amount: number
   current_amount: number
-  target_date: string
-  category: string
-  created_at: string
-}
-
-interface Expense {
-  id: string
-  amount: number
-  direction: string
-  spend_category: string
-  category: string
-  created_at: string
-  account_last4?: string | null
-  card_last4?: string | null
-  is_manual_entry?: boolean
+  target_amount: number
+  icon: React.ReactNode
+  card_type: string
+  progress: number
 }
 
 export default function DashboardPage() {
-  const [goals, setGoals] = useState<Goal[]>([])
-  const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
-  const [monthlySpending, setMonthlySpending] = useState(0)
-  const [monthlyIncome, setMonthlyIncome] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [recentExpenses, setRecentExpenses] = useState<RecentExpense[]>([])
   const [userId, setUserId] = useState<string | null>(null)
-  const router = useRouter()
+  const [userCreatedAt, setUserCreatedAt] = useState<string | null>(null)
+  const [isNewUser, setIsNewUser] = useState(false)
+  const [goals, setGoals] = useState<Goal[]>([])
   const supabase = createClient()
+  const router = useRouter()
 
-  const accountBalances = [
-    { name: "Savings Account", balance: "₹1,25,000", icon: Wallet, color: "text-blue-500" },
-    { name: "Credit Card", balance: "₹15,000", icon: CreditCard, color: "text-purple-500" },
-    { name: "Investment Portfolio", balance: "Coming Soon!", icon: TrendingUp, color: "text-green-500" },
-    { name: "Cash", balance: "₹5,000", icon: Banknote, color: "text-yellow-500" },
-  ]
+  const fetchRecentExpenses = async (currentUserId: string) => {
+    const { data, error } = await supabase
+      .from("expenses")
+      .select("id, category, amount, direction, account_last4, card_last4, created_at")
+      .eq("user_id", currentUserId)
+      .order("created_at", { ascending: false })
+      .limit(4)
+
+    if (error) {
+      console.error("Error fetching recent expenses:", error)
+      return
+    }
+
+    if (data) {
+      setRecentExpenses(data)
+    }
+  }
+
+  const checkIfNewUser = (createdAt: string) => {
+    const userCreationDate = new Date(createdAt)
+    const now = new Date()
+    const hoursSinceCreation = (now.getTime() - userCreationDate.getTime()) / (1000 * 60 * 60)
+
+    // Consider user "new" if they created account within last 24 hours
+    return hoursSinceCreation < 24
+  }
+
+  const fetchGoals = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("goals")
+        .select("*")
+        .eq("user_id", currentUserId)
+        .order("updated_at", { ascending: false })
+        .limit(2)
+
+      if (error) {
+        console.error("Error fetching goals:", error)
+        return
+      }
+
+      const mappedGoals: Goal[] = data.map((goal, index) => {
+        const { icon, card_type } = getGoalIconAndColor(goal.name, index)
+        return {
+          id: goal.id,
+          name: goal.name,
+          current_amount: goal.current_amount,
+          target_amount: goal.target_amount,
+          progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
+          icon,
+          card_type,
+        }
+      })
+      setGoals(mappedGoals)
+    } catch (error) {
+      console.error("Error in fetchGoals:", error)
+    }
+  }
 
   useEffect(() => {
-    const getUser = async () => {
+    const setupPage = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
       if (user) {
         setUserId(user.id)
-      } else {
-        setLoading(false)
+        setUserCreatedAt(user.created_at)
+        setIsNewUser(checkIfNewUser(user.created_at))
+        fetchRecentExpenses(user.id)
+        fetchGoals(user.id)
       }
     }
-    getUser()
+    setupPage()
   }, [supabase])
-
-  const fetchDashboardData = useCallback(async () => {
-    if (!userId) return
-
-    setLoading(true)
-
-    // Fetch goals
-    const { data: goalsData } = await supabase
-      .from("goals")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(3)
-
-    if (goalsData) {
-      setGoals(goalsData)
-    }
-
-    // Fetch recent expenses (last 5)
-    const { data: expensesData } = await supabase
-      .from("expenses")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(5)
-
-    if (expensesData) {
-      setRecentExpenses(expensesData)
-    }
-
-    // Calculate monthly spending and income
-    const currentDate = new Date()
-    const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).toISOString()
-    const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0, 23, 59, 59).toISOString()
-
-    const { data: monthlyData } = await supabase
-      .from("expenses")
-      .select("amount, direction")
-      .eq("user_id", userId)
-      .gte("created_at", startOfMonth)
-      .lte("created_at", endOfMonth)
-
-    if (monthlyData) {
-      const spending = monthlyData
-        .filter((expense) => expense.direction === "debit")
-        .reduce((sum, expense) => sum + expense.amount, 0)
-      const income = monthlyData
-        .filter((expense) => expense.direction === "credit")
-        .reduce((sum, expense) => sum + expense.amount, 0)
-
-      setMonthlySpending(spending)
-      setMonthlyIncome(income)
-    }
-
-    setLoading(false)
-  }, [userId, supabase])
-
-  useEffect(() => {
-    if (userId) {
-      fetchDashboardData()
-    }
-  }, [userId, fetchDashboardData])
-
-  const getAccountInfo = (expense: Expense) => {
-    if (expense.is_manual_entry) {
-      return "Manual Entry"
-    }
-    if (expense.account_last4) {
-      return `Account •••• ${expense.account_last4}`
-    }
-    if (expense.card_last4) {
-      return `Card •••• ${expense.card_last4}`
-    }
-    return "Account Unknown"
-  }
 
   const formatTimeAgo = (dateString: string) => {
     const now = new Date()
@@ -157,226 +144,236 @@ export default function DashboardPage() {
 
     if (diffInMinutes < 60) {
       return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
+    } else if (diffInMinutes < 1440) {
+      const hours = Math.floor(diffInMinutes / 60)
+      return `${hours}h ago`
+    } else {
+      const days = Math.floor(diffInMinutes / 1440)
+      return `${days}d ago`
     }
-    if (diffInMinutes < 1440) {
-      return `${Math.floor(diffInMinutes / 60)}h ago`
+  }
+
+  const getAccountInfo = (expense: RecentExpense) => {
+    if (expense.account_last4) {
+      return `Account •••• ${expense.account_last4}`
+    } else if (expense.card_last4) {
+      return `Card •••• ${expense.card_last4}`
     }
-    return `${Math.floor(diffInMinutes / 1440)}d ago`
+    return ""
   }
 
-  const calculateGoalProgress = (goal: Goal) => {
-    return Math.min((goal.current_amount / goal.target_amount) * 100, 100)
-  }
-
-  const getDaysUntilTarget = (targetDate: string) => {
-    const target = new Date(targetDate)
-    const today = new Date()
-    const diffTime = target.getTime() - today.getTime()
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    return diffDays
-  }
-
-  if (loading) {
-    return (
-      <div className="flex flex-col h-screen">
-        <DashboardHeader />
-        <div className="flex-1 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
+  const renderEmptyState = () => {
+    if (isNewUser) {
+      return (
+        <div className="text-center py-8">
+          <div className="flex justify-center mb-4">
+            <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+              <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+            </div>
+          </div>
+          <h3 className="text-lg font-semibold mb-2">Processing Your Transactions</h3>
+          <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+            We're analyzing your emails to extract transaction data. This process may take a couple of hours to
+            complete.
+          </p>
+          <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
+            <Mail className="h-4 w-4" />
+            <span>Email analysis in progress</span>
+          </div>
         </div>
-      </div>
-    )
+      )
+    } else {
+      return (
+        <div className="text-center py-8">
+          <div className="flex justify-center mb-4">
+            <div className="p-3 bg-gray-100 dark:bg-gray-800 rounded-full">
+              <ArrowDownCircle className="h-8 w-8 text-gray-400" />
+            </div>
+          </div>
+          <h3 className="text-lg font-semibold mb-2">No Recent Transactions</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Your transactions will appear here once we process your email data.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            It may take a couple of hours to process your transactions from email.
+          </p>
+        </div>
+      )
+    }
   }
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-col min-h-screen bg-background">
       <DashboardHeader />
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-20">
-        {/* Monthly Insights Banner */}
-        <Card className="bg-gradient-to-r from-green-500 to-green-600 text-white border-0">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+      {/* Notification Banner */}
+      <div className="px-2 sm:px-4 pt-2 sm:pt-4">
+        <div className="notification-banner">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 bg-green-500/20 rounded-full">
+                <Gift className="h-4 w-4 text-green-400" />
+              </div>
               <div>
-                <h3 className="font-semibold text-lg">Monthly insights ready!</h3>
-                <p className="text-green-100 text-sm">Check your spending patterns</p>
+                <p className="text-sm font-semibold">Monthly insights ready!</p>
+                <p className="text-xs text-muted-foreground">View your spending analysis</p>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="bg-white text-green-600 hover:bg-green-50"
-                onClick={() => router.push("/insights")}
-              >
-                <Eye className="h-4 w-4 mr-2" />
-                View
-              </Button>
             </div>
-          </CardContent>
-        </Card>
+            <Button
+              size="sm"
+              className="cred-button bg-green-500 hover:bg-green-600 text-white"
+              onClick={() => router.push("/insights")}
+            >
+              View
+            </Button>
+          </div>
+        </div>
+      </div>
 
-        {/* Monthly Overview */}
-        <div className="grid grid-cols-2 gap-4">
-          <Card className="cred-card">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">This Month</p>
-                  <p className="text-xl font-bold text-red-500">₹{monthlySpending.toLocaleString("en-IN")}</p>
-                  <p className="text-xs text-muted-foreground">Spent</p>
-                </div>
-                <TrendingDown className="h-8 w-8 text-red-500" />
-              </div>
-            </CardContent>
-          </Card>
+      <div className="container mx-auto p-2 sm:p-4 space-y-4">
+        {/* Account Balances */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold cred-heading">Money Matters</h2>
+            <Button variant="ghost" size="sm" className="text-muted-foreground">
+              view all
+            </Button>
+          </div>
 
-          <Card className="cred-card">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">This Month</p>
-                  <p className="text-xl font-bold text-green-500">₹{monthlyIncome.toLocaleString("en-IN")}</p>
-                  <p className="text-xs text-muted-foreground">Earned</p>
+          <div className="space-y-2">
+            {accountBalances.map((acc, idx) => (
+              <div key={idx} className={`financial-card ${acc.cardType}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="p-2 bg-white/10 rounded-lg">{acc.icon}</div>
+                    <div>
+                      <p className="text-white/80 text-sm">{acc.name}</p>
+                      <p className="text-white text-lg font-bold amount-display">{acc.balance}</p>
+                    </div>
+                  </div>
+                  <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
+                    View
+                  </Button>
                 </div>
-                <TrendingUp className="h-8 w-8 text-green-500" />
               </div>
-            </CardContent>
-          </Card>
+            ))}
+          </div>
         </div>
 
-        {/* Account Balances */}
-        <Card className="cred-card">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg font-semibold cred-heading flex items-center gap-2">
-              <Wallet className="h-5 w-5 text-green-500" />
-              Account Balances
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {accountBalances.map((account, index) => {
-              const Icon = account.icon
-              return (
-                <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                  <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-background rounded-lg shadow-sm">
-                      <Icon className={`h-4 w-4 ${account.color}`} />
-                    </div>
-                    <span className="font-medium text-sm">{account.name}</span>
-                  </div>
-                  <span className="font-bold text-sm">{account.balance}</span>
-                </div>
-              )
-            })}
-          </CardContent>
-        </Card>
-
-        {/* Goals Progress */}
-        <Card className="cred-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-lg font-semibold cred-heading flex items-center gap-2">
-              <Target className="h-5 w-5 text-green-500" />
-              Goals Progress
-            </CardTitle>
-            <Button variant="ghost" size="sm" className="text-green-500" onClick={() => router.push("/goals")}>
-              View all
+        {/* Goals Section */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
+              view all
             </Button>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {goals.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Target className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p className="font-medium">No goals set yet</p>
-                <p className="text-sm">Create your first financial goal</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3 bg-transparent"
-                  onClick={() => router.push("/goals")}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Goal
-                </Button>
-              </div>
-            ) : (
-              goals.map((goal) => {
-                const progress = calculateGoalProgress(goal)
-                const daysLeft = getDaysUntilTarget(goal.target_date)
-                return (
-                  <div key={goal.id} className="space-y-2">
-                    <div className="flex items-center justify-between">
+          </div>
+
+          <div className="grid gap-3">
+            {goals.length > 0 ? (
+              goals.map((goal) => (
+                <div key={goal.id} className={`financial-card ${goal.card_type}`}>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center space-x-3">
+                      <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
                       <div>
-                        <p className="font-medium text-sm">{goal.name}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <h3 className="text-white font-semibold">{goal.name}</h3>
+                        <p className="text-white/70 text-sm">
                           ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
                           {goal.target_amount.toLocaleString("en-IN")}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <Badge variant={daysLeft > 30 ? "secondary" : daysLeft > 0 ? "destructive" : "default"}>
-                          {daysLeft > 0 ? `${daysLeft} days left` : "Overdue"}
-                        </Badge>
+                    </div>
+                    <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
+                  </div>
+
+                  <div className="mb-3">
+                    <div className="bg-white/20 rounded-full h-2 overflow-hidden">
+                      <div
+                        className="bg-white h-full transition-all duration-500 ease-out rounded-full"
+                        style={{ width: `${goal.progress}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <p className="text-white/70 text-xs">
+                      ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
+                    </p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <Card className="cred-card">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center space-x-3">
+                      <div className="circular-icon w-10 h-10">
+                        <Target className="text-purple-400" />
+                      </div>
+                      <div>
+                        <p className="font-semibold">No Goals Yet</p>
+                        <p className="text-sm text-muted-foreground">Start setting your financial goals</p>
                       </div>
                     </div>
-                    <Progress value={progress} className="h-2" />
-                    <p className="text-xs text-muted-foreground text-right">{progress.toFixed(1)}% complete</p>
                   </div>
-                )
-              })
+                </CardContent>
+              </Card>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        {/* Recent Activity */}
-        <Card className="cred-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
+        {/* Recent Transactions */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
             <Button
               variant="ghost"
               size="sm"
-              className="text-green-500"
-              onClick={() => router.push("/insights?showTransactions=true")}
+              className="text-muted-foreground"
+              onClick={() => router.push("/insights")}
             >
-              View all
+              view all
             </Button>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {recentExpenses.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <PieChart className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p className="font-medium">No recent transactions</p>
-                <p className="text-sm">Your transactions will appear here</p>
-              </div>
-            ) : (
-              recentExpenses.map((expense) => {
-                const isCredit = expense.direction === "credit"
-                return (
-                  <div
-                    key={expense.id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 bg-background rounded-lg shadow-sm">
-                        {isCredit ? (
-                          <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                        ) : (
-                          <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                        )}
+          </div>
+
+          <Card className="cred-card">
+            <CardContent className="p-2 sm:p-4 space-y-2">
+              {recentExpenses.length > 0
+                ? recentExpenses.map((expense) => (
+                    <div
+                      key={expense.id}
+                      className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <div className="p-2 bg-background rounded-lg shadow-sm">
+                          {expense.direction === "credit" ? (
+                            <ArrowUpCircle className="h-4 w-4 text-green-400" />
+                          ) : (
+                            <ArrowDownCircle className="h-4 w-4 text-red-400" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm">{expense.category}</p>
+                          <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-semibold text-sm">{expense.category}</p>
-                        <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                      <div className="text-right">
+                        <p
+                          className={`font-bold amount-display ${
+                            expense.direction === "credit" ? "text-green-500" : "text-red-500"
+                          }`}
+                        >
+                          ₹{expense.amount.toLocaleString("en-IN")}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className={`font-bold text-sm ${isCredit ? "text-green-500" : "text-red-500"}`}>
-                        ₹{expense.amount.toLocaleString("en-IN")}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
-                    </div>
-                  </div>
-                )
-              })
-            )}
-          </CardContent>
-        </Card>
+                  ))
+                : renderEmptyState()}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   )

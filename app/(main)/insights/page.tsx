@@ -331,30 +331,23 @@ export default function InsightsPage() {
                 <CardContent>
                   {chartData.length > 0 ? (
                     <>
-                      <div className="flex flex-col lg:flex-row items-center gap-6">
-                        <div className="w-full lg:w-1/2 h-56">
-                          <DoughnutChart data={chartData} />
-                        </div>
-                        <div className="w-full lg:w-1/2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-                          {chartData.slice(0, 6).map((item) => (
+                      <DoughnutChart data={chartData} />
+                      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {chartData.map((item) => (
+                          <div
+                            key={item.name}
+                            className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                          >
                             <div
-                              key={item.name}
-                              className="flex items-center justify-between p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
-                            >
-                              <div className="flex items-center gap-3">
-                                <div
-                                  className="w-4 h-4 rounded-full flex-shrink-0"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                                <div className="min-w-0">
-                                  <p className="text-sm font-medium truncate">{item.name}</p>
-                                  <p className="text-xs text-muted-foreground">{item.percentage}%</p>
-                                </div>
-                              </div>
-                              <p className="text-sm font-bold amount-display">₹{item.value.toLocaleString("en-IN")}</p>
-                            </div>
-                          ))}
-                        </div>
+                              className="w-4 h-4 rounded-full mx-auto mb-2"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <p className="text-sm font-medium">{item.name}</p>
+                            <p className="text-xs text-muted-foreground amount-display">
+                              ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                            </p>
+                          </div>
+                        ))}
                       </div>
                     </>
                   ) : (
@@ -392,14 +385,14 @@ export default function InsightsPage() {
                               <ArrowDownCircle className="h-4 w-4 text-red-400" />
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm truncate">{expense.category}</p>
-                            <p className="text-xs text-muted-foreground truncate">{getAccountInfo(expense)}</p>
+                          <div>
+                            <p className="font-semibold text-sm">{expense.category}</p>
+                            <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
                           </div>
                         </div>
-                        <div className="text-right flex-shrink-0">
+                        <div className="text-right">
                           <p
-                            className={`font-bold amount-display text-sm ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
+                            className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
                           >
                             ₹{expense.amount.toLocaleString("en-IN")}
                           </p>

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { User, Mail, Calendar, Shield, Trash2 } from "lucide-react"
+import { User, Mail, Calendar, Settings, Shield, Trash2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
@@ -103,7 +103,13 @@ export default function ProfilePage() {
     <div className="container mx-auto p-2 sm:p-4 max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Profile</h1>
-        <ThemeToggle />
+        <div className="space-x-2 flex items-center">
+          <Button variant="outline" size="sm">
+            <Settings className="h-4 w-4 mr-2" />
+            Edit Profile
+          </Button>
+          <ThemeToggle />
+        </div>
       </div>
 
       {/* Profile Overview Card */}
