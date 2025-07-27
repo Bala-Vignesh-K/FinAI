@@ -125,7 +125,7 @@ export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
     <Sheet open={isOpen} onOpenChange={onClose}>
       <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md">
         <SheetHeader>
-          <div className="flex items-center justify-between pr-8">
+          <div className="flex items-center justify-between pr-12">
             <SheetTitle className="flex items-center gap-2">
               <Bell className="h-5 w-5" />
               Notifications

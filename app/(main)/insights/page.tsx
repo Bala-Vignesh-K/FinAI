@@ -1,75 +1,52 @@
 "use client"
 
-import { Suspense, useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useMemo, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Loader2, PlusCircle, Download } from "lucide-react"
-import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
-import { AddTransactionDialog } from "@/components/main/add-transaction-dialog"
-import { EditTransactionDialog } from "@/components/main/edit-transaction-dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Loader2, ArrowUp, ArrowDown, AlertCircle, Info } from "lucide-react"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
-import { RingChartPlaceholder } from "@/components/main/ring-chart-placeholder"
-import { MonthPicker } from "@/components/main/month-picker"
+import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { SwipeableTransactionItem } from "@/components/main/swipeable-transaction-item"
 
-type Transaction = {
+export interface Expense {
   id: string
   user_id: string
-  category: string
-  amount: number
-  timestamp: string
-  description: string | null
-  direction: "debit" | "credit"
   source: string
+  timestamp: string
+  merchant_name: string
+  amount: number
+  currency: string
+  category: string
+  sub_category: string
+  direction: "debit" | "credit"
+  payment_method: string
+  account_last4: string | null
+  card_last4: string | null
+  created_at: string
+  spend_category: string
   manual_entry: boolean
 }
 
-type ChartData = {
-  labels: string[]
-  datasets: {
-    data: number[]
-    backgroundColor: string[]
-  }[]
-}
-
 function InsightsPageComponent() {
-  const searchParams = useSearchParams()
-  const [currentMonth, setCurrentMonth] = useState(new Date())
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [chartData, setChartData] = useState<ChartData | null>(null)
+  const [expenses, setExpenses] = useState<Expense[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [isAllTransactionsOpen, setIsAllTransactionsOpen] = useState(false)
-  const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false)
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7))
   const [userId, setUserId] = useState<string | null>(null)
+  const [isAllTransactionsOpen, setIsAllTransactionsOpen] = useState(false)
+  const searchParams = useSearchParams()
+
   const supabase = createClient()
 
-  const fetchTransactions = useCallback(
-    async (userId: string, date: Date) => {
-      setIsLoading(true)
-      const firstDay = new Date(date.getFullYear(), date.getMonth(), 1)
-      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0)
-
-      const { data, error } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("user_id", userId)
-        .gte("timestamp", firstDay.toISOString())
-        .lte("timestamp", lastDay.toISOString())
-        .order("timestamp", { ascending: false })
-
-      if (error) {
-        console.error("Error fetching transactions:", error)
-        setTransactions([])
-      } else {
-        setTransactions(data as Transaction[])
-      }
-      setIsLoading(false)
-    },
-    [supabase],
-  )
+  useEffect(() => {
+    const showTransactions = searchParams.get("showTransactions")
+    if (showTransactions === "true") {
+      setIsAllTransactionsOpen(true)
+    }
+  }, [searchParams])
 
   useEffect(() => {
     const getUser = async () => {
@@ -78,176 +55,305 @@ function InsightsPageComponent() {
       } = await supabase.auth.getUser()
       if (user) {
         setUserId(user.id)
-        fetchTransactions(user.id, currentMonth)
+      } else {
+        setIsLoading(false)
+        setError("You must be logged in to view insights.")
       }
     }
     getUser()
-  }, [currentMonth, fetchTransactions, supabase])
+  }, [supabase])
 
   useEffect(() => {
-    if (searchParams.get("showTransactions") === "true") {
-      setIsAllTransactionsOpen(true)
-    }
-  }, [searchParams])
-
-  useEffect(() => {
-    if (transactions.length > 0) {
-      const spendingData = transactions
-        .filter((t) => t.direction === "debit")
-        .reduce(
-          (acc, curr) => {
-            acc[curr.category] = (acc[curr.category] || 0) + curr.amount
-            return acc
-          },
-          {} as Record<string, number>,
-        )
-
-      const sortedSpending = Object.entries(spendingData).sort(([, a], [, b]) => b - a)
-      const top5 = sortedSpending.slice(0, 5)
-      const otherAmount = sortedSpending.slice(5).reduce((acc, [, amount]) => acc + amount, 0)
-
-      const labels = top5.map(([category]) => category)
-      const data = top5.map(([, amount]) => amount)
-
-      if (otherAmount > 0) {
-        labels.push("Others")
-        data.push(otherAmount)
-      }
-
-      setChartData({
-        labels,
-        datasets: [
-          {
-            data,
-            backgroundColor: ["#3B82F6", "#8B5CF6", "#EC4899", "#F59E0B", "#10B981", "#6B7280"],
-          },
-        ],
-      })
-    } else {
-      setChartData(null)
-    }
-  }, [transactions])
-
-  const handleTransactionUpdate = () => {
     if (userId) {
-      fetchTransactions(userId, currentMonth)
+      fetchExpenses(userId, month)
+    }
+  }, [userId, month])
+
+  const fetchExpenses = async (currentUserId: string, currentMonth: string) => {
+    setIsLoading(true)
+    setError(null)
+
+    const startDate = `${currentMonth}-01T00:00:00.000Z`
+    const endDate = new Date(new Date(startDate).getFullYear(), new Date(startDate).getMonth() + 1, 1)
+      .toISOString()
+      .split("T")[0]
+
+    const { data, error } = await supabase
+      .from("expenses")
+      .select("*")
+      .eq("user_id", currentUserId)
+      .gte("timestamp", startDate)
+      .lt("timestamp", endDate)
+      .order("timestamp", { ascending: false })
+
+    if (error) {
+      console.error("Error fetching expenses:", error)
+      setError("Failed to fetch your financial data. Please try again later.")
+    } else {
+      setExpenses(data as Expense[])
+    }
+    setIsLoading(false)
+  }
+
+  const handleAddTransaction = async (newTransaction: Partial<Expense>) => {
+    if (!userId) return
+    const { data, error } = await supabase
+      .from("expenses")
+      .insert([{ ...newTransaction, user_id: userId, manual_entry: true }])
+      .select()
+
+    if (error) {
+      console.error("Error adding transaction:", error)
+    } else if (data) {
+      setExpenses([data[0] as Expense, ...expenses])
     }
   }
 
-  const handleEdit = (transaction: Transaction) => {
-    setEditingTransaction(transaction)
+  const handleEditTransaction = async (
+    updatedTransaction: Pick<Expense, "id" | "spend_category" | "category" | "account_last4" | "card_last4">,
+  ) => {
+    const { data, error } = await supabase
+      .from("expenses")
+      .update({
+        spend_category: updatedTransaction.spend_category,
+        category: updatedTransaction.category,
+        account_last4: updatedTransaction.account_last4,
+        card_last4: updatedTransaction.card_last4,
+      })
+      .eq("id", updatedTransaction.id)
+      .select()
+
+    if (error) {
+      console.error("Error updating transaction:", error)
+    } else if (data) {
+      setExpenses(expenses.map((exp) => (exp.id === updatedTransaction.id ? ({ ...exp, ...data[0] } as Expense) : exp)))
+    }
   }
 
-  const handleDelete = async (transactionId: string) => {
-    const { error } = await supabase.from("transactions").delete().eq("id", transactionId)
+  const handleDeleteTransaction = async (transactionId: string) => {
+    const { error } = await supabase.from("expenses").delete().eq("id", transactionId)
+
     if (error) {
       console.error("Error deleting transaction:", error)
     } else {
-      handleTransactionUpdate()
+      setExpenses(expenses.filter((exp) => exp.id !== transactionId))
     }
   }
 
-  return (
-    <div className="flex flex-col h-full">
-      <header className="p-4 border-b">
-        <h1 className="text-lg font-semibold">Insights</h1>
-      </header>
-      <main className="flex-1 overflow-y-auto p-4 space-y-6">
-        <MonthPicker currentMonth={currentMonth} onMonthChange={setCurrentMonth} />
+  const { totalIncome, totalExpenses, chartData, topCategories } = useMemo(() => {
+    const income = expenses.filter((e) => e.direction === "credit").reduce((acc, e) => acc + e.amount, 0)
+    const spending = expenses.filter((e) => e.direction === "debit").reduce((acc, e) => acc + e.amount, 0)
 
-        <Card>
+    const categoryTotals = expenses
+      .filter((e) => e.direction === "debit")
+      .reduce(
+        (acc, e) => {
+          const category = e.spend_category || "Other"
+          acc[category] = (acc[category] || 0) + e.amount
+          return acc
+        },
+        {} as Record<string, number>,
+      )
+
+    const sortedCategories = Object.entries(categoryTotals)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 5)
+
+    const chartLabels = sortedCategories.map(([name]) => name)
+    const chartValues = sortedCategories.map(([, value]) => value)
+
+    return {
+      totalIncome: income,
+      totalExpenses: spending,
+      chartData: {
+        labels: chartLabels,
+        datasets: [
+          {
+            label: "Spending",
+            data: chartValues,
+            backgroundColor: ["#4F46E5", "#F59E0B", "#10B981", "#EF4444", "#3B82F6"],
+            borderColor: "#111827",
+            borderWidth: 2,
+          },
+        ],
+      },
+      topCategories: sortedCategories,
+    }
+  }, [expenses])
+
+  const monthOptions = useMemo(() => {
+    const options = []
+    const today = new Date()
+    for (let i = 0; i < 12; i++) {
+      const date = new Date(today.getFullYear(), today.getMonth() - i, 1)
+      options.push({
+        value: date.toISOString().slice(0, 7),
+        label: date.toLocaleString("default", { month: "long", year: "numeric" }),
+      })
+    }
+    return options
+  }, [])
+
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <div className="flex justify-center items-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      )
+    }
+
+    if (error) {
+      return (
+        <div className="text-center py-8 text-red-500">
+          <AlertCircle className="h-12 w-12 mx-auto mb-4" />
+          <p className="font-semibold">An Error Occurred</p>
+          <p>{error}</p>
+        </div>
+      )
+    }
+
+    if (expenses.length === 0) {
+      return (
+        <div className="text-center py-8 text-muted-foreground">
+          <Info className="h-12 w-12 mx-auto mb-4" />
+          <p className="font-semibold">No Data Available</p>
+          <p>We couldn't find any transactions for this month.</p>
+        </div>
+      )
+    }
+
+    return (
+      <>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="bg-card/50">
+            <CardHeader>
+              <CardTitle className="text-base font-medium">Total Income</CardTitle>
+              <CardDescription>Money coming in this month</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <p className="text-2xl font-bold text-green-400">₹{totalIncome.toLocaleString("en-IN")}</p>
+                <ArrowUp className="h-5 w-5 text-green-400" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardHeader>
+              <CardTitle className="text-base font-medium">Total Expenses</CardTitle>
+              <CardDescription>Money going out this month</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <p className="text-2xl font-bold text-red-400">₹{totalExpenses.toLocaleString("en-IN")}</p>
+                <ArrowDown className="h-5 w-5 text-red-400" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="bg-card/50">
           <CardHeader>
             <CardTitle>Spending Breakdown</CardTitle>
+            <CardDescription>Top 5 spending categories this month.</CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <RingChartPlaceholder />
-            ) : chartData && chartData.datasets[0].data.length > 0 ? (
-              <DoughnutChart data={chartData} />
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>No spending data for this month.</p>
+            <div className="grid md:grid-cols-2 gap-6 items-center">
+              <div className="h-56 w-full">
+                <DoughnutChart data={chartData} />
               </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Recent Transactions</CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => setIsAllTransactionsOpen(true)}>
-              View All
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="flex justify-center items-center py-8">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-              </div>
-            ) : transactions.length > 0 ? (
               <div className="space-y-2">
-                {transactions.slice(0, 5).map((transaction) => (
-                  <SwipeableTransactionItem
-                    key={transaction.id}
-                    transaction={transaction}
-                    onEdit={() => handleEdit(transaction)}
-                    onDelete={() => handleDelete(transaction.id)}
-                  />
+                {topCategories.map(([name, value], i) => (
+                  <div key={name} className="flex justify-between items-center text-sm">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: chartData.datasets[0].backgroundColor[i] }}
+                      />
+                      <span>{name}</span>
+                    </div>
+                    <span className="font-medium">₹{value.toLocaleString("en-IN")}</span>
+                  </div>
                 ))}
               </div>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>No transactions found for this month.</p>
-              </div>
-            )}
+            </div>
           </CardContent>
         </Card>
-      </main>
-      <footer className="p-4 border-t flex items-center justify-between gap-2">
-        <Button className="flex-1" onClick={() => setIsAddTransactionOpen(true)}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Transaction
-        </Button>
-        <Button variant="outline">
-          <Download className="mr-2 h-4 w-4" />
-          Export
-        </Button>
-      </footer>
 
-      {userId && (
-        <>
-          <AllTransactionsPopup
-            isOpen={isAllTransactionsOpen}
-            onClose={() => setIsAllTransactionsOpen(false)}
-            month={currentMonth.toLocaleString("default", { month: "long", year: "numeric" })}
-            userId={userId}
-            onAddTransaction={() => setIsAddTransactionOpen(true)}
-            onEditTransaction={handleEdit}
-            onDeleteTransaction={handleDelete}
-          />
-          <AddTransactionDialog
-            isOpen={isAddTransactionOpen}
-            onClose={() => setIsAddTransactionOpen(false)}
-            onTransactionAdded={handleTransactionUpdate}
-            userId={userId}
-          />
-          {editingTransaction && (
-            <EditTransactionDialog
-              isOpen={!!editingTransaction}
-              onClose={() => setEditingTransaction(null)}
-              onTransactionUpdated={handleTransactionUpdate}
-              transaction={editingTransaction}
-            />
-          )}
-        </>
-      )}
+        <Card className="bg-card/50">
+          <CardHeader>
+            <CardTitle>Recent Transactions</CardTitle>
+            <CardDescription>Your latest financial activities.</CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="space-y-1">
+              {expenses.slice(0, 5).map((expense) => (
+                <SwipeableTransactionItem
+                  key={expense.id}
+                  transaction={expense}
+                  onEdit={() => {
+                    /* Logic to open edit dialog */
+                  }}
+                  onDelete={handleDeleteTransaction}
+                />
+              ))}
+            </div>
+            <div className="p-4">
+              <Button
+                variant="outline"
+                className="w-full bg-transparent"
+                onClick={() => setIsAllTransactionsOpen(true)}
+              >
+                View All Transactions
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </>
+    )
+  }
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <h1 className="text-2xl font-bold">Financial Insights</h1>
+        <Select value={month} onValueChange={setMonth}>
+          <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectValue placeholder="Select month" />
+          </SelectTrigger>
+          <SelectContent>
+            {monthOptions.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {renderContent()}
+      <AllTransactionsPopup
+        isOpen={isAllTransactionsOpen}
+        onClose={() => setIsAllTransactionsOpen(false)}
+        expenses={expenses}
+        month={monthOptions.find((o) => o.value === month)?.label || ""}
+        userId={userId}
+        onAddTransaction={handleAddTransaction}
+        onEditTransaction={handleEditTransaction}
+        onDeleteTransaction={handleDeleteTransaction}
+      />
     </div>
   )
 }
 
 export default function InsightsPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="flex justify-center items-center h-screen">
+          <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+      }
+    >
       <InsightsPageComponent />
     </Suspense>
   )

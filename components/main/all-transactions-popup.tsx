@@ -10,6 +10,7 @@ import { SwipeableTransactionItem } from "./swipeable-transaction-item"
 import { AddTransactionDialog } from "./add-transaction-dialog"
 import { EditTransactionDialog } from "./edit-transaction-dialog"
 import type { Expense } from "@/app/(main)/insights/page"
+import { DialogClose } from "@/components/ui/dialog"
 
 interface AllTransactionsPopupProps {
   isOpen: boolean
@@ -74,7 +75,11 @@ export function AllTransactionsPopup({
     <>
       <Sheet open={isOpen} onOpenChange={onClose}>
         <SheetContent side="bottom" className="h-[85vh] flex flex-col p-3 sm:p-6">
-          <SheetHeader className="pb-2">
+          <DialogClose className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-green-100 text-green-700 transition-colors hover:bg-green-200">
+            <X className="h-5 w-5" />
+            <span className="sr-only">Close</span>
+          </DialogClose>
+          <SheetHeader className="pb-2 pr-10">
             <SheetTitle className="text-lg">All Transactions for {month}</SheetTitle>
             <SheetDescription className="text-sm">
               A complete list of your activity. Swipe left on an item to edit or delete.

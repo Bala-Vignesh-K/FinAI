@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
 import type React from "react"
+import Link from "next/link"
 
 // Sample Data for account balances (keeping as is)
 const accountBalances = [
@@ -323,14 +324,11 @@ export default function DashboardPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              onClick={() => router.push("/insights?showTransactions=true")}
-            >
-              view all
-            </Button>
+            <Link href="/insights?showTransactions=true" passHref>
+              <Button variant="ghost" size="sm" className="text-muted-foreground">
+                view all
+              </Button>
+            </Link>
           </div>
 
           <Card className="cred-card">
