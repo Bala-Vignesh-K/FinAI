@@ -1,105 +1,130 @@
 "use client"
 
+import { useState } from "react"
 import { motion } from "framer-motion"
-import { ArrowUpCircle, ArrowDownCircle, Edit, Trash2 } from "lucide-react"
+import { Edit, Trash2, ArrowDownCircle, ArrowUpCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { EditTransactionDialog } from "./edit-transaction-dialog"
+
+interface Transaction {
+  id: string
+  user_id: string
+  spend_category: string
+  amount: number
+  direction: string
+  account_last4?: string | null
+  card_last4?: string | null
+  created_at: string
+  date: string
+  category: string
+  is_manual_entry?: boolean
+}
 
 interface SwipeableTransactionItemProps {
-  transaction: {
-    id: string
-    category: string
-    amount: number
-    direction: "debit" | "credit"
-    account_last4?: string
-    card_last4?: string
-    created_at: string
-  }
-  onEdit: (transaction: any) => void
+  transaction: Transaction
+  onEdit: () => void
   onDelete: (id: string) => void
 }
 
 export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: SwipeableTransactionItemProps) {
-  const formatTimeAgo = (dateString: string) => {
-    const now = new Date()
-    const transactionDate = new Date(dateString)
-    const diffInMinutes = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60))
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
 
-    if (diffInMinutes < 60) {
-      return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
-    } else if (diffInMinutes < 1440) {
-      const hours = Math.floor(diffInMinutes / 60)
-      return `${hours}h ago`
-    } else {
-      const days = Math.floor(diffInMinutes / 1440)
-      return `${days}d ago`
-    }
-  }
+  const isCredit = transaction.direction?.toLowerCase() === "credit"
 
   const getAccountInfo = () => {
+    if (transaction.is_manual_entry) {
+      return "Manual Entry"
+    }
     if (transaction.account_last4) {
       return `Account •••• ${transaction.account_last4}`
-    } else if (transaction.card_last4) {
+    }
+    if (transaction.card_last4) {
       return `Card •••• ${transaction.card_last4}`
     }
     return "Account Unknown"
   }
 
-  return (
-    <div className="relative overflow-hidden rounded-lg">
-      {/* Background action buttons */}
-      <div className="absolute inset-0 flex items-center justify-end bg-red-500 rounded-lg">
-        <div className="flex items-center space-x-2 pr-4">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-white hover:bg-white/20"
-            onClick={() => onEdit(transaction)}
-          >
-            <Edit className="h-5 w-5" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-white hover:bg-white/20"
-            onClick={() => onDelete(transaction.id)}
-          >
-            <Trash2 className="h-5 w-5" />
-          </Button>
-        </div>
-      </div>
+  const formatTimeAgo = (dateString: string) => {
+    const now = new Date()
+    const expenseDate = new Date(dateString)
+    const diffInMinutes = Math.floor((now.getTime() - expenseDate.getTime()) / (1000 * 60))
 
-      {/* Main transaction item */}
+    if (diffInMinutes < 60) {
+      return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
+    }
+    if (diffInMinutes < 1440) {
+      return `${Math.floor(diffInMinutes / 60)}h ago`
+    }
+    return `${Math.floor(diffInMinutes / 1440)}d ago`
+  }
+
+  return (
+    <>
       <motion.div
-        className="relative bg-card hover:bg-accent transition-colors rounded-lg p-4 cursor-pointer"
-        drag="x"
-        dragConstraints={{ left: -100, right: 0 }}
-        dragElastic={0.1}
-        whileDrag={{ scale: 0.95 }}
+        className="relative overflow-hidden rounded-lg bg-card hover:bg-accent transition-colors"
+        whileHover={{ scale: 1.02 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
       >
-        <div className="flex items-center justify-between">
+        <motion.div
+          className="flex items-center justify-between p-4"
+          drag="x"
+          dragConstraints={{ left: -120, right: 0 }}
+          dragElastic={0.1}
+          whileDrag={{ scale: 0.98 }}
+        >
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-background rounded-lg shadow-sm">
-              {transaction.direction === "credit" ? (
-                <ArrowUpCircle className="h-4 w-4 text-green-400" />
+              {isCredit ? (
+                <ArrowUpCircle className="h-5 w-5 text-green-400" />
               ) : (
-                <ArrowDownCircle className="h-4 w-4 text-red-400" />
+                <ArrowDownCircle className="h-5 w-5 text-red-400" />
               )}
             </div>
             <div>
-              <p className="font-semibold text-sm text-foreground">{transaction.category}</p>
+              <p className="font-semibold text-sm">{transaction.category}</p>
               <p className="text-xs text-muted-foreground">{getAccountInfo()}</p>
             </div>
           </div>
           <div className="text-right">
-            <p
-              className={`font-bold text-sm ${transaction.direction === "credit" ? "text-green-500" : "text-red-500"}`}
-            >
+            <p className={`font-bold text-sm ${isCredit ? "text-green-500" : "text-red-500"}`}>
               ₹{transaction.amount.toLocaleString("en-IN")}
             </p>
             <p className="text-xs text-muted-foreground">{formatTimeAgo(transaction.created_at)}</p>
           </div>
-        </div>
+        </motion.div>
+
+        <motion.div
+          className="absolute right-0 top-0 h-full flex items-center space-x-2 px-4 bg-red-500"
+          initial={{ x: 120 }}
+          animate={{ x: 120 }}
+          whileHover={{ x: 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        >
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-white hover:bg-white/20"
+            onClick={() => setIsEditDialogOpen(true)}
+          >
+            <Edit className="h-5 w-5" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-white hover:bg-white/20"
+            onClick={() => onDelete(transaction.id)}
+          >
+            <Trash2 className="h-5 w-5" />
+          </Button>
+        </motion.div>
       </motion.div>
-    </div>
+
+      <EditTransactionDialog
+        isOpen={isEditDialogOpen}
+        onClose={() => setIsEditDialogOpen(false)}
+        transaction={transaction}
+        onSave={onEdit}
+      />
+    </>
   )
 }
