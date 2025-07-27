@@ -28,6 +28,8 @@ export interface Expense {
   created_at: string
   spend_category: string
   manual_entry: boolean
+  date: string
+  is_manual_entry: boolean
 }
 
 function InsightsPageComponent() {
@@ -80,11 +82,13 @@ function InsightsPageComponent() {
 
     const { data, error } = await supabase
       .from("expenses")
-      .select("*")
+      .select(
+        "id, user_id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date, is_manual_entry",
+      )
       .eq("user_id", currentUserId)
-      .gte("timestamp", startDate)
-      .lt("timestamp", endDate)
-      .order("timestamp", { ascending: false })
+      .gte("date", startDate)
+      .lt("date", endDate)
+      .order("created_at", { ascending: false })
 
     if (error) {
       console.error("Error fetching expenses:", error)
