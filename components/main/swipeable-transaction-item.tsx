@@ -92,7 +92,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         onDragEnd={handleDragEnd}
         animate={{ x: isOpen ? -ACTION_WIDTH : 0 }}
         transition={{ type: "spring", stiffness: 300, damping: 30 }}
-        className="relative z-10 w-full bg-black hover:bg-gray-900 transition-colors"
+        className="relative z-10 w-full bg-card hover:bg-accent transition-colors"
       >
         <div className="flex items-center justify-between p-3 rounded-lg cursor-grab active:cursor-grabbing">
           <div className="flex items-center space-x-3">
