@@ -327,7 +327,7 @@ export default function DashboardPage() {
               variant="ghost"
               size="sm"
               className="text-muted-foreground"
-              onClick={() => router.push("/insights")}
+              onClick={() => router.push("/insights?showTransactions=true")}
             >
               view all
             </Button>
