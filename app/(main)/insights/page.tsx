@@ -370,12 +370,12 @@ export default function InsightsPage() {
                     View all
                   </Button>
                 </CardHeader>
-                <CardContent className="p-2 sm:p-4 space-y-2">
+                <CardContent className="space-y-3">
                   {recentExpenses.length > 0 ? (
                     recentExpenses.map((expense) => (
                       <div
                         key={expense.id}
-                        className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                       >
                         <div className="flex items-center space-x-3">
                           <div className="p-2 bg-background rounded-lg shadow-sm">

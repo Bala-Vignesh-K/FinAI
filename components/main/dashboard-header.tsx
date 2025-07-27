@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Bell, UserCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -9,26 +9,7 @@ import { NotificationPopup } from "./notification-popup"
 
 export function DashboardHeader() {
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
-  const [unreadNotifications, setUnreadNotifications] = useState(0)
-
-  useEffect(() => {
-    // Simulate fetching unread notifications from an API or database
-    // Replace this with your actual data fetching logic
-    const fetchUnreadNotifications = async () => {
-      // Example:
-      // const response = await fetch('/api/notifications/unread');
-      // const data = await response.json();
-      // setUnreadNotifications(data.count);
-
-      // Simulate a delay and some random unread notifications
-      setTimeout(() => {
-        const randomCount = Math.floor(Math.random() * 5)
-        setUnreadNotifications(randomCount)
-      }, 500)
-    }
-
-    fetchUnreadNotifications()
-  }, [])
+  const unreadNotifications = 2
 
   return (
     <>
