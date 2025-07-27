@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Calendar, Flag, Target, Milestone, X } from "lucide-react"
+import { Calendar, Flag, Target, Milestone } from "lucide-react"
 
 // Expanded Goal type to include all fields
 export interface Goal {
@@ -85,19 +85,14 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-gray-50 dark:bg-gray-900 border-0 p-0 m-4 rounded-2xl">
+      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-background rounded-2xl flex flex-col">
         <DialogHeader className="p-4 pb-0 flex-shrink-0 text-center">
           <DialogTitle className="text-lg">Edit Goal</DialogTitle>
         </DialogHeader>
-        <button
-          onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600"
-        >
-          <X className="h-5 w-5" />
-          <span className="sr-only">Close</span>
-        </button>
 
-        <ScrollArea className="flex-1 px-4 max-h-[50vh]">
+        {/* The custom close button that was here has been removed. */}
+
+        <ScrollArea className="flex-1 px-4">
           <div className="grid gap-4 py-2">
             {/* Editable Fields */}
             <div className="grid gap-2">
