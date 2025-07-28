@@ -143,13 +143,13 @@ const parseMarkdown = (text: string) => {
   // Handle numbered lists with enhanced styling and spacing
   processedText = processedText.replace(
     /^(\d+)\.\s+(.*$)/gm,
-    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-blue-600 dark:text-blue-400 mr-3 min-w-[1.5rem] bg-blue-100 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs flex-shrink-0">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
+    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-blue-600 dark:text-blue-400 mr-3 min-w-[1.5rem] bg-blue-100 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
   )
 
   // Handle bullet points with enhanced styling and spacing
   processedText = processedText.replace(
     /^[-•]\s+(.*$)/gm,
-    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none flex-shrink-0">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
+    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
   )
 
   // Handle code blocks with syntax highlighting and better spacing
@@ -164,7 +164,7 @@ const parseMarkdown = (text: string) => {
     '<code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded text-sm font-mono text-gray-800 dark:text-gray-200 border">$1</code>',
   )
 
-  // Handle tables (basic markdown table support) - ONLY TABLES GET HORIZONTAL SCROLL
+  // Handle tables (basic markdown table support) - ISOLATED HORIZONTAL SCROLL FOR TABLES ONLY
   processedText = processedText.replace(/\|(.+)\|/g, (match, content) => {
     const cells = content
       .split("|")
@@ -173,17 +173,17 @@ const parseMarkdown = (text: string) => {
     const cellsHtml = cells
       .map(
         (cell) =>
-          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed whitespace-nowrap">${cell}</td>`,
+          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed">${cell}</td>`,
       )
       .join("")
     return `<tr>${cellsHtml}</tr>`
   })
 
-  // Wrap table rows in table structure with horizontal scroll ONLY for tables
+  // Wrap table rows in table structure with ISOLATED horizontal scroll container
   if (processedText.includes("<tr>")) {
     processedText = processedText.replace(
       /(<tr>.*<\/tr>)/gs,
-      '<div class="overflow-x-auto my-4"><table class="min-w-full border-collapse border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden"><tbody>$1</tbody></table></div>',
+      '<div class="my-4"><div class="overflow-x-auto"><table class="min-w-full border-collapse border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden"><tbody>$1</tbody></table></div></div>',
     )
   }
 
@@ -317,10 +317,10 @@ export function Chatbox({
                   {msg.sender === "ai" ? (
                     <div
                       dangerouslySetInnerHTML={{ __html: parseMarkdown(msg.text) }}
-                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800 break-words overflow-wrap-anywhere"
+                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
                     />
                   ) : (
-                    <div className="leading-relaxed text-base break-words overflow-wrap-anywhere">{msg.text}</div>
+                    <div className="leading-relaxed text-base">{msg.text}</div>
                   )}
                 </div>
               </div>
@@ -340,7 +340,7 @@ export function Chatbox({
       </ScrollArea>
 
       <div className="flex items-center gap-2 border-t p-2 bg-muted/20">
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 h-8 w-8 flex-shrink-0">
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 h-8 w-8">
           <Paperclip className="h-4 w-4" />
           <span className="sr-only">Attach file</span>
         </Button>
@@ -350,13 +350,13 @@ export function Chatbox({
           onKeyPress={(e) => e.key === "Enter" && handleSend()}
           placeholder={placeholder}
           disabled={isLoading}
-          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8 min-w-0"
+          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8"
         />
         <Button
           onClick={handleSend}
           size="icon"
           disabled={isLoading || !inputValue.trim()}
-          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 flex-shrink-0"
+          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8"
         >
           {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           <span className="sr-only">Send message</span>

@@ -13,97 +13,122 @@ interface ChatMessage {
   sender: "user" | "ai"
 }
 
+// Format chat history from database
+const formatChatHistory = (chatHistory: any[]): ChatMessage[] => {
+  return chatHistory.flatMap((chat, index) => [
+    {
+      id: `user-${index}`,
+      text: chat.user_message,
+      sender: "user" as const,
+    },
+    {
+      id: `ai-${index}`,
+      text: chat.ai_response,
+      sender: "ai" as const,
+    },
+  ])
+}
+
+// Fetch insights chat history
+const fetchInsightsChatHistory = async (userId: string) => {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("insights_chat_history")
+    .select("user_message, ai_response, created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true })
+
+  if (error) {
+    console.error("Error fetching insights chat history:", error)
+    return []
+  }
+
+  return data || []
+}
+
 export default function InsightsPage() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
-      id: "initial-insights",
+      id: "1",
       text: "Insights AI here. What would you like to analyze about your spending patterns?",
       sender: "ai",
     },
   ])
   const [isLoading, setIsLoading] = useState(false)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [user, setUser] = useState<any>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const supabase = createClient()
 
-  const formatChatHistory = (data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
-    const chatHistory: ChatMessage[] = [initialMessage]
-    if (data && data.length > 0) {
-      data.reverse().forEach((record) => {
-        if (record.message_pair && typeof record.message_pair === "object") {
-          const messagePair = record.message_pair as { user?: string; assistant?: string }
-          if (messagePair.user) {
-            chatHistory.push({ id: `user-${record.created_at}`, text: messagePair.user, sender: "user" })
-          }
-          if (messagePair.assistant) {
-            chatHistory.push({ id: `ai-${record.created_at}`, text: messagePair.assistant, sender: "ai" })
-          }
-        }
-      })
-    }
-    return chatHistory
-  }
-
-  const fetchInsightsChatHistory = async (currentUserId: string) => {
-    const { data, error } = await supabase
-      .from("user_message_pairs")
-      .select("message_pair, created_at")
-      .eq("user_id", currentUserId)
-      .eq("agent", "InsightsAgent")
-      .order("created_at", { ascending: false })
-      .limit(5)
-
-    if (error) {
-      console.error("Error fetching insights chat history:", error)
-      return
-    }
-
-    const formattedMessages = formatChatHistory(data, {
-      id: "initial-insights",
-      text: "Insights AI here. What would you like to analyze about your spending patterns?",
-      sender: "ai",
-    })
-
-    setMessages(formattedMessages)
-  }
-
   useEffect(() => {
-    const setupPage = async () => {
+    const getUser = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
+      setUser(user)
+
       if (user) {
-        setUserId(user.id)
-        await fetchInsightsChatHistory(user.id)
+        // Fetch chat history
+        const chatHistory = await fetchInsightsChatHistory(user.id)
+        if (chatHistory.length > 0) {
+          const formattedHistory = formatChatHistory(chatHistory)
+          setMessages([
+            {
+              id: "1",
+              text: "Insights AI here. What would you like to analyze about your spending patterns?",
+              sender: "ai",
+            },
+            ...formattedHistory,
+          ])
+        }
       }
     }
-    setupPage()
+    getUser()
   }, [supabase])
 
-  const handleChatSubmit = async (message: string) => {
-    if (!userId || isLoading) return
+  const handleSendMessage = async (message: string) => {
+    if (!user) return
 
     setIsLoading(true)
-    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
+
+    // Add user message
+    const userMessage: ChatMessage = {
+      id: Date.now().toString(),
+      text: message,
+      sender: "user",
+    }
     setMessages((prev) => [...prev, userMessage])
 
     try {
       const response = await fetch("/api/insights-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, message: message }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message,
+          userId: user.id,
+        }),
       })
 
-      if (!response.ok) throw new Error("API request failed")
+      if (!response.ok) {
+        throw new Error("Failed to get response")
+      }
 
       const data = await response.json()
-      const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
-      setMessages((prev) => [...prev, aiReply])
+
+      // Add AI response
+      const aiMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        text: data.response,
+        sender: "ai",
+      }
+      setMessages((prev) => [...prev, aiMessage])
     } catch (error) {
-      console.error("Error in insights chat:", error)
+      console.error("Error sending message:", error)
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
-        text: "Sorry, I couldn't process that. Please try again.",
+        text: "Sorry, I encountered an error. Please try again.",
         sender: "ai",
       }
       setMessages((prev) => [...prev, errorMessage])
@@ -196,7 +221,7 @@ export default function InsightsPage() {
       <div className="flex-grow min-h-0 p-2 sm:p-4">
         <Chatbox
           messages={messages}
-          onSendMessage={handleChatSubmit}
+          onSendMessage={handleSendMessage}
           isLoading={isLoading}
           placeholder="Get deeper insights into your spending..."
         />
