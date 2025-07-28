@@ -79,7 +79,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-background rounded-lg shadow-sm">
-              {transaction.direction === "credit" ? (
+              {transaction.direction.toUpperCase() === "CREDIT" ? (
                 <ArrowUpCircle className="h-4 w-4 text-green-400" />
               ) : (
                 <ArrowDownCircle className="h-4 w-4 text-red-400" />
@@ -92,7 +92,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
           </div>
           <div className="text-right">
             <p
-              className={`font-bold text-sm ${transaction.direction === "credit" ? "text-green-500" : "text-red-500"}`}
+              className={`font-bold text-sm ${transaction.direction.toUpperCase() === "CREDIT" ? "text-green-500" : "text-red-500"}`}
             >
               ₹{transaction.amount.toLocaleString("en-IN")}
             </p>

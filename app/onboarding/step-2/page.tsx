@@ -68,15 +68,15 @@ export default function EmailOTPPage() {
   const router = useRouter()
 
   // Initialize Supabase client with error handling
-  const [supabase, setSupabase] = useState(() => {
-    try {
-      const client = createClient()
-      return client
-    } catch (error) {
-      console.error("Failed to initialize Supabase client:", error)
-      return null
-    }
-  })
+  // const [supabase, setSupabase] = useState(() => {
+  //   try {
+  //     const client = createClient()
+  //     return client
+  //   } catch (error) {
+  //     console.error("Failed to initialize Supabase client:", error)
+  //     return null
+  //   }
+  // })
 
   const handleSendOTP = async () => {
     if (!email || !fullName) {
@@ -84,8 +84,10 @@ export default function EmailOTPPage() {
       return
     }
 
-    if (!supabase) {
-      setError("Service temporarily unavailable. Please try again later.")
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(email)) {
+      setError("Please enter a valid email address")
       return
     }
 
@@ -93,22 +95,30 @@ export default function EmailOTPPage() {
     setError("")
 
     try {
-      const authOptions = {
+      const supabase = createClient()
+
+      console.log("Attempting to send OTP to:", email)
+
+      const { data, error } = await supabase.auth.signInWithOtp({
         email: email,
         options: {
           shouldCreateUser: true,
+          emailRedirectTo: undefined, // Ensure no redirect URL conflicts
         },
-      }
+      })
 
-      const { error } = await supabase.auth.signInWithOtp(authOptions)
+      console.log("Supabase OTP response:", { data, error })
 
       if (error) {
-        setError(error.message)
+        console.error("Supabase OTP error:", error)
+        setError(`Failed to send verification code: ${error.message}`)
       } else {
+        console.log("OTP sent successfully")
         setOtpSent(true)
       }
     } catch (error: any) {
-      setError(error.message || "Failed to send OTP")
+      console.error("Unexpected error sending OTP:", error)
+      setError(`Unexpected error: ${error.message || "Failed to send OTP"}`)
     } finally {
       setLoading(false)
     }
@@ -120,25 +130,25 @@ export default function EmailOTPPage() {
       return
     }
 
-    if (!supabase) {
-      setError("Service temporarily unavailable. Please try again later.")
-      return
-    }
-
     setLoading(true)
     setError("")
 
     try {
-      const verifyOptions = {
+      const supabase = createClient()
+
+      console.log("Attempting to verify OTP for:", email)
+
+      const { data, error } = await supabase.auth.verifyOtp({
         email,
         token: otp,
-        type: "email" as const,
-      }
+        type: "email",
+      })
 
-      const { error } = await supabase.auth.verifyOtp(verifyOptions)
+      console.log("Supabase verify response:", { data, error })
 
       if (error) {
-        setError(error.message)
+        console.error("OTP verification error:", error)
+        setError(`Verification failed: ${error.message}`)
         setLoading(false)
         return
       }
@@ -160,29 +170,30 @@ export default function EmailOTPPage() {
         router.push("/onboarding/step-3")
       }
     } catch (error: any) {
-      setError(error.message || "Failed to verify OTP")
+      console.error("Unexpected error verifying OTP:", error)
+      setError(`Verification error: ${error.message || "Failed to verify OTP"}`)
       setLoading(false)
     }
   }
 
   // Show error state if Supabase client failed to initialize
-  if (!supabase) {
-    return (
-      <Card className="w-full">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold text-red-600">Service Unavailable</CardTitle>
-          <CardDescription>
-            We're experiencing technical difficulties. Please try again later or contact support.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Button asChild className="w-full bg-transparent" variant="outline">
-            <Link href="/onboarding/step-1">Go Back</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
+  // if (!supabase) {
+  //   return (
+  //     <Card className="w-full">
+  //       <CardHeader className="text-center">
+  //         <CardTitle className="text-2xl font-bold text-red-600">Service Unavailable</CardTitle>
+  //         <CardDescription>
+  //           We're experiencing technical difficulties. Please try again later or contact support.
+  //         </CardDescription>
+  //       </CardHeader>
+  //       <CardContent className="space-y-4">
+  //         <Button asChild className="w-full bg-transparent" variant="outline">
+  //           <Link href="/onboarding/step-1">Go Back</Link>
+  //         </Button>
+  //       </CardContent>
+  //     </Card>
+  //   )
+  // }
 
   return (
     <Card className="w-full">

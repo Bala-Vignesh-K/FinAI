@@ -347,7 +347,7 @@ export default function DashboardPage() {
                     >
                       <div className="flex items-center space-x-2">
                         <div className="p-2 bg-background rounded-lg shadow-sm">
-                          {expense.direction === "credit" ? (
+                          {expense.direction.toUpperCase() === "CREDIT" ? (
                             <ArrowUpCircle className="h-4 w-4 text-green-400" />
                           ) : (
                             <ArrowDownCircle className="h-4 w-4 text-red-400" />
@@ -361,7 +361,7 @@ export default function DashboardPage() {
                       <div className="text-right">
                         <p
                           className={`font-bold amount-display ${
-                            expense.direction === "credit" ? "text-green-500" : "text-red-500"
+                            expense.direction.toUpperCase() === "CREDIT" ? "text-green-500" : "text-red-500"
                           }`}
                         >
                           ₹{expense.amount.toLocaleString("en-IN")}
