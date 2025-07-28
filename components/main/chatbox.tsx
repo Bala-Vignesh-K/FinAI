@@ -43,7 +43,20 @@ const parseMarkdown = (text: string) => {
     return `<div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-blue-500 leading-relaxed"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200">${cleanFormula}</span></div>`
   })
 
-  // Handle inline LaTeX math with $$ ... $$
+  // Handle inline LaTeX math with $$ ... $$ - THIS IS THE FIX
+  processedText = processedText.replace(/\\$$(.*?)\\$$/g, (match, formula) => {
+    const cleanFormula = formula
+      .replace(/\\times/g, " × ")
+      .replace(/\\div/g, " ÷ ")
+      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1 ÷ $2)")
+      .replace(/\\text\{([^}]+)\}/g, "$1")
+      .replace(/\{([^}]+)\}/g, "$1")
+      .replace(/\\/g, "")
+      .trim()
+    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-blue-800 dark:text-blue-200">${cleanFormula}</code>`
+  })
+
+  // Handle inline LaTeX math with $$ ... $$ (keep this for backward compatibility)
   processedText = processedText.replace(/\$\$(.*?)\$\$/g, (match, formula) => {
     const cleanFormula = formula
       .replace(/\\times/g, " × ")
@@ -133,10 +146,10 @@ const parseMarkdown = (text: string) => {
     '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-blue-600 dark:text-blue-400 mr-3 min-w-[1.5rem] bg-blue-100 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
   )
 
-  // Handle bullet points with enhanced styling and spacing
+  // Handle bullet points with enhanced styling and spacing - FIXED THE REGEX
   processedText = processedText.replace(
     /^[-•]\s+(.*$)/gm,
-    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
+    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
   )
 
   // Handle code blocks with syntax highlighting and better spacing
