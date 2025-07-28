@@ -30,19 +30,6 @@ const parseMarkdown = (text: string) => {
   // First, escape any HTML to prevent XSS
   let processedText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-  // Handle LaTeX math expressions with $$ ... $$ - MAIN FIX FOR LATEX
-  processedText = processedText.replace(/\\$$(.*?)\\$$/g, (match, formula) => {
-    const cleanFormula = formula
-      .replace(/\\times/g, " × ")
-      .replace(/\\div/g, " ÷ ")
-      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1 ÷ $2)")
-      .replace(/\\text\{([^}]+)\}/g, "$1")
-      .replace(/\{([^}]+)\}/g, "$1")
-      .replace(/\\/g, "")
-      .trim()
-    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-blue-800 dark:text-blue-200">${cleanFormula}</code>`
-  })
-
   // Handle LaTeX math expressions (block math with \[ ... \])
   processedText = processedText.replace(/\\\[(.*?)\\\]/gs, (match, formula) => {
     const cleanFormula = formula
@@ -56,7 +43,7 @@ const parseMarkdown = (text: string) => {
     return `<div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-blue-500 leading-relaxed"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200">${cleanFormula}</span></div>`
   })
 
-  // Handle inline LaTeX math with $$ ... $$ (keep this for backward compatibility)
+  // Handle inline LaTeX math with $$ ... $$
   processedText = processedText.replace(/\$\$(.*?)\$\$/g, (match, formula) => {
     const cleanFormula = formula
       .replace(/\\times/g, " × ")
@@ -164,7 +151,7 @@ const parseMarkdown = (text: string) => {
     '<code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded text-sm font-mono text-gray-800 dark:text-gray-200 border">$1</code>',
   )
 
-  // Handle tables (basic markdown table support) - ISOLATED HORIZONTAL SCROLL FOR TABLES ONLY
+  // Handle tables (basic markdown table support)
   processedText = processedText.replace(/\|(.+)\|/g, (match, content) => {
     const cells = content
       .split("|")
@@ -179,11 +166,11 @@ const parseMarkdown = (text: string) => {
     return `<tr>${cellsHtml}</tr>`
   })
 
-  // Wrap table rows in table structure with ISOLATED horizontal scroll container
+  // Wrap table rows in table structure
   if (processedText.includes("<tr>")) {
     processedText = processedText.replace(
       /(<tr>.*<\/tr>)/gs,
-      '<div class="my-4"><div class="overflow-x-auto"><table class="min-w-full border-collapse border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden"><tbody>$1</tbody></table></div></div>',
+      '<table class="w-full border-collapse border border-gray-300 dark:border-gray-600 my-4 rounded-lg overflow-hidden"><tbody>$1</tbody></table>',
     )
   }
 
