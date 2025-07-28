@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
-import { Paperclip, Send, Bot, User, Loader2 } from "lucide-react"
+import { Paperclip, Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
 interface ChatMessage {
@@ -40,7 +40,7 @@ const parseMarkdown = (text: string) => {
       .replace(/\{([^}]+)\}/g, "$1")
       .replace(/\\/g, "")
       .trim()
-    return `<div class="bg-blue-50 dark:bg-blue-900/20 p-2 rounded-lg my-2 font-mono text-sm border-l-4 border-blue-500"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200">${cleanFormula}</span></div>`
+    return `<div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-blue-500 leading-relaxed"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200">${cleanFormula}</span></div>`
   })
 
   // Handle inline LaTeX math with $$ ... $$
@@ -53,7 +53,7 @@ const parseMarkdown = (text: string) => {
       .replace(/\{([^}]+)\}/g, "$1")
       .replace(/\\/g, "")
       .trim()
-    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-1 py-0.5 rounded text-sm font-mono text-blue-800 dark:text-blue-200">${cleanFormula}</code>`
+    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-blue-800 dark:text-blue-200">${cleanFormula}</code>`
   })
 
   // Handle LaTeX fractions
@@ -100,22 +100,22 @@ const parseMarkdown = (text: string) => {
   processedText = processedText.replace(/\\([a-zA-Z]+)/g, "$1") // Remove \command -> command
   processedText = processedText.replace(/\\\\/g, "") // Remove double backslashes
 
-  // Handle markdown headers with proper hierarchy
+  // Handle markdown headers with proper hierarchy and spacing
   processedText = processedText.replace(
     /^#{4}\s+(.*$)/gm,
-    '<h4 class="text-sm font-semibold mt-2 mb-1 text-blue-600 dark:text-blue-400 border-b border-blue-200 dark:border-blue-800 pb-0.5">$1</h4>',
+    '<h4 class="text-sm font-semibold mt-4 mb-2 text-blue-600 dark:text-blue-400 border-b border-blue-200 dark:border-blue-800 pb-1 leading-relaxed">$1</h4>',
   )
   processedText = processedText.replace(
     /^#{3}\s+(.*$)/gm,
-    '<h3 class="text-base font-bold mt-3 mb-1.5 text-green-600 dark:text-green-400 border-b border-green-200 dark:border-green-800 pb-0.5">$1</h3>',
+    '<h3 class="text-base font-bold mt-5 mb-3 text-green-600 dark:text-green-400 border-b border-green-200 dark:border-green-800 pb-1 leading-relaxed">$1</h3>',
   )
   processedText = processedText.replace(
     /^#{2}\s+(.*$)/gm,
-    '<h2 class="text-lg font-bold mt-3 mb-2 text-purple-600 dark:text-purple-400 border-b border-purple-200 dark:border-purple-800 pb-1">$1</h2>',
+    '<h2 class="text-lg font-bold mt-6 mb-3 text-purple-600 dark:text-purple-400 border-b border-purple-200 dark:border-purple-800 pb-1 leading-relaxed">$1</h2>',
   )
   processedText = processedText.replace(
     /^#{1}\s+(.*$)/gm,
-    '<h1 class="text-xl font-bold mt-4 mb-2 text-red-600 dark:text-red-400 border-b-2 border-red-200 dark:border-red-800 pb-1">$1</h1>',
+    '<h1 class="text-xl font-bold mt-6 mb-4 text-red-600 dark:text-red-400 border-b-2 border-red-200 dark:border-red-800 pb-2 leading-relaxed">$1</h1>',
   )
 
   // Handle **bold** text
@@ -127,28 +127,28 @@ const parseMarkdown = (text: string) => {
   // Handle *italic* text
   processedText = processedText.replace(/\*(.*?)\*/g, "<em class='italic text-gray-800 dark:text-gray-200'>$1</em>")
 
-  // Handle numbered lists with enhanced styling
+  // Handle numbered lists with enhanced styling and spacing
   processedText = processedText.replace(
     /^(\d+)\.\s+(.*$)/gm,
-    '<div class="ml-4 mb-1.5 flex items-start"><span class="font-bold text-blue-600 dark:text-blue-400 mr-2 min-w-[1.5rem] bg-blue-100 dark:bg-blue-900/30 rounded-full w-5 h-5 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm">$2</span></div>',
+    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-blue-600 dark:text-blue-400 mr-3 min-w-[1.5rem] bg-blue-100 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
   )
 
-  // Handle bullet points with enhanced styling
+  // Handle bullet points with enhanced styling and spacing
   processedText = processedText.replace(
     /^[-•]\s+(.*$)/gm,
-    '<div class="ml-4 mb-1 flex items-start"><span class="text-green-600 dark:text-green-400 mr-2 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm">$1</span></div>',
+    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
   )
 
-  // Handle code blocks with syntax highlighting
+  // Handle code blocks with syntax highlighting and better spacing
   processedText = processedText.replace(
     /```([\s\S]*?)```/g,
-    '<div class="bg-gray-100 dark:bg-gray-800 p-2 rounded-lg my-2 border border-gray-200 dark:border-gray-700 overflow-x-auto"><pre class="font-mono text-xs text-gray-800 dark:text-gray-200 whitespace-pre-wrap">$1</pre></div>',
+    '<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto"><pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">$1</pre></div>',
   )
 
   // Handle inline code
   processedText = processedText.replace(
     /`([^`]+)`/g,
-    '<code class="bg-gray-200 dark:bg-gray-700 px-1 py-0.5 rounded text-xs font-mono text-gray-800 dark:text-gray-200 border">$1</code>',
+    '<code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded text-sm font-mono text-gray-800 dark:text-gray-200 border">$1</code>',
   )
 
   // Handle tables (basic markdown table support)
@@ -158,7 +158,10 @@ const parseMarkdown = (text: string) => {
       .map((cell) => cell.trim())
       .filter((cell) => cell.length > 0)
     const cellsHtml = cells
-      .map((cell) => `<td class="border border-gray-300 dark:border-gray-600 px-2 py-1 text-xs">${cell}</td>`)
+      .map(
+        (cell) =>
+          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed">${cell}</td>`,
+      )
       .join("")
     return `<tr>${cellsHtml}</tr>`
   })
@@ -167,16 +170,16 @@ const parseMarkdown = (text: string) => {
   if (processedText.includes("<tr>")) {
     processedText = processedText.replace(
       /(<tr>.*<\/tr>)/gs,
-      '<table class="w-full border-collapse border border-gray-300 dark:border-gray-600 my-2 rounded-lg overflow-hidden"><tbody>$1</tbody></table>',
+      '<table class="w-full border-collapse border border-gray-300 dark:border-gray-600 my-4 rounded-lg overflow-hidden"><tbody>$1</tbody></table>',
     )
   }
 
-  // Handle line breaks properly - reduce spacing
-  processedText = processedText.replace(/\n\n/g, "<br>")
+  // Handle line breaks properly with better spacing
+  processedText = processedText.replace(/\n\n/g, "<br><br>")
   processedText = processedText.replace(/\n/g, " ")
 
   // Clean up multiple consecutive <br> tags
-  processedText = processedText.replace(/(<br>){2,}/g, "<br>")
+  processedText = processedText.replace(/(<br>){3,}/g, "<br><br>")
 
   // IMPORTANT: Handle URLs BEFORE other formatting to prevent interference
   processedText = processedText.replace(
@@ -193,13 +196,13 @@ const parseMarkdown = (text: string) => {
   // Enhanced financial formatting
   processedText = processedText.replace(
     /₹([\d,]+(?:\.\d+)?)/g,
-    '<span class="font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-1 rounded">₹$1</span>',
+    '<span class="font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded">₹$1</span>',
   )
 
   // Handle percentage formatting
   processedText = processedText.replace(
     /(\d+(?:\.\d+)?)%/g,
-    '<span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-1 rounded">$1%</span>',
+    '<span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded">$1%</span>',
   )
 
   // Handle years and dates - but avoid years inside HTML tags (like URLs)
@@ -288,34 +291,23 @@ export function Chatbox({
 
   return (
     <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
-      <ScrollArea className="flex-1 p-1" ref={scrollAreaRef}>
-        <div className="space-y-2">
+      <ScrollArea className="flex-1 p-2" ref={scrollAreaRef}>
+        <div className="space-y-4">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`flex items-start space-x-1.5 max-w-[90%] sm:max-w-[85%] ${msg.sender === "user" ? "flex-row-reverse space-x-reverse" : ""}`}
-              >
+              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
                 <div
-                  className={`p-1.5 rounded-full flex-shrink-0 ${msg.sender === "user" ? "bg-zinc-800" : "bg-muted"}`}
-                >
-                  {msg.sender === "user" ? (
-                    <User className="h-3 w-3 text-white" />
-                  ) : (
-                    <Bot className="h-3 w-3 text-muted-foreground" />
-                  )}
-                </div>
-                <div
-                  className={`rounded-2xl px-3 py-2 text-sm ${
+                  className={`rounded-2xl px-4 py-3 ${
                     msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
                   }`}
                 >
                   {msg.sender === "ai" ? (
                     <div
                       dangerouslySetInnerHTML={{ __html: parseMarkdown(msg.text) }}
-                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800 leading-tight"
+                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
                     />
                   ) : (
-                    msg.text
+                    <div className="leading-relaxed text-base">{msg.text}</div>
                   )}
                 </div>
               </div>
@@ -323,13 +315,10 @@ export function Chatbox({
           ))}
           {isLoading && (
             <div className="flex justify-start">
-              <div className="flex items-start space-x-1.5 max-w-[80%]">
-                <div className="p-1.5 rounded-full bg-muted">
-                  <Bot className="h-3 w-3 text-muted-foreground" />
-                </div>
-                <div className="rounded-2xl px-3 py-2 text-sm bg-muted text-foreground flex items-center">
-                  <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
-                  <span>Thinking...</span>
+              <div className="max-w-[80%] mr-auto">
+                <div className="rounded-2xl px-4 py-3 bg-muted text-foreground flex items-center">
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  <span className="leading-relaxed">Thinking...</span>
                 </div>
               </div>
             </div>
