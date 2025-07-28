@@ -215,14 +215,14 @@ export default function DashboardPage() {
                 <Gift className="h-4 w-4 text-green-400" />
               </div>
               <div>
-                <p className="text-sm font-semibold">Monthly insights ready!</p>
-                <p className="text-xs text-muted-foreground">View your spending analysis</p>
+                <p className="text-sm font-semibold">Meet FinAI!</p>
+                <p className="text-xs text-muted-foreground">Your Financial Assistant</p>
               </div>
             </div>
             <Button
               size="sm"
               className="cred-button bg-green-500 hover:bg-green-600 text-white"
-              onClick={() => router.push("/insights")}
+              onClick={() => router.push("/finai")}
             >
               View
             </Button>
