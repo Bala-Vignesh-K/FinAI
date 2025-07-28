@@ -40,7 +40,7 @@ const parseMarkdown = (text: string) => {
       .replace(/\{([^}]+)\}/g, "$1")
       .replace(/\\/g, "")
       .trim()
-    return `<div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-blue-500 leading-relaxed"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200">${cleanFormula}</span></div>`
+    return `<div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-blue-500 leading-relaxed overflow-x-auto"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200 whitespace-nowrap">${cleanFormula}</span></div>`
   })
 
   // Handle inline LaTeX math with $$ ... $$
@@ -53,13 +53,13 @@ const parseMarkdown = (text: string) => {
       .replace(/\{([^}]+)\}/g, "$1")
       .replace(/\\/g, "")
       .trim()
-    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-blue-800 dark:text-blue-200">${cleanFormula}</code>`
+    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-blue-800 dark:text-blue-200 whitespace-nowrap">${cleanFormula}</code>`
   })
 
   // Handle LaTeX fractions
   processedText = processedText.replace(
     /\\frac\{([^}]+)\}\{([^}]+)\}/g,
-    '<span class="font-mono text-blue-600 dark:text-blue-400">($1 ÷ $2)</span>',
+    '<span class="font-mono text-blue-600 dark:text-blue-400 whitespace-nowrap">($1 ÷ $2)</span>',
   )
 
   // Convert LaTeX symbols to Unicode
@@ -139,19 +139,19 @@ const parseMarkdown = (text: string) => {
     '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
   )
 
-  // Handle code blocks with syntax highlighting and better spacing
+  // Handle code blocks with syntax highlighting and better spacing - with horizontal scroll
   processedText = processedText.replace(
     /```([\s\S]*?)```/g,
-    '<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto"><pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">$1</pre></div>',
+    '<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto"><pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre leading-relaxed min-w-0"">$1</pre></div>',
   )
 
   // Handle inline code
   processedText = processedText.replace(
     /`([^`]+)`/g,
-    '<code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded text-sm font-mono text-gray-800 dark:text-gray-200 border">$1</code>',
+    '<code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded text-sm font-mono text-gray-800 dark:text-gray-200 border whitespace-nowrap">$1</code>',
   )
 
-  // Handle tables (basic markdown table support)
+  // Handle tables (basic markdown table support) - with horizontal scroll
   processedText = processedText.replace(/\|(.+)\|/g, (match, content) => {
     const cells = content
       .split("|")
@@ -160,17 +160,17 @@ const parseMarkdown = (text: string) => {
     const cellsHtml = cells
       .map(
         (cell) =>
-          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed">${cell}</td>`,
+          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed whitespace-nowrap">${cell}</td>`,
       )
       .join("")
     return `<tr>${cellsHtml}</tr>`
   })
 
-  // Wrap table rows in table structure
+  // Wrap table rows in table structure with horizontal scroll
   if (processedText.includes("<tr>")) {
     processedText = processedText.replace(
       /(<tr>.*<\/tr>)/gs,
-      '<table class="w-full border-collapse border border-gray-300 dark:border-gray-600 my-4 rounded-lg overflow-hidden"><tbody>$1</tbody></table>',
+      '<div class="overflow-x-auto my-4"><table class="min-w-full border-collapse border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden"><tbody>$1</tbody></table></div>',
     )
   }
 
@@ -196,13 +196,13 @@ const parseMarkdown = (text: string) => {
   // Enhanced financial formatting
   processedText = processedText.replace(
     /₹([\d,]+(?:\.\d+)?)/g,
-    '<span class="font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded">₹$1</span>',
+    '<span class="font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded whitespace-nowrap">₹$1</span>',
   )
 
   // Handle percentage formatting
   processedText = processedText.replace(
     /(\d+(?:\.\d+)?)%/g,
-    '<span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded">$1%</span>',
+    '<span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded whitespace-nowrap">$1%</span>',
   )
 
   // Handle years and dates - but avoid years inside HTML tags (like URLs)
@@ -214,7 +214,7 @@ const parseMarkdown = (text: string) => {
   // Handle large numbers (lakhs, crores)
   processedText = processedText.replace(
     /\b(\d+(?:\.\d+)?)\s*(lakh|crore|lakhs|crores)\b/gi,
-    '<span class="font-semibold text-orange-600 dark:text-orange-400">$1 $2</span>',
+    '<span class="font-semibold text-orange-600 dark:text-orange-400 whitespace-nowrap">$1 $2</span>',
   )
 
   return processedText
@@ -295,19 +295,19 @@ export function Chatbox({
         <div className="space-y-4">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
+              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"} min-w-0`}>
                 <div
-                  className={`rounded-2xl px-4 py-3 ${
+                  className={`rounded-2xl px-4 py-3 overflow-x-auto ${
                     msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
                   }`}
                 >
                   {msg.sender === "ai" ? (
                     <div
                       dangerouslySetInnerHTML={{ __html: parseMarkdown(msg.text) }}
-                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
+                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800 min-w-0"
                     />
                   ) : (
-                    <div className="leading-relaxed text-base">{msg.text}</div>
+                    <div className="leading-relaxed text-base overflow-x-auto">{msg.text}</div>
                   )}
                 </div>
               </div>
