@@ -1,226 +1,354 @@
 "use client"
 
-import type React from "react"
-
-import { useState, useRef, useEffect } from "react"
-import { Send, Bot, User, Loader2 } from "lucide-react"
+import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Card } from "@/components/ui/card"
+import { Paperclip, Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Card, CardContent } from "@/components/ui/card"
 
-interface Message {
+interface ChatMessage {
   id: string
-  content: string
-  role: "user" | "assistant"
-  timestamp: Date
+  text: string
+  sender: "user" | "ai"
 }
 
 interface ChatboxProps {
-  endpoint: string
+  messages?: ChatMessage[]
+  onSendMessage?: (message: string) => Promise<void>
+  isLoading?: boolean
   placeholder?: string
-  title?: string
-  description?: string
+  initialMessages?: ChatMessage[]
 }
 
-export function Chatbox({
-  endpoint,
-  placeholder = "Type your message...",
-  title = "AI Assistant",
-  description = "Ask me anything about your finances",
-}: ChatboxProps) {
-  const [messages, setMessages] = useState<Message[]>([])
-  const [input, setInput] = useState("")
-  const [isLoading, setIsLoading] = useState(false)
-  const scrollAreaRef = useRef<HTMLDivElement>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+// Comprehensive markdown and LaTeX parser for AI responses
+const parseMarkdown = (text: string) => {
+  if (!text || typeof text !== "string") {
+    return "No content available"
   }
 
-  useEffect(() => {
-    scrollToBottom()
-  }, [messages])
+  // First, escape any HTML to prevent XSS
+  let processedText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!input.trim() || isLoading) return
+  // Handle LaTeX math expressions (block math with \[ ... \])
+  processedText = processedText.replace(/\\\[(.*?)\\\]/gs, (match, formula) => {
+    const cleanFormula = formula
+      .replace(/\\times/g, " × ")
+      .replace(/\\div/g, " ÷ ")
+      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1 ÷ $2)")
+      .replace(/\\text\{([^}]+)\}/g, "$1")
+      .replace(/\{([^}]+)\}/g, "$1")
+      .replace(/\\/g, "")
+      .trim()
+    return `<div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-blue-500 leading-relaxed"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200">${cleanFormula}</span></div>`
+  })
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      content: input.trim(),
-      role: "user",
-      timestamp: new Date(),
-    }
+  // Handle inline LaTeX math with $$ ... $$
+  processedText = processedText.replace(/\$\$(.*?)\$\$/g, (match, formula) => {
+    const cleanFormula = formula
+      .replace(/\\times/g, " × ")
+      .replace(/\\div/g, " ÷ ")
+      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1 ÷ $2)")
+      .replace(/\\text\{([^}]+)\}/g, "$1")
+      .replace(/\{([^}]+)\}/g, "$1")
+      .replace(/\\/g, "")
+      .trim()
+    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-blue-800 dark:text-blue-200">${cleanFormula}</code>`
+  })
 
-    setMessages((prev) => [...prev, userMessage])
-    setInput("")
-    setIsLoading(true)
+  // Handle LaTeX fractions
+  processedText = processedText.replace(
+    /\\frac\{([^}]+)\}\{([^}]+)\}/g,
+    '<span class="font-mono text-blue-600 dark:text-blue-400">($1 ÷ $2)</span>',
+  )
 
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: input.trim(),
-          history: messages,
-        }),
-      })
-
-      if (!response.ok) {
-        throw new Error("Failed to get response")
-      }
-
-      const data = await response.json()
-
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        content: data.message || "Sorry, I couldn't process your request.",
-        role: "assistant",
-        timestamp: new Date(),
-      }
-
-      setMessages((prev) => [...prev, assistantMessage])
-    } catch (error) {
-      console.error("Chat error:", error)
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        content: "Sorry, I'm having trouble connecting right now. Please try again later.",
-        role: "assistant",
-        timestamp: new Date(),
-      }
-      setMessages((prev) => [...prev, errorMessage])
-    } finally {
-      setIsLoading(false)
-    }
+  // Convert LaTeX symbols to Unicode
+  const latexSymbols = {
+    "\\\\approx": "≈",
+    "\\\\times": "×",
+    "\\\\div": "÷",
+    "\\\\pm": "±",
+    "\\\\mp": "∓",
+    "\\\\leq": "≤",
+    "\\\\geq": "≥",
+    "\\\\neq": "≠",
+    "\\\\equiv": "≡",
+    "\\\\sum": "Σ",
+    "\\\\prod": "Π",
+    "\\\\int": "∫",
+    "\\\\infty": "∞",
+    "\\\\alpha": "α",
+    "\\\\beta": "β",
+    "\\\\gamma": "γ",
+    "\\\\delta": "δ",
+    "\\\\pi": "π",
+    "\\\\theta": "θ",
+    "\\\\lambda": "λ",
+    "\\\\mu": "μ",
+    "\\\\sigma": "σ",
+    "\\\\phi": "φ",
+    "\\\\omega": "ω",
   }
 
-  const formatMessage = (content: string) => {
-    // Handle tables with horizontal scroll
-    if (content.includes("<table") || content.includes("|---")) {
-      return (
-        <div className="overflow-x-auto">
-          <div
-            className="prose prose-sm max-w-none dark:prose-invert break-words"
-            dangerouslySetInnerHTML={{ __html: content }}
-          />
-        </div>
+  Object.entries(latexSymbols).forEach(([latex, symbol]) => {
+    const regex = new RegExp(latex, "g")
+    processedText = processedText.replace(regex, symbol)
+  })
+
+  // Clean up remaining LaTeX commands
+  processedText = processedText.replace(/\\([a-zA-Z]+)\{([^}]*)\}/g, "$2") // Remove \command{content} -> content
+  processedText = processedText.replace(/\\([a-zA-Z]+)/g, "$1") // Remove \command -> command
+  processedText = processedText.replace(/\\\\/g, "") // Remove double backslashes
+
+  // Handle markdown headers with proper hierarchy and spacing
+  processedText = processedText.replace(
+    /^#{4}\s+(.*$)/gm,
+    '<h4 class="text-sm font-semibold mt-4 mb-2 text-blue-600 dark:text-blue-400 border-b border-blue-200 dark:border-blue-800 pb-1 leading-relaxed">$1</h4>',
+  )
+  processedText = processedText.replace(
+    /^#{3}\s+(.*$)/gm,
+    '<h3 class="text-base font-bold mt-5 mb-3 text-green-600 dark:text-green-400 border-b border-green-200 dark:border-green-800 pb-1 leading-relaxed">$1</h3>',
+  )
+  processedText = processedText.replace(
+    /^#{2}\s+(.*$)/gm,
+    '<h2 class="text-lg font-bold mt-6 mb-3 text-purple-600 dark:text-purple-400 border-b border-purple-200 dark:border-purple-800 pb-1 leading-relaxed">$1</h2>',
+  )
+  processedText = processedText.replace(
+    /^#{1}\s+(.*$)/gm,
+    '<h1 class="text-xl font-bold mt-6 mb-4 text-red-600 dark:text-red-400 border-b-2 border-red-200 dark:border-red-800 pb-2 leading-relaxed">$1</h1>',
+  )
+
+  // Handle **bold** text
+  processedText = processedText.replace(
+    /\*\*(.*?)\*\*/g,
+    "<strong class='font-bold text-gray-900 dark:text-gray-100'>$1</strong>",
+  )
+
+  // Handle *italic* text
+  processedText = processedText.replace(/\*(.*?)\*/g, "<em class='italic text-gray-800 dark:text-gray-200'>$1</em>")
+
+  // Handle numbered lists with enhanced styling and spacing
+  processedText = processedText.replace(
+    /^(\d+)\.\s+(.*$)/gm,
+    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-blue-600 dark:text-blue-400 mr-3 min-w-[1.5rem] bg-blue-100 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
+  )
+
+  // Handle bullet points with enhanced styling and spacing
+  processedText = processedText.replace(
+    /^[-•]\s+(.*$)/gm,
+    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
+  )
+
+  // Handle code blocks with syntax highlighting and better spacing
+  processedText = processedText.replace(
+    /```([\s\S]*?)```/g,
+    '<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto"><pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">$1</pre></div>',
+  )
+
+  // Handle inline code
+  processedText = processedText.replace(
+    /`([^`]+)`/g,
+    '<code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded text-sm font-mono text-gray-800 dark:text-gray-200 border">$1</code>',
+  )
+
+  // Handle tables (basic markdown table support)
+  processedText = processedText.replace(/\|(.+)\|/g, (match, content) => {
+    const cells = content
+      .split("|")
+      .map((cell) => cell.trim())
+      .filter((cell) => cell.length > 0)
+    const cellsHtml = cells
+      .map(
+        (cell) =>
+          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed">${cell}</td>`,
       )
-    }
+      .join("")
+    return `<tr>${cellsHtml}</tr>`
+  })
 
-    // Handle regular content with word wrapping
-    return (
-      <div
-        className="prose prose-sm max-w-none dark:prose-invert break-words whitespace-pre-wrap"
-        dangerouslySetInnerHTML={{ __html: content }}
-      />
+  // Wrap table rows in table structure
+  if (processedText.includes("<tr>")) {
+    processedText = processedText.replace(
+      /(<tr>.*<\/tr>)/gs,
+      '<table class="w-full border-collapse border border-gray-300 dark:border-gray-600 my-4 rounded-lg overflow-hidden"><tbody>$1</tbody></table>',
     )
   }
 
+  // Handle line breaks properly with better spacing
+  processedText = processedText.replace(/\n\n/g, "<br><br>")
+  processedText = processedText.replace(/\n/g, " ")
+
+  // Clean up multiple consecutive <br> tags
+  processedText = processedText.replace(/(<br>){3,}/g, "<br><br>")
+
+  // IMPORTANT: Handle URLs BEFORE other formatting to prevent interference
+  processedText = processedText.replace(
+    /(https?:\/\/[^\s<>()]+)/g,
+    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline break-all">$1</a>',
+  )
+
+  // Handle email addresses
+  processedText = processedText.replace(
+    /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
+    '<a href="mailto:$&" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">$&</a>',
+  )
+
+  // Enhanced financial formatting
+  processedText = processedText.replace(
+    /₹([\d,]+(?:\.\d+)?)/g,
+    '<span class="font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded">₹$1</span>',
+  )
+
+  // Handle percentage formatting
+  processedText = processedText.replace(
+    /(\d+(?:\.\d+)?)%/g,
+    '<span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded">$1%</span>',
+  )
+
+  // Handle years and dates - but avoid years inside HTML tags (like URLs)
+  processedText = processedText.replace(
+    /(?<!<[^>]*)\b(20\d{2})\b(?![^<]*>)/g,
+    '<span class="font-medium text-purple-600 dark:text-purple-400">$1</span>',
+  )
+
+  // Handle large numbers (lakhs, crores)
+  processedText = processedText.replace(
+    /\b(\d+(?:\.\d+)?)\s*(lakh|crore|lakhs|crores)\b/gi,
+    '<span class="font-semibold text-orange-600 dark:text-orange-400">$1 $2</span>',
+  )
+
+  return processedText
+}
+
+export function Chatbox({
+  messages: controlledMessages,
+  onSendMessage,
+  isLoading: controlledIsLoading,
+  placeholder = "Ask FinAI anything...",
+  initialMessages = [],
+}: ChatboxProps) {
+  const [inputValue, setInputValue] = useState("")
+  const scrollAreaRef = useRef<HTMLDivElement>(null)
+
+  // Determine if the component is controlled or uncontrolled
+  const isControlled = controlledMessages !== undefined
+
+  // Internal state for when the component is uncontrolled
+  const [internalMessages, setInternalMessages] = useState<ChatMessage[]>(initialMessages)
+  const [internalIsLoading, setInternalIsLoading] = useState(false)
+
+  const messages = isControlled ? controlledMessages : internalMessages
+  const isLoading = isControlled ? (controlledIsLoading ?? false) : internalIsLoading
+
+  useEffect(() => {
+    // Scroll to bottom when new messages are added
+    if (scrollAreaRef.current) {
+      const scrollElement = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]")
+      if (scrollElement) {
+        scrollElement.scrollTop = scrollElement.scrollHeight
+      }
+    }
+  }, [messages])
+
+  useEffect(() => {
+    // Scroll to bottom on initial load
+    const timer = setTimeout(() => {
+      if (scrollAreaRef.current) {
+        const scrollElement = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]")
+        if (scrollElement) {
+          scrollElement.scrollTop = scrollElement.scrollHeight
+        }
+      }
+    }, 100)
+
+    return () => clearTimeout(timer)
+  }, [])
+
+  const handleSend = async () => {
+    if (inputValue.trim() === "" || isLoading) return
+
+    const messageToSend = inputValue
+    setInputValue("")
+
+    if (isControlled && onSendMessage) {
+      await onSendMessage(messageToSend)
+    } else {
+      // Uncontrolled behavior (mock response)
+      setInternalIsLoading(true)
+      setInternalMessages((prev) => [...prev, { id: Date.now().toString(), text: messageToSend, sender: "user" }])
+
+      setTimeout(() => {
+        const aiResponse: ChatMessage = {
+          id: (Date.now() + 1).toString(),
+          text: `This is a mock response for: "${messageToSend}".`,
+          sender: "ai",
+        }
+        setInternalMessages((prev) => [...prev, aiResponse])
+        setInternalIsLoading(false)
+      }, 1000)
+    }
+  }
+
   return (
-    <div className="flex flex-col h-full max-h-[600px]">
-      {/* Header */}
-      <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-        <div className="flex items-center gap-3">
-          <Avatar className="h-8 w-8">
-            <AvatarFallback>
-              <Bot className="h-4 w-4" />
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <h3 className="font-semibold text-sm">{title}</h3>
-            <p className="text-xs text-gray-600 dark:text-gray-400">{description}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Messages */}
-      <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
+    <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
+      <ScrollArea className="flex-1 p-2" ref={scrollAreaRef}>
         <div className="space-y-4">
-          {messages.length === 0 && (
-            <div className="text-center py-8">
-              <Bot className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500 dark:text-gray-400 text-sm">
-                Start a conversation to get personalized financial insights
-              </p>
-            </div>
-          )}
-
-          {messages.map((message) => (
-            <div key={message.id} className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-              {message.role === "assistant" && (
-                <Avatar className="h-8 w-8 flex-shrink-0">
-                  <AvatarFallback>
-                    <Bot className="h-4 w-4" />
-                  </AvatarFallback>
-                </Avatar>
-              )}
-
-              <Card
-                className={`max-w-[80%] ${
-                  message.role === "user" ? "bg-blue-600 text-white" : "bg-gray-100 dark:bg-gray-800"
-                }`}
-              >
-                <CardContent className="p-3">
-                  {message.role === "user" ? (
-                    <p className="text-sm break-words">{message.content}</p>
+          {messages.map((msg) => (
+            <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
+              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
+                <div
+                  className={`rounded-2xl px-4 py-3 ${
+                    msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
+                  }`}
+                >
+                  {msg.sender === "ai" ? (
+                    <div
+                      dangerouslySetInnerHTML={{ __html: parseMarkdown(msg.text) }}
+                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
+                    />
                   ) : (
-                    formatMessage(message.content)
+                    <div className="leading-relaxed text-base">{msg.text}</div>
                   )}
-                </CardContent>
-              </Card>
-
-              {message.role === "user" && (
-                <Avatar className="h-8 w-8 flex-shrink-0">
-                  <AvatarFallback>
-                    <User className="h-4 w-4" />
-                  </AvatarFallback>
-                </Avatar>
-              )}
+                </div>
+              </div>
             </div>
           ))}
-
           {isLoading && (
-            <div className="flex gap-3 justify-start">
-              <Avatar className="h-8 w-8">
-                <AvatarFallback>
-                  <Bot className="h-4 w-4" />
-                </AvatarFallback>
-              </Avatar>
-              <Card className="bg-gray-100 dark:bg-gray-800">
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm text-gray-600 dark:text-gray-400">Thinking...</span>
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="flex justify-start">
+              <div className="max-w-[80%] mr-auto">
+                <div className="rounded-2xl px-4 py-3 bg-muted text-foreground flex items-center">
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  <span className="leading-relaxed">Thinking...</span>
+                </div>
+              </div>
             </div>
           )}
-
-          <div ref={messagesEndRef} />
         </div>
       </ScrollArea>
 
-      {/* Input */}
-      <div className="p-4 border-t border-gray-200 dark:border-gray-700">
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={placeholder}
-            disabled={isLoading}
-            className="flex-1"
-          />
-          <Button type="submit" disabled={isLoading || !input.trim()}>
-            <Send className="h-4 w-4" />
-          </Button>
-        </form>
+      <div className="flex items-center gap-2 border-t p-2 bg-muted/20">
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 h-8 w-8">
+          <Paperclip className="h-4 w-4" />
+          <span className="sr-only">Attach file</span>
+        </Button>
+        <Input
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyPress={(e) => e.key === "Enter" && handleSend()}
+          placeholder={placeholder}
+          disabled={isLoading}
+          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8"
+        />
+        <Button
+          onClick={handleSend}
+          size="icon"
+          disabled={isLoading || !inputValue.trim()}
+          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8"
+        >
+          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          <span className="sr-only">Send message</span>
+        </Button>
       </div>
-    </div>
+    </Card>
   )
 }

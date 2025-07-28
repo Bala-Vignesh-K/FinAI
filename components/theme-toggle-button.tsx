@@ -20,5 +20,3 @@ export function ThemeToggle() {
     </Button>
   )
 }
-
-export { ThemeToggle as ThemeToggleButton }

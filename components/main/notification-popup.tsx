@@ -1,188 +1,222 @@
 "use client"
-
-import { useState, useEffect } from "react"
-import { X, Bell } from "lucide-react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Badge } from "@/components/ui/badge"
+import { Bell, TrendingUp, Target, Lightbulb, ShoppingCart, Loader2 } from "lucide-react"
+import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
-import { useToast } from "@/hooks/use-toast"
 
-interface Notification {
+// This interface now matches the 'nudges' table structure
+interface Nudge {
   id: string
-  title: string
-  message: string
+  emoji: string | null
+  headline: string
+  sub_copy: string
+  cta_text: string
+  cta_link: string
   created_at: string
   is_read: boolean
+  type: string
+}
+
+const NudgeIcon = ({ type }: { type: string }) => {
+  switch (type) {
+    case "overspending":
+      return <ShoppingCart className="h-5 w-5 text-purple-500" />
+    case "goal_progress":
+      return <Target className="h-5 w-5 text-red-500" />
+    case "savings_suggestion":
+      return <Lightbulb className="h-5 w-5 text-yellow-500" />
+    case "investment_update":
+      return <TrendingUp className="h-5 w-5 text-green-500" />
+    default:
+      return <Bell className="h-5 w-5 text-gray-500" />
+  }
+}
+
+const formatTimeAgo = (dateString: string) => {
+  const now = new Date()
+  const nudgeDate = new Date(dateString)
+  const diffInSeconds = Math.floor((now.getTime() - nudgeDate.getTime()) / 1000)
+
+  if (diffInSeconds < 60) return "just now"
+  const diffInMinutes = Math.floor(diffInSeconds / 60)
+  if (diffInMinutes < 60) return `${diffInMinutes}m ago`
+  const diffInHours = Math.floor(diffInMinutes / 60)
+  if (diffInHours < 24) return `${diffInHours}h ago`
+  const diffInDays = Math.floor(diffInHours / 24)
+  return `${diffInDays}d ago`
 }
 
 interface NotificationPopupProps {
   isOpen: boolean
   onClose: () => void
+  onNotificationRead?: () => void
+  onAllNotificationsRead?: () => void
 }
 
-export function NotificationPopup({ isOpen, onClose }: NotificationPopupProps) {
-  const [notifications, setNotifications] = useState<Notification[]>([])
-  const [loading, setLoading] = useState(true)
-  const { toast } = useToast()
+export function NotificationPopup({
+  isOpen,
+  onClose,
+  onNotificationRead,
+  onAllNotificationsRead,
+}: NotificationPopupProps) {
+  const [notifications, setNotifications] = useState<Nudge[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const supabase = createClient()
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length
+
+  const fetchNotifications = useCallback(async () => {
+    setIsLoading(true)
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) {
+      setIsLoading(false)
+      return
+    }
+
+    const { data, error } = await supabase
+      .from("nudges")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("Error fetching notifications:", error)
+    } else if (data) {
+      setNotifications(data)
+    }
+    setIsLoading(false)
+  }, [supabase])
 
   useEffect(() => {
     if (isOpen) {
       fetchNotifications()
     }
-  }, [isOpen])
+  }, [isOpen, fetchNotifications])
 
-  const fetchNotifications = async () => {
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return
+  const markAsRead = async (id: string) => {
+    // Optimistically update UI
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
+    onNotificationRead?.()
 
-      const { data, error } = await supabase
-        .from("nudges")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-
-      if (error) throw error
-      setNotifications(data || [])
-    } catch (error) {
-      console.error("Error fetching notifications:", error)
-      toast({
-        title: "Error",
-        description: "Failed to load notifications",
-        variant: "destructive",
-      })
-    } finally {
-      setLoading(false)
+    // Update DB
+    const { error } = await supabase.from("nudges").update({ is_read: true }).eq("id", id)
+    if (error) {
+      console.error("Error marking notification as read:", error)
+      // Revert UI on error
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: false } : n)))
     }
   }
 
   const markAllAsRead = async () => {
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id)
+    if (unreadIds.length === 0) return
 
-      const { error } = await supabase
-        .from("nudges")
-        .update({ is_read: true })
-        .eq("user_id", user.id)
-        .eq("is_read", false)
+    // Optimistically update UI
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+    onAllNotificationsRead?.()
 
-      if (error) throw error
-
-      setNotifications((prev) => prev.map((notif) => ({ ...notif, is_read: true })))
-
-      toast({
-        title: "Success",
-        description: "All notifications marked as read",
-      })
-    } catch (error) {
-      console.error("Error marking notifications as read:", error)
-      toast({
-        title: "Error",
-        description: "Failed to mark notifications as read",
-        variant: "destructive",
-      })
+    // Update DB
+    const { error } = await supabase.from("nudges").update({ is_read: true }).in("id", unreadIds)
+    if (error) {
+      console.error("Error marking all as read:", error)
+      // Revert UI on error
+      setNotifications((prev) => prev.map((n) => (unreadIds.includes(n.id) ? { ...n, is_read: false } : n)))
     }
   }
-
-  const markAsRead = async (id: string) => {
-    try {
-      const { error } = await supabase.from("nudges").update({ is_read: true }).eq("id", id)
-
-      if (error) throw error
-
-      setNotifications((prev) => prev.map((notif) => (notif.id === id ? { ...notif, is_read: true } : notif)))
-    } catch (error) {
-      console.error("Error marking notification as read:", error)
-    }
-  }
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    const now = new Date()
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
-
-    if (diffInHours < 1) {
-      const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60))
-      return `${diffInMinutes}m ago`
-    } else if (diffInHours < 24) {
-      return `${diffInHours}h ago`
-    } else {
-      const diffInDays = Math.floor(diffInHours / 24)
-      return `${diffInDays}d ago`
-    }
-  }
-
-  if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg w-full max-w-md max-h-[80vh] flex flex-col">
-        {/* Header */}
-        <div className="flex flex-col p-4 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
+    <Sheet open={isOpen} onOpenChange={onClose}>
+      <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md">
+        <SheetHeader>
+          <div className="flex flex-col gap-2">
+            <SheetTitle className="flex items-center gap-2">
               <Bell className="h-5 w-5" />
-              <h2 className="text-lg font-semibold">Notifications</h2>
+              Notifications
+              {unreadCount > 0 && (
+                <Badge variant="destructive" className="bg-[#036704] hover:bg-[#025a03]">
+                  {unreadCount}
+                </Badge>
+              )}
+            </SheetTitle>
+            <div className="flex justify-between items-center">
+              <SheetDescription className="flex-1">
+                Stay updated with your financial insights and goals.
+              </SheetDescription>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={markAllAsRead}
+                disabled={unreadCount === 0}
+                className="ml-2 shrink-0"
+              >
+                Mark all read
+              </Button>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
-              <X className="h-4 w-4" />
-            </Button>
           </div>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">Stay updated with your financial insights</p>
-          {notifications.some((n) => !n.is_read) && (
-            <Button variant="outline" size="sm" onClick={markAllAsRead} className="self-start bg-transparent">
-              Mark all read
-            </Button>
-          )}
-        </div>
+        </SheetHeader>
 
-        {/* Content */}
-        <ScrollArea className="flex-1 p-4">
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        <div className="mt-6 space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto">
+          {isLoading ? (
+            <div className="flex justify-center items-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : notifications.length === 0 ? (
-            <div className="text-center py-8">
-              <Bell className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500 dark:text-gray-400">No notifications yet</p>
+            <div className="text-center py-8 text-muted-foreground">
+              <Bell className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No notifications yet</p>
+              <p className="text-xs mt-1">We'll let you know when we have something for you.</p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {notifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  className={`p-3 rounded-lg border cursor-pointer transition-colors ${
-                    notification.is_read
-                      ? "bg-gray-50 dark:bg-gray-700/50 border-gray-200 dark:border-gray-600"
-                      : "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"
-                  }`}
-                  onClick={() => !notification.is_read && markAsRead(notification.id)}
-                >
-                  <div className="flex items-start justify-between gap-2">
+            notifications.map((notification) => (
+              <Card
+                key={notification.id}
+                className={`cursor-pointer transition-colors ${
+                  !notification.is_read ? "border-[#036704]/20 bg-[#036704]/5" : ""
+                }`}
+                onClick={() => !notification.is_read && markAsRead(notification.id)}
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex items-start gap-3">
+                    <div className="text-2xl">{notification.emoji}</div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-medium text-sm mb-1 truncate">{notification.title}</h3>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-2 line-clamp-2">
-                        {notification.message}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-500">{formatDate(notification.created_at)}</p>
+                      <CardTitle className="text-sm font-semibold leading-tight">
+                        {notification.headline}
+                        {!notification.is_read && (
+                          <div className="inline-block w-2 h-2 bg-[#036704] rounded-full ml-2" />
+                        )}
+                      </CardTitle>
+                      <CardDescription className="text-xs text-muted-foreground mt-1">
+                        {formatTimeAgo(notification.created_at)}
+                      </CardDescription>
                     </div>
-                    {!notification.is_read && (
-                      <div className="w-2 h-2 bg-blue-600 rounded-full flex-shrink-0 mt-1"></div>
-                    )}
+                    <NudgeIcon type={notification.type} />
                   </div>
-                </div>
-              ))}
-            </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-sm text-muted-foreground mb-3">{notification.sub_copy}</p>
+                  <Button
+                    asChild
+                    size="sm"
+                    className="bg-[#036704] hover:bg-[#025a03] text-white"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onClose()
+                    }}
+                  >
+                    <Link href={notification.cta_link}>{notification.cta_text}</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ))
           )}
-        </ScrollArea>
-      </div>
-    </div>
+        </div>
+      </SheetContent>
+    </Sheet>
   )
 }
