@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Gift, Clock, Mail } from "lucide-react"
+import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Bot, Clock, Mail } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
@@ -35,7 +35,7 @@ interface BankAccount {
   id: string
   bank_name: string
   account_type: "bank_account" | "credit_card"
-  balance: number
+  balance: number | null
   account_number_last4?: string
   credit_card_last4?: string
 }
@@ -246,6 +246,22 @@ export default function DashboardPage() {
     return ""
   }
 
+  const formatBalance = (account: BankAccount) => {
+    if (account.balance === null) {
+      return account.account_type === "credit_card" ? "Credit limit unavailable" : "Balance unavailable"
+    }
+
+    const formattedAmount = new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      minimumFractionDigits: 0,
+    }).format(account.balance)
+
+    return account.account_type === "credit_card"
+      ? `Available Credit: ${formattedAmount}`
+      : `Balance: ${formattedAmount}`
+  }
+
   const renderEmptyState = () => {
     if (isNewUser) {
       return (
@@ -290,38 +306,35 @@ export default function DashboardPage() {
     <div className="flex flex-col min-h-screen bg-background">
       <DashboardHeader />
 
-      {/* Notification Banner */}
+      {/* FinAI Banner */}
       <div className="px-2 sm:px-4 pt-2 sm:pt-4">
         <div className="notification-banner">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-green-500/20 rounded-full">
-                <Gift className="h-4 w-4 text-green-400" />
+              <div className="p-2 bg-blue-500/20 rounded-full">
+                <Bot className="h-4 w-4 text-blue-400" />
               </div>
               <div>
-                <p className="text-sm font-semibold">Meet FinAI!</p>
-                <p className="text-xs text-muted-foreground">Your Financial Assistant</p>
+                <p className="text-sm font-semibold">FinAI is here to help!</p>
+                <p className="text-xs text-muted-foreground">Your AI-powered financial assistant</p>
               </div>
             </div>
             <Button
               size="sm"
-              className="cred-button bg-green-500 hover:bg-green-600 text-white"
+              className="cred-button bg-blue-500 hover:bg-blue-600 text-white"
               onClick={() => router.push("/finai")}
             >
-              View
+              Chat Now
             </Button>
           </div>
         </div>
       </div>
 
       <div className="container mx-auto p-2 sm:p-4 space-y-4">
-        {/* Money Matters */}
+        {/* Your Accounts */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold cred-heading">Money Matters</h2>
-            <Button variant="ghost" size="sm" className="text-muted-foreground">
-              view all
-            </Button>
+            <h2 className="text-lg font-bold cred-heading">Your Accounts</h2>
           </div>
 
           {loadingAccounts ? (
@@ -372,13 +385,7 @@ export default function DashboardPage() {
                           <Banknote className="w-6 h-6 opacity-50" />
                         </div>
                         <div className="text-left">
-                          <p className="text-2xl font-bold tracking-wider">
-                            {new Intl.NumberFormat("en-IN", {
-                              style: "currency",
-                              currency: "INR",
-                              minimumFractionDigits: 0,
-                            }).format(account.balance)}
-                          </p>
+                          <p className="text-lg font-bold tracking-wider">{formatBalance(account)}</p>
                           <p className="text-sm font-mono tracking-widest opacity-80">
                             ••••{" "}
                             {account.account_type === "credit_card"
