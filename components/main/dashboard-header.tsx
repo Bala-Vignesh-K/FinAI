@@ -55,7 +55,7 @@ export function DashboardHeader() {
       <div className="flex items-center justify-between p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
         <Button asChild variant="ghost" className="rounded-full hover:bg-muted/50 p-2">
           <Link href="/profile">
-            <UserCircle className="h-10 w-10" />
+            <UserCircle className="h-20 w-20" />
           </Link>
         </Button>
 
@@ -69,7 +69,7 @@ export function DashboardHeader() {
           className="relative rounded-full hover:bg-muted/50 p-2"
           onClick={() => setIsNotificationOpen(true)}
         >
-          <Bell className="h-10 w-10" />
+          <Bell className="h-20 w-20" />
           {unreadNotifications > 0 && (
             <Badge
               variant="destructive"
