@@ -160,7 +160,7 @@ const parseMarkdown = (text: string) => {
     const cellsHtml = cells
       .map(
         (cell) =>
-          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed">${cell}</td>`,
+          `<td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm leading-relaxed whitespace-nowrap">${cell}</td>`,
       )
       .join("")
     return `<tr>${cellsHtml}</tr>`
@@ -170,7 +170,7 @@ const parseMarkdown = (text: string) => {
   if (processedText.includes("<tr>")) {
     processedText = processedText.replace(
       /(<tr>.*<\/tr>)/gs,
-      '<table class="w-full border-collapse border border-gray-300 dark:border-gray-600 my-4 rounded-lg overflow-hidden"><tbody>$1</tbody></table>',
+      '<div class="overflow-x-auto my-4"><table class="w-full min-w-max border-collapse border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden"><tbody>$1</tbody></table></div>',
     )
   }
 
