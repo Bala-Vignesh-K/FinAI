@@ -136,7 +136,7 @@ const parseMarkdown = (text: string) => {
   // Handle bullet points with enhanced styling and spacing
   processedText = processedText.replace(
     /^[-•]\s+(.*$)/gm,
-    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
+    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
   )
 
   // Handle code blocks with syntax highlighting and better spacing
@@ -151,7 +151,7 @@ const parseMarkdown = (text: string) => {
     '<code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded text-sm font-mono text-gray-800 dark:text-gray-200 border">$1</code>',
   )
 
-  // Handle tables (basic markdown table support) - with horizontal scroll
+  // Handle tables (basic markdown table support) - with mobile-friendly horizontal scroll
   processedText = processedText.replace(/\|(.+)\|/g, (match, content) => {
     const cells = content
       .split("|")
@@ -166,11 +166,11 @@ const parseMarkdown = (text: string) => {
     return `<tr>${cellsHtml}</tr>`
   })
 
-  // Wrap table rows in table structure with horizontal scroll
+  // Wrap table rows in table structure with mobile-friendly horizontal scroll
   if (processedText.includes("<tr>")) {
     processedText = processedText.replace(
       /(<tr>.*<\/tr>)/gs,
-      '<div class="overflow-x-auto my-4"><table class="w-full border-collapse border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden"><tbody>$1</tbody></table></div>',
+      '<div class="w-full overflow-x-auto my-4"><table class="min-w-full border-collapse border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden"><tbody>$1</tbody></table></div>',
     )
   }
 
@@ -295,19 +295,19 @@ export function Chatbox({
         <div className="space-y-4">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
+              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"} w-full`}>
                 <div
-                  className={`rounded-2xl px-4 py-3 ${
+                  className={`rounded-2xl px-4 py-3 break-words ${
                     msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
                   }`}
                 >
                   {msg.sender === "ai" ? (
                     <div
                       dangerouslySetInnerHTML={{ __html: parseMarkdown(msg.text) }}
-                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
+                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800 break-words"
                     />
                   ) : (
-                    <div className="leading-relaxed text-base">{msg.text}</div>
+                    <div className="leading-relaxed text-base break-words">{msg.text}</div>
                   )}
                 </div>
               </div>
