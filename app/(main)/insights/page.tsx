@@ -104,6 +104,47 @@ export default function InsightsPage() {
   const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
   const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
 
+  const formatChatHistory = (data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
+    const chatHistory: ChatMessage[] = [initialMessage]
+    if (data && data.length > 0) {
+      data.reverse().forEach((record) => {
+        if (record.message_pair && typeof record.message_pair === "object") {
+          const messagePair = record.message_pair as { user?: string; assistant?: string }
+          if (messagePair.user) {
+            chatHistory.push({ id: `user-${record.created_at}`, text: messagePair.user, sender: "user" })
+          }
+          if (messagePair.assistant) {
+            chatHistory.push({ id: `ai-${record.created_at}`, text: messagePair.assistant, sender: "ai" })
+          }
+        }
+      })
+    }
+    return chatHistory
+  }
+
+  const fetchInsightsChatHistory = async (currentUserId: string) => {
+    const { data, error } = await supabase
+      .from("user_message_pairs")
+      .select("message_pair, created_at")
+      .eq("user_id", currentUserId)
+      .eq("agent", "InsightsAgent")
+      .order("created_at", { ascending: false })
+      .limit(5)
+
+    if (error) {
+      console.error("Error fetching insights chat history:", error)
+      return
+    }
+
+    const formattedMessages = formatChatHistory(data, {
+      id: "initial-insights",
+      text: "Insights AI here. What would you like to analyze about your spending patterns?",
+      sender: "ai",
+    })
+
+    setInsightsMessages(formattedMessages)
+  }
+
   const fetchInsightsData = useCallback(
     async (currentUserId: string) => {
       setLoading(true)
@@ -170,6 +211,7 @@ export default function InsightsPage() {
       } = await supabase.auth.getUser()
       if (user) {
         setUserId(user.id)
+        await fetchInsightsChatHistory(user.id)
       } else {
         setLoading(false)
       }
