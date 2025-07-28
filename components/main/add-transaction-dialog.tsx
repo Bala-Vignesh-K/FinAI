@@ -2,149 +2,200 @@
 
 import type React from "react"
 
-import { useState, useMemo } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { useState } from "react"
+import { Plus, Calendar, DollarSign, Tag, FileText } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Loader2 } from "lucide-react"
-import type { Expense } from "@/app/(main)/insights/page"
+import { createClient } from "@/lib/supabase/client"
+import { useToast } from "@/hooks/use-toast"
 
-const VALID_CATEGORIES = [
+const categories = [
   "Food & Dining",
-  "Groceries",
+  "Transportation",
   "Shopping",
-  "Transport",
   "Entertainment",
-  "Utilities",
-  "Health & Medical",
+  "Bills & Utilities",
+  "Healthcare",
   "Education",
-  "Kids & Baby",
-  "Subscriptions",
-  "Bills & Dues",
-  "Investments",
-  "Gifts & Donations",
-  "Income",
-  "Others",
-] as const
+  "Travel",
+  "Groceries",
+  "Other",
+]
 
-interface AddTransactionDialogProps {
-  isOpen: boolean
-  onClose: () => void
-  onSave: (newTransaction: Partial<Expense>) => Promise<void>
-  userId: string | null
-}
-
-export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTransactionDialogProps) {
+export function AddTransactionDialog() {
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
+    amount: "",
+    description: "",
     category: "",
-    spend_category: "",
-    amount: 0,
-    direction: "debit",
+    direction: "DEBIT",
+    date: new Date().toISOString().split("T")[0],
   })
-  const [isSaving, setIsSaving] = useState(false)
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({
-      ...prev,
-      [name]: name === "amount" ? Number(value) : value,
-    }))
-  }
+  const { toast } = useToast()
+  const supabase = createClient()
 
-  const handleSelectChange = (name: "spend_category" | "direction", value: string) => {
-    setFormData((prev) => ({ ...prev, [name]: value }))
-    if (name === "spend_category" && !formData.category) {
-      setFormData((prev) => ({ ...prev, category: value }))
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) throw new Error("User not authenticated")
+
+      const { error } = await supabase.from("expenses").insert({
+        user_id: user.id,
+        amount: Number.parseFloat(formData.amount),
+        description: formData.description,
+        category: formData.category,
+        direction: formData.direction,
+        date: formData.date,
+        manual_entry: true,
+      })
+
+      if (error) throw error
+
+      toast({
+        title: "Success",
+        description: "Transaction added successfully",
+      })
+
+      setFormData({
+        amount: "",
+        description: "",
+        category: "",
+        direction: "DEBIT",
+        date: new Date().toISOString().split("T")[0],
+      })
+      setOpen(false)
+    } catch (error) {
+      console.error("Error adding transaction:", error)
+      toast({
+        title: "Error",
+        description: "Failed to add transaction",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
     }
   }
-
-  const handleSave = async () => {
-    if (!userId) return
-    setIsSaving(true)
-    const newTransaction: Partial<Expense> = {
-      ...formData,
-      user_id: userId,
-      date: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-      is_manual_entry: true, // Flag as manual entry
-    }
-    await onSave(newTransaction)
-    setIsSaving(false)
-    onClose()
-  }
-
-  const isFormValid = useMemo(() => {
-    return formData.spend_category && formData.category && formData.amount > 0
-  }, [formData])
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px] bg-background z-[60]">
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button className="w-full">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Transaction
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Add New Transaction</DialogTitle>
         </DialogHeader>
-
-        <div className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <Label htmlFor="spend_category">Spend Category</Label>
-            <Select onValueChange={(value) => handleSelectChange("spend_category", value)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a category" />
-              </SelectTrigger>
-              <SelectContent position="popper" className="z-[70]">
-                {VALID_CATEGORIES.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="category">Transaction Category</Label>
-            <Input
-              id="category"
-              name="category"
-              value={formData.category}
-              onChange={handleInputChange}
-              placeholder="e.g., Zomato, Amazon"
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="amount">Amount (₹)</Label>
-            <Input id="amount" name="amount" type="number" value={formData.amount} onChange={handleInputChange} />
-          </div>
-          <div className="grid gap-2">
-            <Label>Type</Label>
-            <RadioGroup
-              defaultValue="debit"
-              className="flex gap-4"
-              onValueChange={(value) => handleSelectChange("direction", value)}
-            >
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="debit" id="debit" />
-                <Label htmlFor="debit">Debit</Label>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="amount">Amount</Label>
+              <div className="relative">
+                <DollarSign className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  className="pl-10"
+                  value={formData.amount}
+                  onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                  required
+                />
               </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="credit" id="credit" />
-                <Label htmlFor="credit">Credit</Label>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="date">Date</Label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                <Input
+                  id="date"
+                  type="date"
+                  className="pl-10"
+                  value={formData.date}
+                  onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                  required
+                />
               </div>
-            </RadioGroup>
+            </div>
           </div>
-        </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={isSaving || !isFormValid}>
-            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {isSaving ? "Saving..." : "Save Transaction"}
-          </Button>
-        </DialogFooter>
+          <div className="space-y-2">
+            <Label htmlFor="description">Description</Label>
+            <div className="relative">
+              <FileText className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+              <Input
+                id="description"
+                placeholder="Transaction description"
+                className="pl-10"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="category">Category</Label>
+              <Select
+                value={formData.category}
+                onValueChange={(value) => setFormData({ ...formData, category: value })}
+                required
+              >
+                <SelectTrigger>
+                  <div className="flex items-center">
+                    <Tag className="h-4 w-4 mr-2 text-gray-400" />
+                    <SelectValue placeholder="Select category" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="direction">Type</Label>
+              <Select
+                value={formData.direction}
+                onValueChange={(value) => setFormData({ ...formData, direction: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="DEBIT">Expense</SelectItem>
+                  <SelectItem value="CREDIT">Income</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-4">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? "Adding..." : "Add Transaction"}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   )

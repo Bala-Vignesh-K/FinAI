@@ -1,83 +1,55 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { User, Mail, Calendar, MapPin, Phone, Briefcase } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { User, Mail, Calendar, Shield, Trash2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
-import { ThemeToggle } from "@/components/theme-toggle-button"
-import { useRouter } from "next/navigation"
+import { ThemeToggleButton } from "@/components/theme-toggle-button"
 import { DeleteAccountDialog } from "@/components/main/delete-account-dialog"
+import { createClient } from "@/lib/supabase/client"
 
 interface UserProfile {
-  full_name: string | null
-  email: string | null
-  created_at: string | null
+  id: string
+  email: string
+  full_name: string
+  avatar_url?: string
+  phone?: string
+  date_of_birth?: string
+  location?: string
+  occupation?: string
+  created_at: string
 }
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const supabase = createClient()
 
-  const router = useRouter()
-
-  const handleSignOut = async () => {
-    try {
-      await supabase.auth.signOut()
-      router.push("/onboarding/step-1")
-    } catch (error) {
-      console.error("Error signing out:", error)
-    }
-  }
-
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-
-        if (user) {
-          // Get user profile data
-          const { data: profileData } = await supabase
-            .from("user_profiles")
-            .select("full_name")
-            .eq("user_id", user.id)
-            .single()
-
-          setProfile({
-            full_name: profileData?.full_name || null,
-            email: user.email || null,
-            created_at: user.created_at || null,
-          })
-        }
-      } catch (error) {
-        console.error("Error fetching profile:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
     fetchProfile()
-  }, [supabase])
+  }, [])
 
-  const getInitials = (name: string | null) => {
-    if (!name) return "U"
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2)
+  const fetchProfile = async () => {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data, error } = await supabase.from("user_profiles").select("*").eq("id", user.id).single()
+
+      if (error) throw error
+      setProfile(data)
+    } catch (error) {
+      console.error("Error fetching profile:", error)
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return "Not available"
+  const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
       month: "long",
@@ -85,146 +57,140 @@ export default function ProfilePage() {
     })
   }
 
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((word) => word[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
+  }
+
   if (loading) {
     return (
-      <div className="container mx-auto p-6 max-w-4xl">
-        <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
-          <div className="space-y-4">
-            <div className="h-32 bg-gray-200 rounded"></div>
-            <div className="h-48 bg-gray-200 rounded"></div>
-          </div>
-        </div>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    )
+  }
+
+  if (!profile) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <p className="text-gray-500">Profile not found</p>
       </div>
     )
   }
 
   return (
-    <div className="container mx-auto p-2 sm:p-4 max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Profile</h1>
-        <div className="space-x-2 flex items-center">
-          <ThemeToggle />
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="max-w-4xl mx-auto p-4 space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Profile</h1>
+            <p className="text-gray-600 dark:text-gray-400">Manage your account information</p>
+          </div>
+          <ThemeToggleButton />
         </div>
-      </div>
 
-      {/* Profile Overview Card */}
-      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
-          <div className="flex items-center space-x-4">
-            <Avatar className="h-20 w-20">
-              <AvatarFallback className="text-lg font-semibold bg-money-green-100 text-money-green-700">
-                {getInitials(profile?.full_name)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="space-y-1">
-              <CardTitle className="text-2xl">{profile?.full_name || "Name not provided"}</CardTitle>
-              <CardDescription className="flex items-center">
-                <Mail className="h-4 w-4 mr-2" />
-                {profile?.email || "Email not available"}
-              </CardDescription>
-              <div className="flex items-center space-x-2">
-                <Badge variant="secondary" className="bg-green-100 text-green-800">
-                  <Shield className="h-3 w-3 mr-1" />
-                  Verified
+        {/* Profile Card */}
+        <Card>
+          <CardHeader className="pb-4">
+            <div className="flex items-center space-x-4">
+              <Avatar className="h-20 w-20">
+                <AvatarImage src={profile.avatar_url || "/placeholder.svg"} alt={profile.full_name} />
+                <AvatarFallback className="text-lg">{getInitials(profile.full_name)}</AvatarFallback>
+              </Avatar>
+              <div className="flex-1">
+                <CardTitle className="text-xl">{profile.full_name}</CardTitle>
+                <p className="text-gray-600 dark:text-gray-400 flex items-center gap-2 mt-1">
+                  <Mail className="h-4 w-4" />
+                  {profile.email}
+                </p>
+                <Badge variant="secondary" className="mt-2">
+                  Active Member
                 </Badge>
               </div>
             </div>
-          </div>
-        </CardHeader>
-      </Card>
+          </CardHeader>
+        </Card>
 
-      {/* Account Information */}
-      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <User className="h-5 w-5 mr-2" />
-            Account Information
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Full Name</label>
-              <p className="text-sm">{profile?.full_name || "Not provided"}</p>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Email Address</label>
-              <p className="text-sm">{profile?.email || "Not available"}</p>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Member Since</label>
-              <p className="text-sm flex items-center">
-                <Calendar className="h-4 w-4 mr-2" />
-                {formatDate(profile?.created_at)}
-              </p>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Account Status</label>
-              <Badge variant="secondary" className="bg-green-100 text-green-800">
-                Active
-              </Badge>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Connected Services */}
-      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardHeader>
-          <CardTitle>Connected Services</CardTitle>
-          <CardDescription>Manage your connected accounts and integrations</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-red-100 rounded-full">
-                <Mail className="h-4 w-4 text-red-600" />
+        {/* Personal Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Personal Information
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Full Name</label>
+                <p className="text-gray-900 dark:text-white">{profile.full_name}</p>
               </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Gmail Integration</p>
-                <p className="text-sm text-muted-foreground">Connected for expense tracking</p>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Email Address</label>
+                <p className="text-gray-900 dark:text-white">{profile.email}</p>
               </div>
+              {profile.phone && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                    <Phone className="h-4 w-4" />
+                    Phone Number
+                  </label>
+                  <p className="text-gray-900 dark:text-white">{profile.phone}</p>
+                </div>
+              )}
+              {profile.date_of_birth && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                    <Calendar className="h-4 w-4" />
+                    Date of Birth
+                  </label>
+                  <p className="text-gray-900 dark:text-white">{formatDate(profile.date_of_birth)}</p>
+                </div>
+              )}
+              {profile.location && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                    <MapPin className="h-4 w-4" />
+                    Location
+                  </label>
+                  <p className="text-gray-900 dark:text-white">{profile.location}</p>
+                </div>
+              )}
+              {profile.occupation && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                    <Briefcase className="h-4 w-4" />
+                    Occupation
+                  </label>
+                  <p className="text-gray-900 dark:text-white">{profile.occupation}</p>
+                </div>
+              )}
             </div>
-            <Badge variant="secondary" className="bg-green-100 text-green-800">
-              Connected
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
-      {/* Account Actions */}
-      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
-        <CardContent className="p-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Sign Out</p>
-              <p className="text-sm text-muted-foreground">Sign out of your FinAI account on this device.</p>
+        {/* Account Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Account Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Member Since</label>
+              <p className="text-gray-900 dark:text-white">{formatDate(profile.created_at)}</p>
             </div>
-            <Button variant="outline" size="sm" onClick={handleSignOut}>
-              Sign Out
-            </Button>
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-red-600">Delete Account</p>
-              <p className="text-sm text-muted-foreground">Permanently delete your account and all associated data.</p>
+            <Separator />
+            <div className="pt-4">
+              <DeleteAccountDialog />
             </div>
-            <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete Account
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Delete Account Dialog */}
-      <DeleteAccountDialog
-        open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
-        userEmail={profile?.email || ""}
-      />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }
