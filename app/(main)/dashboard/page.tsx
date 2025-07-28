@@ -10,7 +10,16 @@ import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
 import type React from "react"
-import type { RecentExpense } from "@/types/recent-expense" // Declare RecentExpense type
+
+interface RecentExpense {
+  id: string
+  category: string
+  amount: number
+  direction: "debit" | "credit"
+  account_last4?: string
+  card_last4?: string
+  created_at: string
+}
 
 interface Goal {
   id: string
@@ -39,6 +48,8 @@ export default function DashboardPage() {
   const [goals, setGoals] = useState<Goal[]>([])
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
   const [loadingAccounts, setLoadingAccounts] = useState(true)
+  const [activeCardIndex, setActiveCardIndex] = useState(0)
+  const [isAutoAdvancing, setIsAutoAdvancing] = useState(true)
   const supabase = createClient()
   const router = useRouter()
 
@@ -123,6 +134,52 @@ export default function DashboardPage() {
     },
     [supabase],
   )
+
+  // Auto-advance cards every 5 seconds
+  useEffect(() => {
+    if (!isAutoAdvancing || bankAccounts.length <= 1) return
+
+    const interval = setInterval(() => {
+      setActiveCardIndex((prev) => (prev + 1) % bankAccounts.length)
+    }, 5000)
+
+    return () => clearInterval(interval)
+  }, [bankAccounts.length, isAutoAdvancing])
+
+  const handleCardClick = (index: number) => {
+    setActiveCardIndex(index)
+    setIsAutoAdvancing(false)
+    // Resume auto-advance after 10 seconds of inactivity
+    setTimeout(() => setIsAutoAdvancing(true), 10000)
+  }
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0]
+    const startX = touch.clientX
+
+    const handleTouchEnd = (endEvent: TouchEvent) => {
+      const endTouch = endEvent.changedTouches[0]
+      const endX = endTouch.clientX
+      const diff = startX - endX
+
+      if (Math.abs(diff) > 50) {
+        // Minimum swipe distance
+        if (diff > 0 && activeCardIndex < bankAccounts.length - 1) {
+          // Swipe left - next card
+          setActiveCardIndex(activeCardIndex + 1)
+        } else if (diff < 0 && activeCardIndex > 0) {
+          // Swipe right - previous card
+          setActiveCardIndex(activeCardIndex - 1)
+        }
+        setIsAutoAdvancing(false)
+        setTimeout(() => setIsAutoAdvancing(true), 10000)
+      }
+
+      document.removeEventListener("touchend", handleTouchEnd)
+    }
+
+    document.addEventListener("touchend", handleTouchEnd)
+  }
 
   useEffect(() => {
     const setupPage = async () => {
@@ -268,55 +325,87 @@ export default function DashboardPage() {
           </div>
 
           {loadingAccounts ? (
-            <Card className="cred-card">
-              <CardContent className="p-4 text-center text-muted-foreground">Loading your accounts...</CardContent>
-            </Card>
+            <div className="h-48 relative">
+              <div className="w-full h-40 rounded-2xl p-5 text-white shadow-lg bg-gradient-to-br from-gray-800 to-gray-900">
+                <div className="flex flex-col justify-center items-center h-full text-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mb-4"></div>
+                  <p className="text-lg font-semibold">Your balances are being fetched</p>
+                  <p className="text-sm opacity-70">Please wait for a while</p>
+                </div>
+              </div>
+            </div>
           ) : bankAccounts.length > 0 ? (
-            <div className="relative h-48">
-              {bankAccounts.map((account, idx) => {
-                const cardStyles = [
-                  "from-gray-800 to-gray-900",
-                  "from-blue-800 to-blue-900",
-                  "from-purple-800 to-purple-900",
-                  "from-green-800 to-green-900",
-                ]
-                const cardStyle = cardStyles[idx % cardStyles.length]
+            <div className="space-y-4">
+              <div className="relative h-48 cursor-pointer" onTouchStart={handleTouchStart}>
+                {bankAccounts.map((account, idx) => {
+                  const cardStyles = [
+                    "from-gray-800 to-gray-900",
+                    "from-blue-800 to-blue-900",
+                    "from-purple-800 to-purple-900",
+                    "from-green-800 to-green-900",
+                  ]
+                  const cardStyle = cardStyles[idx % cardStyles.length]
+                  const isActive = idx === activeCardIndex
+                  const offset = (idx - activeCardIndex) * 20
 
-                return (
-                  <div
-                    key={account.id}
-                    className={`absolute w-full h-40 rounded-2xl p-5 text-white shadow-lg transition-all duration-500 ease-in-out transform hover:-translate-y-2 bg-gradient-to-br ${cardStyle}`}
-                    style={{ top: `${idx * 30}px`, zIndex: bankAccounts.length - idx }}
-                  >
-                    <div className="flex flex-col justify-between h-full">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="font-semibold text-lg">{account.bank_name}</p>
-                          <p className="text-xs opacity-70">
-                            {account.account_type === "credit_card" ? "Credit Card" : "Savings Account"}
+                  return (
+                    <div
+                      key={account.id}
+                      className={`absolute w-full h-40 rounded-2xl p-5 text-white shadow-lg transition-all duration-500 ease-in-out transform bg-gradient-to-br ${cardStyle} ${
+                        isActive ? "scale-100 z-10" : "scale-95"
+                      }`}
+                      style={{
+                        top: `${Math.abs(offset)}px`,
+                        zIndex: bankAccounts.length - Math.abs(idx - activeCardIndex),
+                        opacity: isActive ? 1 : 0.7,
+                      }}
+                      onClick={() => handleCardClick(idx)}
+                    >
+                      <div className="flex flex-col justify-between h-full">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <p className="font-semibold text-lg">{account.bank_name}</p>
+                            <p className="text-xs opacity-70">
+                              {account.account_type === "credit_card" ? "Credit Card" : "Savings Account"}
+                            </p>
+                          </div>
+                          <Banknote className="w-6 h-6 opacity-50" />
+                        </div>
+                        <div className="text-left">
+                          <p className="text-2xl font-bold tracking-wider">
+                            {new Intl.NumberFormat("en-IN", {
+                              style: "currency",
+                              currency: "INR",
+                              minimumFractionDigits: 0,
+                            }).format(account.balance)}
+                          </p>
+                          <p className="text-sm font-mono tracking-widest opacity-80">
+                            ••••{" "}
+                            {account.account_type === "credit_card"
+                              ? account.credit_card_last4
+                              : account.account_number_last4}
                           </p>
                         </div>
-                        <Banknote className="w-6 h-6 opacity-50" />
-                      </div>
-                      <div className="text-left">
-                        <p className="text-2xl font-bold tracking-wider">
-                          {new Intl.NumberFormat("en-IN", {
-                            style: "currency",
-                            currency: "INR",
-                            minimumFractionDigits: 0,
-                          }).format(account.balance)}
-                        </p>
-                        <p className="text-sm font-mono tracking-widest opacity-80">
-                          ••••{" "}
-                          {account.account_type === "credit_card"
-                            ? account.credit_card_last4
-                            : account.account_number_last4}
-                        </p>
                       </div>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
+
+              {/* Card indicators */}
+              {bankAccounts.length > 1 && (
+                <div className="flex justify-center space-x-2">
+                  {bankAccounts.map((_, idx) => (
+                    <button
+                      key={idx}
+                      className={`w-2 h-2 rounded-full transition-all duration-300 ${
+                        idx === activeCardIndex ? "bg-primary" : "bg-muted-foreground/30"
+                      }`}
+                      onClick={() => handleCardClick(idx)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <Card className="cred-card">
