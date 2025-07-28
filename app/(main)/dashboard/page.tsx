@@ -18,7 +18,7 @@ interface RecentExpense {
   direction: "debit" | "credit"
   account_last4?: string
   card_last4?: string
-  created_at: string
+  date: string
 }
 
 interface Goal {
@@ -56,9 +56,9 @@ export default function DashboardPage() {
   const fetchRecentExpenses = async (currentUserId: string) => {
     const { data, error } = await supabase
       .from("expenses")
-      .select("id, category, amount, direction, account_last4, card_last4, created_at")
+      .select("id, category, amount, direction, account_last4, card_last4, date")
       .eq("user_id", currentUserId)
-      .order("created_at", { ascending: false })
+      .order("date", { ascending: false })
       .limit(4)
 
     if (error) {
@@ -221,19 +221,23 @@ export default function DashboardPage() {
     setupPage()
   }, [supabase, fetchBankAccounts])
 
-  const formatTimeAgo = (dateString: string) => {
+  const formatTransactionDate = (dateString: string) => {
+    const transactionDate = new Date(dateString)
     const now = new Date()
-    const expenseDate = new Date(dateString)
-    const diffInMinutes = Math.floor((now.getTime() - expenseDate.getTime()) / (1000 * 60))
+    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
 
-    if (diffInMinutes < 60) {
-      return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
-    } else if (diffInMinutes < 1440) {
-      const hours = Math.floor(diffInMinutes / 60)
-      return `${hours}h ago`
+    if (diffInDays === 0) {
+      return "Today"
+    } else if (diffInDays === 1) {
+      return "Yesterday"
+    } else if (diffInDays < 7) {
+      return `${diffInDays} days ago`
     } else {
-      const days = Math.floor(diffInMinutes / 1440)
-      return `${days}d ago`
+      return transactionDate.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+      })
     }
   }
 
@@ -527,7 +531,7 @@ export default function DashboardPage() {
                         >
                           ₹{expense.amount.toLocaleString("en-IN")}
                         </p>
-                        <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
+                        <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
                       </div>
                     </div>
                   ))

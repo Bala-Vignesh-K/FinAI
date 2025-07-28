@@ -160,7 +160,7 @@ export default function InsightsPage() {
         .eq("user_id", currentUserId)
         .gte("date", startDate)
         .lt("date", endDate)
-        .order("created_at", { ascending: false })
+        .order("date", { ascending: false })
 
       if (error) {
         console.error("Error fetching expenses:", error)
@@ -312,13 +312,24 @@ export default function InsightsPage() {
     return "Account Unknown"
   }
 
-  const formatTimeAgo = (dateString: string) => {
+  const formatTransactionDate = (dateString: string) => {
+    const transactionDate = new Date(dateString)
     const now = new Date()
-    const expenseDate = new Date(dateString)
-    const diffInMinutes = Math.floor((now.getTime() - expenseDate.getTime()) / (1000 * 60))
-    if (diffInMinutes < 60) return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
-    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`
-    return `${Math.floor(diffInMinutes / 1440)}d ago`
+    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
+
+    if (diffInDays === 0) {
+      return "Today"
+    } else if (diffInDays === 1) {
+      return "Yesterday"
+    } else if (diffInDays < 7) {
+      return `${diffInDays} days ago`
+    } else {
+      return transactionDate.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+      })
+    }
   }
 
   const selectedMonthName = new Date(selectedMonth + "-02").toLocaleString("default", {
@@ -438,7 +449,7 @@ export default function InsightsPage() {
                           >
                             ₹{expense.amount.toLocaleString("en-IN")}
                           </p>
-                          <p className="text-xs text-muted-foreground">{formatTimeAgo(expense.created_at)}</p>
+                          <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
                         </div>
                       </div>
                     ))
