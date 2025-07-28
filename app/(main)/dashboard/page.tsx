@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,38 +10,7 @@ import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
 import type React from "react"
-
-// Sample Data for account balances (keeping as is)
-const accountBalances = [
-  {
-    name: "Savings Account",
-    balance: "₹1,50,000",
-    icon: <Banknote className="text-blue-400" />,
-    cardType: "financial-card-blue",
-  },
-  {
-    name: "Credit Card",
-    balance: "-₹25,000",
-    icon: <Banknote className="text-red-400" />,
-    cardType: "financial-card-orange",
-  },
-  {
-    name: "Investment Portfolio",
-    balance: "Coming Soon!",
-    icon: <Banknote className="text-green-400" />,
-    cardType: "financial-card-green",
-  },
-]
-
-interface RecentExpense {
-  id: string
-  category: string
-  amount: number
-  direction: "debit" | "credit"
-  account_last4?: string
-  card_last4?: string
-  created_at: string
-}
+import type { RecentExpense } from "@/types/recent-expense" // Declare RecentExpense type
 
 interface Goal {
   id: string
@@ -53,12 +22,23 @@ interface Goal {
   progress: number
 }
 
+interface BankAccount {
+  id: string
+  bank_name: string
+  account_type: "bank_account" | "credit_card"
+  balance: number
+  account_number_last4?: string
+  credit_card_last4?: string
+}
+
 export default function DashboardPage() {
   const [recentExpenses, setRecentExpenses] = useState<RecentExpense[]>([])
   const [userId, setUserId] = useState<string | null>(null)
   const [userCreatedAt, setUserCreatedAt] = useState<string | null>(null)
   const [isNewUser, setIsNewUser] = useState(false)
   const [goals, setGoals] = useState<Goal[]>([])
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
+  const [loadingAccounts, setLoadingAccounts] = useState(true)
   const supabase = createClient()
   const router = useRouter()
 
@@ -121,6 +101,29 @@ export default function DashboardPage() {
     }
   }
 
+  const fetchBankAccounts = useCallback(
+    async (currentUserId: string) => {
+      setLoadingAccounts(true)
+      try {
+        const { data, error } = await supabase
+          .from("bank_accounts")
+          .select("id, bank_name, account_type, balance, account_number_last4, credit_card_last4")
+          .eq("user_id", currentUserId)
+          .order("created_at", { ascending: true })
+
+        if (error) {
+          throw error
+        }
+        setBankAccounts(data || [])
+      } catch (error) {
+        console.error("Error fetching bank accounts:", error)
+      } finally {
+        setLoadingAccounts(false)
+      }
+    },
+    [supabase],
+  )
+
   useEffect(() => {
     const setupPage = async () => {
       const {
@@ -132,10 +135,34 @@ export default function DashboardPage() {
         setIsNewUser(checkIfNewUser(user.created_at))
         fetchRecentExpenses(user.id)
         fetchGoals(user.id)
+        fetchBankAccounts(user.id) // Fetch initial data
+
+        const channel = supabase
+          .channel(`bank_accounts_changes_for_${user.id}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "bank_accounts",
+              filter: `user_id=eq.${user.id}`,
+            },
+            () => {
+              // Refetch on any change
+              fetchBankAccounts(user.id)
+            },
+          )
+          .subscribe()
+
+        return () => {
+          supabase.removeChannel(channel)
+        }
+      } else {
+        setLoadingAccounts(false)
       }
     }
     setupPage()
-  }, [supabase])
+  }, [supabase, fetchBankAccounts])
 
   const formatTimeAgo = (dateString: string) => {
     const now = new Date()
@@ -231,7 +258,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="container mx-auto p-2 sm:p-4 space-y-4">
-        {/* Account Balances */}
+        {/* Money Matters */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Money Matters</h2>
@@ -240,24 +267,62 @@ export default function DashboardPage() {
             </Button>
           </div>
 
-          <div className="space-y-2">
-            {accountBalances.map((acc, idx) => (
-              <div key={idx} className={`financial-card ${acc.cardType}`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-white/10 rounded-lg">{acc.icon}</div>
-                    <div>
-                      <p className="text-white/80 text-sm">{acc.name}</p>
-                      <p className="text-white text-lg font-bold amount-display">{acc.balance}</p>
+          {loadingAccounts ? (
+            <Card className="cred-card">
+              <CardContent className="p-4 text-center text-muted-foreground">Loading your accounts...</CardContent>
+            </Card>
+          ) : bankAccounts.length > 0 ? (
+            <div className="relative h-48">
+              {bankAccounts.map((account, idx) => {
+                const cardStyles = [
+                  "from-gray-800 to-gray-900",
+                  "from-blue-800 to-blue-900",
+                  "from-purple-800 to-purple-900",
+                  "from-green-800 to-green-900",
+                ]
+                const cardStyle = cardStyles[idx % cardStyles.length]
+
+                return (
+                  <div
+                    key={account.id}
+                    className={`absolute w-full h-40 rounded-2xl p-5 text-white shadow-lg transition-all duration-500 ease-in-out transform hover:-translate-y-2 bg-gradient-to-br ${cardStyle}`}
+                    style={{ top: `${idx * 30}px`, zIndex: bankAccounts.length - idx }}
+                  >
+                    <div className="flex flex-col justify-between h-full">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold text-lg">{account.bank_name}</p>
+                          <p className="text-xs opacity-70">
+                            {account.account_type === "credit_card" ? "Credit Card" : "Savings Account"}
+                          </p>
+                        </div>
+                        <Banknote className="w-6 h-6 opacity-50" />
+                      </div>
+                      <div className="text-left">
+                        <p className="text-2xl font-bold tracking-wider">
+                          {new Intl.NumberFormat("en-IN", {
+                            style: "currency",
+                            currency: "INR",
+                            minimumFractionDigits: 0,
+                          }).format(account.balance)}
+                        </p>
+                        <p className="text-sm font-mono tracking-widest opacity-80">
+                          ••••{" "}
+                          {account.account_type === "credit_card"
+                            ? account.credit_card_last4
+                            : account.account_number_last4}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                  <Button size="sm" className="bg-white/20 hover:bg-white/30 text-white border-0">
-                    View
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+                )
+              })}
+            </div>
+          ) : (
+            <Card className="cred-card">
+              <CardContent className="p-4 text-center text-muted-foreground">No bank accounts linked yet.</CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Goals Section */}
