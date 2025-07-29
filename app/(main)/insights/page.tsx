@@ -478,26 +478,28 @@ export default function InsightsPage() {
                 </Button>
               </div>
             ) : (
-              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex flex-col animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-                <div className="flex items-center justify-between p-4 border-b">
-                  <h2 className="text-lg font-semibold">Insights AI</h2>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setIsChatOpen(false)}
-                    className="bg-background/80 hover:bg-background"
-                  >
-                    <ChevronDown className="h-5 w-5" />
-                    <span className="sr-only">Close Chat</span>
-                  </Button>
-                </div>
-                <div className="flex-1 p-4 pb-20">
-                  <Chatbox
-                    messages={insightsMessages}
-                    onSendMessage={handleInsightsChatSubmit}
-                    isLoading={isInsightsLoading}
-                    placeholder="Ask about your spending habits..."
-                  />
+              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+                <div className="h-full flex flex-col">
+                  <div className="flex items-center justify-between p-4 border-b bg-background/80">
+                    <h2 className="text-lg font-semibold">Insights AI</h2>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setIsChatOpen(false)}
+                      className="hover:bg-background"
+                    >
+                      <ChevronDown className="h-5 w-5" />
+                      <span className="sr-only">Close Chat</span>
+                    </Button>
+                  </div>
+                  <div className="flex-1 overflow-hidden">
+                    <Chatbox
+                      messages={insightsMessages}
+                      onSendMessage={handleInsightsChatSubmit}
+                      isLoading={isInsightsLoading}
+                      placeholder="Ask about your spending habits..."
+                    />
+                  </div>
                 </div>
               </div>
             )}
