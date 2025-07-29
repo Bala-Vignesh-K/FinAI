@@ -28,9 +28,11 @@ interface AllTransactionsPopupProps {
 interface BankAccount {
   id: string
   user_id: string
-  account_type: "bank_account" | "credit_card"
+  bank_name: string
+  account_type: "bank_account" | "credit_card" | "debit_card"
   account_number_last4?: string | null
   credit_card_last4?: string | null
+  debit_card_last4?: string | null
 }
 
 export function AllTransactionsPopup({
@@ -58,7 +60,7 @@ export function AllTransactionsPopup({
 
       const { data, error } = await supabase
         .from("bank_accounts")
-        .select("id, user_id, account_type, account_number_last4, credit_card_last4")
+        .select("id, user_id, bank_name, account_type, account_number_last4, credit_card_last4, debit_card_last4")
         .eq("user_id", userId)
 
       if (error) {
@@ -75,13 +77,28 @@ export function AllTransactionsPopup({
   }, [isOpen, userId, supabase])
 
   const accountOptions = useMemo(() => {
-    const accounts: string[] = []
+    const accounts: { label: string; value: string }[] = []
 
     bankAccounts.forEach((account) => {
+      let accountNumber = ""
+      let accountTypeLabel = ""
+
       if (account.account_type === "bank_account" && account.account_number_last4) {
-        accounts.push(`Account ****${account.account_number_last4}`)
+        accountNumber = account.account_number_last4
+        accountTypeLabel = "Account"
+      } else if (account.account_type === "debit_card" && account.debit_card_last4) {
+        accountNumber = account.debit_card_last4
+        accountTypeLabel = "Debit Card"
       } else if (account.account_type === "credit_card" && account.credit_card_last4) {
-        accounts.push(`Card ****${account.credit_card_last4}`)
+        accountNumber = account.credit_card_last4
+        accountTypeLabel = "Credit Card"
+      }
+
+      if (accountNumber) {
+        accounts.push({
+          label: `${account.bank_name} ${accountTypeLabel} ****${accountNumber}`,
+          value: `****${accountNumber}`,
+        })
       }
     })
 
@@ -130,8 +147,8 @@ export function AllTransactionsPopup({
                 <SelectContent>
                   <SelectItem value="all">All Accounts</SelectItem>
                   {accountOptions.map((acc) => (
-                    <SelectItem key={acc} value={acc}>
-                      {acc}
+                    <SelectItem key={acc.value} value={acc.value}>
+                      {acc.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
