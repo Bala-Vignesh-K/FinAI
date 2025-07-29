@@ -1,68 +1,72 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { useState, useMemo, useEffect } from "react"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
-import { ArrowDownCircle, Filter, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { PlusCircle, X } from "lucide-react"
 import { SwipeableTransactionItem } from "./swipeable-transaction-item"
+import { AddTransactionDialog } from "./add-transaction-dialog"
+import { EditTransactionDialog } from "./edit-transaction-dialog"
 import { createClient } from "@/lib/supabase/client"
-
-interface Transaction {
-  id: string
-  category: string
-  amount: number
-  direction: "debit" | "credit"
-  account_last4?: string
-  card_last4?: string
-  date: string
-  manual_entry?: boolean
-}
-
-interface BankAccount {
-  id: string
-  account_type: "bank_account" | "credit_card"
-  account_number_last4?: string
-  credit_card_last4?: string
-}
+import type { Expense } from "@/app/(main)/insights/page"
 
 interface AllTransactionsPopupProps {
   isOpen: boolean
   onClose: () => void
+  expenses: Expense[]
+  month: string
   userId: string | null
+  onAddTransaction: (newTransaction: Partial<Expense>) => Promise<void>
+  onEditTransaction: (
+    updatedTransaction: Pick<Expense, "id" | "spend_category" | "category" | "account_last4" | "card_last4">,
+  ) => Promise<void>
+  onDeleteTransaction: (transactionId: string) => Promise<void>
 }
 
-export function AllTransactionsPopup({ isOpen, onClose, userId }: AllTransactionsPopupProps) {
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [filteredTransactions, setFilteredTransactions] = useState<Transaction[]>([])
-  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
-  const [loading, setLoading] = useState(false)
-  const [categoryFilter, setCategoryFilter] = useState<string>("all")
+interface BankAccount {
+  id: string
+  user_id: string
+  account_type: "bank_account" | "credit_card"
+  account_number_last4?: string | null
+  credit_card_last4?: string | null
+}
+
+export function AllTransactionsPopup({
+  isOpen,
+  onClose,
+  expenses,
+  month,
+  userId,
+  onAddTransaction,
+  onEditTransaction,
+  onDeleteTransaction,
+}: AllTransactionsPopupProps) {
   const [accountFilter, setAccountFilter] = useState<string>("all")
   const [typeFilter, setTypeFilter] = useState<string>("all")
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
+
   const supabase = createClient()
 
-  // Fetch bank accounts
+  // Fetch bank accounts from Supabase
   useEffect(() => {
     const fetchBankAccounts = async () => {
       if (!userId) return
 
-      try {
-        const { data, error } = await supabase
-          .from("bank_accounts")
-          .select("id, account_type, account_number_last4, credit_card_last4")
-          .eq("user_id", userId)
+      const { data, error } = await supabase
+        .from("bank_accounts")
+        .select("id, user_id, account_type, account_number_last4, credit_card_last4")
+        .eq("user_id", userId)
 
-        if (error) {
-          console.error("Error fetching bank accounts:", error)
-          return
-        }
-
-        setBankAccounts(data || [])
-      } catch (error) {
+      if (error) {
         console.error("Error fetching bank accounts:", error)
+        return
       }
+
+      setBankAccounts(data || [])
     }
 
     if (isOpen && userId) {
@@ -70,232 +74,128 @@ export function AllTransactionsPopup({ isOpen, onClose, userId }: AllTransaction
     }
   }, [isOpen, userId, supabase])
 
-  // Fetch transactions
-  useEffect(() => {
-    const fetchTransactions = async () => {
-      if (!userId) return
+  const accountOptions = useMemo(() => {
+    const accounts: string[] = []
 
-      setLoading(true)
-      try {
-        const { data, error } = await supabase
-          .from("expenses")
-          .select("id, category, amount, direction, account_last4, card_last4, date, manual_entry")
-          .eq("user_id", userId)
-          .order("date", { ascending: false })
-
-        if (error) {
-          console.error("Error fetching transactions:", error)
-          return
-        }
-
-        setTransactions(data || [])
-        setFilteredTransactions(data || [])
-      } catch (error) {
-        console.error("Error fetching transactions:", error)
-      } finally {
-        setLoading(false)
+    bankAccounts.forEach((account) => {
+      if (account.account_type === "bank_account" && account.account_number_last4) {
+        accounts.push(`Account ****${account.account_number_last4}`)
+      } else if (account.account_type === "credit_card" && account.credit_card_last4) {
+        accounts.push(`Card ****${account.credit_card_last4}`)
       }
-    }
+    })
 
-    if (isOpen && userId) {
-      fetchTransactions()
-    }
-  }, [isOpen, userId, supabase])
+    return accounts
+  }, [bankAccounts])
 
-  // Apply filters
-  useEffect(() => {
-    let filtered = transactions
-
-    if (categoryFilter !== "all") {
-      filtered = filtered.filter((t) => t.category === categoryFilter)
-    }
-
-    if (accountFilter !== "all") {
-      filtered = filtered.filter((t) => {
-        const accountInfo = getAccountInfo(t)
-        return accountInfo.includes(accountFilter.split("****")[1])
+  const filteredExpenses = useMemo(() => {
+    return expenses
+      .filter((exp) => {
+        if (typeFilter === "all") return true
+        return exp.direction.toLowerCase() === typeFilter
       })
-    }
-
-    if (typeFilter !== "all") {
-      filtered = filtered.filter((t) => t.direction.toLowerCase() === typeFilter)
-    }
-
-    setFilteredTransactions(filtered)
-  }, [transactions, categoryFilter, accountFilter, typeFilter])
-
-  const getAccountInfo = (transaction: Transaction) => {
-    if (transaction.account_last4) {
-      return `Account •••• ${transaction.account_last4}`
-    } else if (transaction.card_last4) {
-      return `Card •••• ${transaction.card_last4}`
-    }
-    return ""
-  }
-
-  const formatTransactionDate = (dateString: string) => {
-    const transactionDate = new Date(dateString)
-    const now = new Date()
-    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
-
-    if (diffInDays === 0) {
-      return "Today"
-    } else if (diffInDays === 1) {
-      return "Yesterday"
-    } else if (diffInDays < 7) {
-      return `${diffInDays} days ago`
-    } else {
-      return transactionDate.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+      .filter((exp) => {
+        if (accountFilter === "all") return true
+        const accountId = accountFilter.split("****")[1]
+        return exp.account_last4 === accountId || exp.card_last4 === accountId
       })
-    }
-  }
+  }, [expenses, accountFilter, typeFilter])
 
   const clearFilters = () => {
-    setCategoryFilter("all")
     setAccountFilter("all")
     setTypeFilter("all")
   }
 
-  const hasActiveFilters = categoryFilter !== "all" || accountFilter !== "all" || typeFilter !== "all"
-
-  // Get unique categories
-  const categories = Array.from(new Set(transactions.map((t) => t.category))).sort()
-
-  // Build account options from bank accounts
-  const accountOptions = bankAccounts.map((account) => {
-    if (account.account_type === "bank_account") {
-      return `Account ****${account.account_number_last4}`
-    } else {
-      return `Card ****${account.credit_card_last4}`
-    }
-  })
+  const handleEdit = (transaction: Expense) => {
+    setEditingTransaction(transaction)
+  }
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md mx-auto h-[90vh] flex flex-col p-0">
-        <DialogHeader className="p-4 pb-2 border-b">
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-lg font-semibold">All Transactions</DialogTitle>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              <X className="h-4 w-4" />
+    <>
+      <Sheet open={isOpen} onOpenChange={onClose}>
+        <SheetContent side="bottom" className="h-[85vh] flex flex-col p-3 sm:p-6">
+          <SheetHeader className="pb-2">
+            <SheetTitle className="text-lg">All Transactions for {month}</SheetTitle>
+            <SheetDescription className="text-sm">
+              A complete list of your activity. Swipe left on an item to edit or delete.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex flex-col gap-2 mb-3">
+            <div className="flex gap-2">
+              <Select value={accountFilter} onValueChange={setAccountFilter}>
+                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                  <SelectValue placeholder="Filter by account..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Accounts</SelectItem>
+                  {accountOptions.map((acc) => (
+                    <SelectItem key={acc} value={acc}>
+                      {acc}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                  <SelectValue placeholder="Filter by type..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="debit">Debit</SelectItem>
+                  <SelectItem value="credit">Credit</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              variant="ghost"
+              onClick={clearFilters}
+              className="flex items-center justify-center gap-1 bg-gray-800/30 hover:bg-gray-800/50 border border-gray-700/50 transition-colors w-full py-2"
+            >
+              <X className="h-4 w-4" /> Clear Filters
             </Button>
           </div>
-        </DialogHeader>
 
-        {/* Filters */}
-        <div className="p-4 space-y-3 border-b">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Filter className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm font-medium">Filters</span>
-            </div>
-            {hasActiveFilters && (
-              <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs">
-                Clear all
-              </Button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-2">
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="h-8">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((category) => (
-                  <SelectItem key={category} value={category}>
-                    {category}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={accountFilter} onValueChange={setAccountFilter}>
-              <SelectTrigger className="h-8">
-                <SelectValue placeholder="Account" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Accounts</SelectItem>
-                {accountOptions.map((account) => (
-                  <SelectItem key={account} value={account}>
-                    {account}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-8">
-                <SelectValue placeholder="Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="debit">Expenses</SelectItem>
-                <SelectItem value="credit">Income</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {hasActiveFilters && (
-            <div className="flex flex-wrap gap-1">
-              {categoryFilter !== "all" && (
-                <Badge variant="secondary" className="text-xs">
-                  {categoryFilter}
-                </Badge>
-              )}
-              {accountFilter !== "all" && (
-                <Badge variant="secondary" className="text-xs">
-                  {accountFilter}
-                </Badge>
-              )}
-              {typeFilter !== "all" && (
-                <Badge variant="secondary" className="text-xs">
-                  {typeFilter === "debit" ? "Expenses" : "Income"}
-                </Badge>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Transactions List */}
-        <div className="flex-1 overflow-y-auto p-4">
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            </div>
-          ) : filteredTransactions.length > 0 ? (
-            <div className="space-y-2">
-              {filteredTransactions.map((transaction) => (
-                <SwipeableTransactionItem
-                  key={transaction.id}
-                  transaction={{
-                    ...transaction,
-                    created_at: transaction.date, // Map date to created_at for compatibility
-                  }}
-                  onEdit={() => {}}
-                  onDelete={() => {}}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <div className="flex justify-center mb-4">
-                <div className="p-3 bg-gray-100 dark:bg-gray-800 rounded-full">
-                  <ArrowDownCircle className="h-8 w-8 text-gray-400" />
+          <ScrollArea className="flex-1 -mx-1">
+            <div className="space-y-2 px-1">
+              {filteredExpenses.length > 0 ? (
+                filteredExpenses.map((expense) => (
+                  <SwipeableTransactionItem
+                    key={expense.id}
+                    transaction={expense}
+                    onEdit={handleEdit}
+                    onDelete={onDeleteTransaction}
+                  />
+                ))
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No transactions match your filters.</p>
                 </div>
-              </div>
-              <h3 className="text-lg font-semibold mb-2">No Transactions Found</h3>
-              <p className="text-sm text-muted-foreground">
-                {hasActiveFilters ? "Try adjusting your filters" : "Your transactions will appear here"}
-              </p>
+              )}
             </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+          </ScrollArea>
+
+          <div className="pt-3 border-t border-gray-800">
+            <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsAddDialogOpen(true)}>
+              <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <AddTransactionDialog
+        isOpen={isAddDialogOpen}
+        onClose={() => setIsAddDialogOpen(false)}
+        onSave={onAddTransaction}
+        userId={userId}
+      />
+
+      <EditTransactionDialog
+        isOpen={!!editingTransaction}
+        onClose={() => setEditingTransaction(null)}
+        transaction={editingTransaction}
+        onSave={onEditTransaction}
+      />
+    </>
   )
 }
