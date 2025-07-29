@@ -5,26 +5,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { SwipeableTransactionItem } from "./swipeable-transaction-item"
-import { AddTransactionDialog } from "./add-transaction-dialog"
-import { EditTransactionDialog } from "./edit-transaction-dialog"
+import { Badge } from "@/components/ui/badge"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { SwipeableTransactionItem } from "@/components/main/swipeable-transaction-item"
+import { AddTransactionDialog } from "@/components/main/add-transaction-dialog"
+import { EditTransactionDialog } from "@/components/main/edit-transaction-dialog"
 import { createClient } from "@/lib/supabase/client"
-import { Search, Plus, Filter, X } from "lucide-react"
-import { toast } from "sonner"
-
-interface Expense {
-  id: string
-  user_id: string
-  spend_category: string
-  amount: number
-  direction: string
-  account_last4?: string | null
-  card_last4?: string | null
-  created_at: string
-  date: string
-  category: string
-  is_manual_entry?: boolean
-}
+import { Search, Filter, Plus, ArrowUpCircle, ArrowDownCircle, Calendar, CreditCard, X } from "lucide-react"
+import type { Expense } from "@/app/(main)/insights/page"
 
 interface BankAccount {
   id: string
@@ -48,6 +36,24 @@ interface AllTransactionsPopupProps {
   onDeleteTransaction: (transactionId: string) => Promise<void>
 }
 
+const CATEGORIES = [
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Others",
+]
+
 export function AllTransactionsPopup({
   isOpen,
   onClose,
@@ -59,19 +65,13 @@ export function AllTransactionsPopup({
   onDeleteTransaction,
 }: AllTransactionsPopupProps) {
   const [searchTerm, setSearchTerm] = useState("")
-  const [selectedCategory, setSelectedCategory] = useState("all")
-  const [selectedAccount, setSelectedAccount] = useState("all")
+  const [selectedCategory, setSelectedCategory] = useState<string>("all")
+  const [selectedAccount, setSelectedAccount] = useState<string>("all")
+  const [selectedDirection, setSelectedDirection] = useState<string>("all")
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
-
   const supabase = createClient()
-
-  useEffect(() => {
-    if (isOpen && userId) {
-      fetchBankAccounts()
-    }
-  }, [isOpen, userId])
 
   const fetchBankAccounts = async () => {
     if (!userId) return
@@ -89,92 +89,14 @@ export function AllTransactionsPopup({
     setBankAccounts(data || [])
   }
 
-  const categories = [
-    "Food & Dining",
-    "Groceries",
-    "Shopping",
-    "Transport",
-    "Entertainment",
-    "Utilities",
-    "Health & Medical",
-    "Education",
-    "Kids & Baby",
-    "Subscriptions",
-    "Bills & Dues",
-    "Investments",
-    "Gifts & Donations",
-    "Income",
-    "Others",
-  ]
-
-  const accountOptions = [
-    { value: "all", label: "All Accounts" },
-    { value: "manual", label: "Manual Entry" },
-    ...bankAccounts.map((account) => {
-      let last4 = ""
-      if (account.account_type === "bank_account") {
-        last4 = account.account_number_last4 || ""
-      } else if (account.account_type === "debit_card") {
-        last4 = account.debit_card_last4 || ""
-      } else if (account.account_type === "credit_card") {
-        last4 = account.credit_card_last4 || ""
-      }
-
-      return {
-        value: account.id,
-        label: `${account.bank_name} ${account.account_type.replace("_", " ")} ****${last4}`,
-      }
-    }),
-  ]
-
-  const filteredExpenses = expenses.filter((expense) => {
-    const matchesSearch = expense.category.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = selectedCategory === "all" || expense.spend_category === selectedCategory
-
-    let matchesAccount = true
-    if (selectedAccount !== "all") {
-      if (selectedAccount === "manual") {
-        matchesAccount = expense.is_manual_entry === true
-      } else {
-        // Match by bank account ID - we need to find the account that matches the last4 digits
-        const selectedBankAccount = bankAccounts.find((acc) => acc.id === selectedAccount)
-        if (selectedBankAccount) {
-          let accountLast4 = ""
-          if (selectedBankAccount.account_type === "bank_account") {
-            accountLast4 = selectedBankAccount.account_number_last4 || ""
-          } else if (selectedBankAccount.account_type === "debit_card") {
-            accountLast4 = selectedBankAccount.debit_card_last4 || ""
-          } else if (selectedBankAccount.account_type === "credit_card") {
-            accountLast4 = selectedBankAccount.credit_card_last4 || ""
-          }
-          matchesAccount = expense.account_last4 === accountLast4 || expense.card_last4 === accountLast4
-        }
-      }
+  useEffect(() => {
+    if (isOpen && userId) {
+      fetchBankAccounts()
     }
+  }, [isOpen, userId])
 
-    return matchesSearch && matchesCategory && matchesAccount
-  })
-
-  const clearFilters = () => {
-    setSearchTerm("")
-    setSelectedCategory("all")
-    setSelectedAccount("all")
-  }
-
-  const hasActiveFilters = searchTerm !== "" || selectedCategory !== "all" || selectedAccount !== "all"
-
-  const handleEditTransaction = (transaction: Expense) => {
-    setEditingTransaction(transaction)
-  }
-
-  const handleDeleteTransaction = async (transactionId: string) => {
-    try {
-      await onDeleteTransaction(transactionId)
-    } catch (error) {
-      console.error("Error deleting transaction:", error)
-      toast.error("Failed to delete transaction")
-    }
-  }
+  const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
+  const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
 
   const getAccountInfo = (expense: Expense) => {
     if (expense.is_manual_entry) {
@@ -209,19 +131,70 @@ export function AllTransactionsPopup({
     }
   }
 
+  // Generate account options from bank accounts
+  const accountOptions = bankAccounts.map((account) => {
+    let last4 = ""
+    if (account.account_type === "bank_account" && account.account_number_last4) {
+      last4 = account.account_number_last4
+    } else if (account.account_type === "debit_card" && account.debit_card_last4) {
+      last4 = account.debit_card_last4
+    } else if (account.account_type === "credit_card" && account.credit_card_last4) {
+      last4 = account.credit_card_last4
+    }
+
+    return {
+      value: last4,
+      label: `${account.bank_name} ${account.account_type.replace("_", " ")} ****${last4}`,
+    }
+  })
+
+  const filteredExpenses = expenses.filter((expense) => {
+    const matchesSearch =
+      expense.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      expense.spend_category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getAccountInfo(expense).toLowerCase().includes(searchTerm.toLowerCase())
+
+    const matchesCategory = selectedCategory === "all" || expense.spend_category === selectedCategory
+
+    const matchesAccount =
+      selectedAccount === "all" || expense.account_last4 === selectedAccount || expense.card_last4 === selectedAccount
+
+    const matchesDirection = selectedDirection === "all" || expense.direction.toLowerCase() === selectedDirection
+
+    return matchesSearch && matchesCategory && matchesAccount && matchesDirection
+  })
+
+  const totalDebit = filteredExpenses
+    .filter((e) => isDebitTransaction(e.direction))
+    .reduce((sum, e) => sum + e.amount, 0)
+
+  const totalCredit = filteredExpenses
+    .filter((e) => isCreditTransaction(e.direction))
+    .reduce((sum, e) => sum + e.amount, 0)
+
+  const clearFilters = () => {
+    setSearchTerm("")
+    setSelectedCategory("all")
+    setSelectedAccount("all")
+    setSelectedDirection("all")
+  }
+
+  const hasActiveFilters =
+    searchTerm || selectedCategory !== "all" || selectedAccount !== "all" || selectedDirection !== "all"
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-md mx-auto h-[90vh] flex flex-col p-0">
-          <DialogHeader className="p-4 pb-2 border-b">
-            <DialogTitle className="text-lg font-semibold">All Transactions - {month}</DialogTitle>
+        <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
+          <DialogHeader className="p-6 pb-4 border-b">
+            <DialogTitle className="text-xl font-bold cred-heading">All Transactions - {month}</DialogTitle>
           </DialogHeader>
 
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Search and Filters */}
-            <div className="p-4 space-y-3 border-b">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+          {/* Filters and Search */}
+          <div className="p-6 pb-4 space-y-4 border-b bg-muted/20">
+            <div className="flex flex-col sm:flex-row gap-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search transactions..."
                   value={searchTerm}
@@ -229,104 +202,162 @@ export function AllTransactionsPopup({
                   className="pl-10"
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                  <SelectTrigger className="text-sm">
-                    <SelectValue placeholder="Category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Categories</SelectItem>
-                    {categories.map((category) => (
-                      <SelectItem key={category} value={category}>
-                        {category}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select value={selectedAccount} onValueChange={setSelectedAccount}>
-                  <SelectTrigger className="text-sm">
-                    <SelectValue placeholder="Account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accountOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {hasActiveFilters && (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    {filteredExpenses.length} of {expenses.length} transactions
-                  </span>
-                  <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs">
-                    <X className="h-3 w-3 mr-1" />
-                    Clear filters
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            {/* Transaction List */}
-            <div className="flex-1 overflow-y-auto">
-              {filteredExpenses.length > 0 ? (
-                <div className="divide-y">
-                  {filteredExpenses.map((expense) => (
-                    <SwipeableTransactionItem
-                      key={expense.id}
-                      expense={expense}
-                      onEdit={() => handleEditTransaction(expense)}
-                      onDelete={() => handleDeleteTransaction(expense.id)}
-                      getAccountInfo={getAccountInfo}
-                      formatTransactionDate={formatTransactionDate}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="flex-1 flex items-center justify-center p-8">
-                  <div className="text-center text-muted-foreground">
-                    <Filter className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p className="text-lg font-medium mb-2">No transactions found</p>
-                    <p className="text-sm">Try adjusting your search or filters</p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Add Transaction Button */}
-            <div className="p-4 border-t">
               <Button
                 onClick={() => setIsAddDialogOpen(true)}
-                className="w-full bg-green-500 hover:bg-green-600 text-white"
+                className="cred-button bg-green-500 hover:bg-green-600 text-white"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add Transaction
               </Button>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {CATEGORIES.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={selectedAccount} onValueChange={setSelectedAccount}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Accounts" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Accounts</SelectItem>
+                  {accountOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={selectedDirection} onValueChange={setSelectedDirection}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="debit">Expenses</SelectItem>
+                  <SelectItem value="credit">Income</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Filter className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Filters applied</span>
+                </div>
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                  <X className="h-4 w-4 mr-1" />
+                  Clear all
+                </Button>
+              </div>
+            )}
           </div>
+
+          {/* Summary */}
+          <div className="p-6 py-4 border-b bg-muted/10">
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p className="text-sm text-muted-foreground">Total Transactions</p>
+                <p className="text-lg font-bold">{filteredExpenses.length}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Total Spent</p>
+                <p className="text-lg font-bold text-red-500 amount-display">₹{totalDebit.toLocaleString("en-IN")}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Total Income</p>
+                <p className="text-lg font-bold text-green-500 amount-display">
+                  ₹{totalCredit.toLocaleString("en-IN")}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Transactions List */}
+          <ScrollArea className="flex-1 p-6">
+            <div className="space-y-3">
+              {filteredExpenses.length > 0 ? (
+                filteredExpenses.map((expense) => (
+                  <SwipeableTransactionItem
+                    key={expense.id}
+                    onEdit={() => setEditingTransaction(expense)}
+                    onDelete={() => onDeleteTransaction(expense.id)}
+                  >
+                    <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                      <div className="flex items-center space-x-4">
+                        <div className="p-2 bg-background rounded-lg shadow-sm">
+                          {isCreditTransaction(expense.direction) ? (
+                            <ArrowUpCircle className="h-5 w-5 text-green-400" />
+                          ) : (
+                            <ArrowDownCircle className="h-5 w-5 text-red-400" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-semibold">{expense.category}</p>
+                          <p className="text-sm text-muted-foreground">{expense.spend_category}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <CreditCard className="h-3 w-3 text-muted-foreground" />
+                            <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                            {expense.is_manual_entry && (
+                              <Badge variant="outline" className="text-xs">
+                                Manual
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p
+                          className={`text-lg font-bold amount-display ${
+                            isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"
+                          }`}
+                        >
+                          {isCreditTransaction(expense.direction) ? "+" : "-"}₹{expense.amount.toLocaleString("en-IN")}
+                        </p>
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                          <Calendar className="h-3 w-3" />
+                          <span>{formatTransactionDate(expense.date)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </SwipeableTransactionItem>
+                ))
+              ) : (
+                <div className="text-center py-12 text-muted-foreground">
+                  <p className="text-lg font-medium">No transactions found</p>
+                  <p className="text-sm">Try adjusting your filters or search terms</p>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
         </DialogContent>
       </Dialog>
 
       <AddTransactionDialog
         isOpen={isAddDialogOpen}
         onClose={() => setIsAddDialogOpen(false)}
-        onAddTransaction={onAddTransaction}
-        userId={userId}
+        onAdd={onAddTransaction}
       />
 
-      {editingTransaction && (
-        <EditTransactionDialog
-          isOpen={!!editingTransaction}
-          onClose={() => setEditingTransaction(null)}
-          transaction={editingTransaction}
-          onEditTransaction={onEditTransaction}
-        />
-      )}
+      <EditTransactionDialog
+        isOpen={!!editingTransaction}
+        onClose={() => setEditingTransaction(null)}
+        transaction={editingTransaction}
+        onSave={onEditTransaction}
+      />
     </>
   )
 }
