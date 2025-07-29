@@ -334,16 +334,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="container mx-auto p-2 sm:p-4 space-y-4">
+      <div className="container mx-auto p-2 sm:p-4 space-y-6">
         {/* Your Accounts */}
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Accounts</h2>
           </div>
 
           {loadingAccounts ? (
-            <div className="h-48 relative">
-              <div className="w-full h-40 rounded-2xl p-5 text-white shadow-lg bg-gradient-to-br from-gray-800 to-gray-900">
+            <div className="h-52">
+              <div className="w-full h-44 rounded-2xl p-6 text-white shadow-lg bg-gradient-to-br from-gray-800 to-gray-900">
                 <div className="flex flex-col justify-center items-center h-full text-center">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mb-4"></div>
                   <p className="text-lg font-semibold">Your balances are being fetched</p>
@@ -353,49 +353,58 @@ export default function DashboardPage() {
             </div>
           ) : bankAccounts.length > 0 ? (
             <div className="space-y-4">
-              <div className="relative h-48 cursor-pointer" onTouchStart={handleTouchStart}>
+              <div className="relative h-52 cursor-pointer" onTouchStart={handleTouchStart}>
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
-                    "from-gray-800 to-gray-900",
-                    "from-blue-800 to-blue-900",
-                    "from-purple-800 to-purple-900",
-                    "from-green-800 to-green-900",
+                    "from-slate-900 to-slate-800",
+                    "from-blue-900 to-blue-800",
+                    "from-purple-900 to-purple-800",
+                    "from-emerald-900 to-emerald-800",
                   ]
                   const cardStyle = cardStyles[idx % cardStyles.length]
                   const isActive = idx === activeCardIndex
-                  const offset = (idx - activeCardIndex) * 20
+                  const offset = (idx - activeCardIndex) * 8
+                  const scale = isActive ? 1 : 0.96 - Math.abs(idx - activeCardIndex) * 0.02
 
                   return (
                     <div
                       key={account.id}
-                      className={`absolute w-full h-40 rounded-2xl p-5 text-white shadow-lg transition-all duration-500 ease-in-out transform bg-gradient-to-br ${cardStyle} ${
-                        isActive ? "scale-100 z-10" : "scale-95"
-                      }`}
+                      className={`absolute w-full h-44 rounded-2xl p-6 text-white shadow-xl transition-all duration-500 ease-out transform bg-gradient-to-br ${cardStyle} border border-white/10`}
                       style={{
                         top: `${Math.abs(offset)}px`,
                         zIndex: bankAccounts.length - Math.abs(idx - activeCardIndex),
-                        opacity: isActive ? 1 : 0.7,
+                        opacity: isActive ? 1 : 0.85 - Math.abs(idx - activeCardIndex) * 0.15,
+                        transform: `scale(${scale})`,
                       }}
                       onClick={() => handleCardClick(idx)}
                     >
                       <div className="flex flex-col justify-between h-full">
                         <div className="flex justify-between items-start">
                           <div>
-                            <p className="font-semibold text-lg">{account.bank_name}</p>
-                            <p className="text-xs opacity-70">
+                            <p className="font-bold text-xl tracking-wide">{account.bank_name}</p>
+                            <p className="text-sm opacity-80 mt-1">
                               {account.account_type === "credit_card" ? "Credit Card" : "Savings Account"}
                             </p>
                           </div>
-                          <Banknote className="w-6 h-6 opacity-50" />
+                          <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                            <Banknote className="w-6 h-6" />
+                          </div>
                         </div>
-                        <div className="text-left">
-                          <p className="text-lg font-bold tracking-wider">{formatBalance(account)}</p>
-                          <p className="text-sm font-mono tracking-widest opacity-80">
-                            ••••{" "}
-                            {account.account_type === "credit_card"
-                              ? account.credit_card_last4
-                              : account.account_number_last4}
-                          </p>
+                        <div className="space-y-2">
+                          <p className="text-2xl font-bold tracking-wide">{formatBalance(account)}</p>
+                          <div className="flex justify-between items-center">
+                            <p className="text-sm font-mono tracking-widest opacity-90">
+                              ••••{" "}
+                              {account.account_type === "credit_card"
+                                ? account.credit_card_last4
+                                : account.account_number_last4}
+                            </p>
+                            <div className="flex space-x-1">
+                              <div className="w-2 h-2 bg-white/60 rounded-full"></div>
+                              <div className="w-2 h-2 bg-white/40 rounded-full"></div>
+                              <div className="w-2 h-2 bg-white/20 rounded-full"></div>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -405,12 +414,12 @@ export default function DashboardPage() {
 
               {/* Card indicators */}
               {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2">
+                <div className="flex justify-center space-x-2 mt-4">
                   {bankAccounts.map((_, idx) => (
                     <button
                       key={idx}
                       className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                        idx === activeCardIndex ? "bg-primary" : "bg-muted-foreground/30"
+                        idx === activeCardIndex ? "bg-primary w-6" : "bg-muted-foreground/30"
                       }`}
                       onClick={() => handleCardClick(idx)}
                     />
