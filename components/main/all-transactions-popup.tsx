@@ -28,9 +28,11 @@ interface AllTransactionsPopupProps {
 interface BankAccount {
   id: string
   user_id: string
-  account_type: "bank_account" | "credit_card"
+  account_type: "bank_account" | "credit_card" | "debit_card"
+  bank_name: string
   account_number_last4?: string | null
   credit_card_last4?: string | null
+  debit_card_last4?: string | null
 }
 
 export function AllTransactionsPopup({
@@ -58,7 +60,7 @@ export function AllTransactionsPopup({
 
       const { data, error } = await supabase
         .from("bank_accounts")
-        .select("id, user_id, account_type, account_number_last4, credit_card_last4")
+        .select("id, user_id, account_type, bank_name, account_number_last4, credit_card_last4, debit_card_last4")
         .eq("user_id", userId)
 
       if (error) {
@@ -75,13 +77,28 @@ export function AllTransactionsPopup({
   }, [isOpen, userId, supabase])
 
   const accountOptions = useMemo(() => {
-    const accounts: string[] = []
+    const accounts: Array<{ value: string; label: string }> = []
 
     bankAccounts.forEach((account) => {
+      let last4 = ""
+      let accountTypeLabel = ""
+
       if (account.account_type === "bank_account" && account.account_number_last4) {
-        accounts.push(`Account ****${account.account_number_last4}`)
+        last4 = account.account_number_last4
+        accountTypeLabel = "Account"
+      } else if (account.account_type === "debit_card" && account.debit_card_last4) {
+        last4 = account.debit_card_last4
+        accountTypeLabel = "Debit Card"
       } else if (account.account_type === "credit_card" && account.credit_card_last4) {
-        accounts.push(`Card ****${account.credit_card_last4}`)
+        last4 = account.credit_card_last4
+        accountTypeLabel = "Credit Card"
+      }
+
+      if (last4) {
+        accounts.push({
+          value: last4,
+          label: `${account.bank_name} ${accountTypeLabel} ****${last4}`,
+        })
       }
     })
 
@@ -96,8 +113,7 @@ export function AllTransactionsPopup({
       })
       .filter((exp) => {
         if (accountFilter === "all") return true
-        const accountId = accountFilter.split("****")[1]
-        return exp.account_last4 === accountId || exp.card_last4 === accountId
+        return exp.account_last4 === accountFilter || exp.card_last4 === accountFilter
       })
   }, [expenses, accountFilter, typeFilter])
 
@@ -130,8 +146,8 @@ export function AllTransactionsPopup({
                 <SelectContent>
                   <SelectItem value="all">All Accounts</SelectItem>
                   {accountOptions.map((acc) => (
-                    <SelectItem key={acc} value={acc}>
-                      {acc}
+                    <SelectItem key={acc.value} value={acc.value}>
+                      {acc.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
