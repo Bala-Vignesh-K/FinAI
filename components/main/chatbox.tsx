@@ -29,13 +29,11 @@ const parseMarkdown = (text: string) => {
 
   let processedText = text
 
-  // Handle JSON table format BEFORE HTML escaping
-  // Look for JSON objects that contain a "table" property
-  const jsonTableRegex = /\{\s*"table"\s*:\s*\{[^}]*"title"[^}]*"headers"[^}]*"rows"[^}]*\}[^}]*\}/g
+  // Handle JSON table format FIRST, before any HTML escaping
+  const jsonTableRegex = /\{\s*"table"\s*:\s*\{[\s\S]*?\}\s*\}/g
 
   processedText = processedText.replace(jsonTableRegex, (match) => {
     try {
-      // Try to parse the JSON directly
       const jsonData = JSON.parse(match)
 
       if (jsonData.table && jsonData.table.headers && jsonData.table.rows) {
@@ -86,107 +84,30 @@ const parseMarkdown = (text: string) => {
       }
     } catch (e) {
       console.error("JSON parsing error:", e)
-      // If JSON parsing fails, try a more flexible approach
-      try {
-        // Look for the table structure manually
-        const titleMatch = match.match(/"title":\s*"([^"]*)"/)
-        const headersMatch = match.match(/"headers":\s*\[([^\]]*)\]/)
-        const rowsMatch = match.match(/"rows":\s*\[([^\]]*(?:\][^\]]*)*)\]/)
-        const summaryMatch = match.match(/"summary":\s*"([^"]*)"/)
-
-        if (headersMatch && rowsMatch) {
-          const title = titleMatch ? titleMatch[1] : ""
-          const summary = summaryMatch ? summaryMatch[1] : ""
-
-          // Parse headers
-          const headers = headersMatch[1].split(",").map((h) => h.trim().replace(/"/g, ""))
-
-          // Parse rows (this is more complex due to nested arrays)
-          const rowsStr = rowsMatch[1]
-          const rows = []
-          let currentRow = []
-          let inQuotes = false
-          let currentCell = ""
-          let bracketCount = 0
-
-          for (let i = 0; i < rowsStr.length; i++) {
-            const char = rowsStr[i]
-
-            if (char === '"' && rowsStr[i - 1] !== "\\") {
-              inQuotes = !inQuotes
-            } else if (char === "[" && !inQuotes) {
-              bracketCount++
-              if (bracketCount === 1) continue
-            } else if (char === "]" && !inQuotes) {
-              bracketCount--
-              if (bracketCount === 0) {
-                if (currentCell.trim()) {
-                  currentRow.push(currentCell.trim().replace(/"/g, ""))
-                }
-                if (currentRow.length > 0) {
-                  rows.push(currentRow)
-                }
-                currentRow = []
-                currentCell = ""
-                continue
-              }
-            } else if (char === "," && !inQuotes && bracketCount === 1) {
-              currentRow.push(currentCell.trim().replace(/"/g, ""))
-              currentCell = ""
-              continue
-            }
-
-            if (bracketCount > 0) {
-              currentCell += char
-            }
-          }
-
-          // Generate table HTML
-          let tableHtml =
-            '<div class="my-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">'
-
-          if (title) {
-            tableHtml += `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600"><h3 class="text-sm font-semibold text-gray-800 dark:text-gray-200">${title}</h3></div>`
-          }
-
-          tableHtml += '<div class="overflow-x-auto">'
-          tableHtml += '<table class="w-full min-w-full">'
-          tableHtml += '<thead class="bg-gray-100 dark:bg-gray-700"><tr>'
-
-          headers.forEach((header) => {
-            tableHtml += `<th class="px-3 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap">${header}</th>`
-          })
-
-          tableHtml += "</tr></thead>"
-          tableHtml += '<tbody class="divide-y divide-gray-200 dark:divide-gray-600">'
-
-          rows.forEach((row, index) => {
-            const bgClass = index % 2 === 0 ? "bg-white dark:bg-gray-800" : "bg-gray-50 dark:bg-gray-750"
-            tableHtml += `<tr class="${bgClass}">`
-            row.forEach((cell) => {
-              tableHtml += `<td class="px-3 py-2 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">${cell}</td>`
-            })
-            tableHtml += "</tr>"
-          })
-
-          tableHtml += "</tbody></table></div>"
-
-          if (summary) {
-            tableHtml += `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600"><p class="text-xs text-gray-600 dark:text-gray-400 font-medium">${summary}</p></div>`
-          }
-
-          tableHtml += "</div>"
-          return tableHtml
-        }
-      } catch (fallbackError) {
-        console.error("Fallback parsing error:", fallbackError)
-      }
     }
     return match
   })
 
-  // Now escape HTML to prevent XSS
+  // Now escape HTML to prevent XSS, but preserve our generated table HTML
+  // We'll use a placeholder system to protect our table HTML
+  const tablePlaceholders = []
+  let placeholderIndex = 0
+
+  // Replace table HTML with placeholders
+  processedText = processedText.replace(/<div class="my-4 bg-white[\s\S]*?<\/div>/g, (match) => {
+    const placeholder = `__TABLE_PLACEHOLDER_${placeholderIndex}__`
+    tablePlaceholders[placeholderIndex] = match
+    placeholderIndex++
+    return placeholder
+  })
+
+  // Now escape HTML for the rest of the content
   processedText = processedText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+  // Restore table HTML
+  tablePlaceholders.forEach((tableHtml, index) => {
+    processedText = processedText.replace(`__TABLE_PLACEHOLDER_${index}__`, tableHtml)
+  })
 
   // Handle LaTeX math expressions (block math with \[ ... \])
   processedText = processedText.replace(/\\\[(.*?)\\\]/gs, (match, formula) => {
