@@ -370,7 +370,7 @@ export default function DashboardPage() {
                   const cardStyle = cardStyles[idx % cardStyles.length]
                   const isActive = idx === activeCardIndex
 
-                  // Horizontal stacking layout like in the video
+                  // Horizontal stacking layout with increased width
                   let translateX = 0
                   let translateY = 0
                   let scale = 1
@@ -379,24 +379,24 @@ export default function DashboardPage() {
                   let width = "100%"
 
                   if (isActive) {
-                    // Active card - positioned on the left, full size
+                    // Active card - positioned on the left, increased width
                     translateX = 0
                     translateY = 0
                     scale = 1
                     zIndex = bankAccounts.length + 10
-                    width = bankAccounts.length > 1 ? "75%" : "100%"
+                    width = bankAccounts.length > 1 ? "85%" : "100%"
                   } else {
-                    // Background cards - stacked to the right with visible edges
+                    // Background cards - stacked to the right with visible edges, increased width
                     const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
                     if (position === 0) {
                       // This is the active card case, handled above
                     } else {
-                      // Stack cards to the right with visible left edges
-                      translateX = 60 + (position - 1) * 15 // Horizontal offset to the right
+                      // Stack cards to the right with visible left edges, increased horizontal offset
+                      translateX = 70 + (position - 1) * 20 // Increased horizontal offset
                       translateY = (position - 1) * 5 // Slight vertical offset
                       scale = 0.9 - (position - 1) * 0.05
                       zIndex = bankAccounts.length - position
-                      width = "70%"
+                      width = "80%" // Increased width for background cards
                       opacity = 0.8 - (position - 1) * 0.1
                     }
                   }
@@ -424,7 +424,7 @@ export default function DashboardPage() {
                         <div className="relative flex flex-col justify-between h-full">
                           <div className="flex justify-between items-start">
                             <div>
-                              <p className="font-bold text-lg tracking-wide">{account.bank_name}</p>
+                              <p className="font-bold text-base tracking-wide">{account.bank_name}</p>
                               <p className="text-xs opacity-80 mt-1 font-medium">
                                 {account.account_type === "credit_card"
                                   ? "Credit Card"
@@ -442,9 +442,9 @@ export default function DashboardPage() {
 
                           {isActive && (
                             <div className="space-y-2">
-                              <p className="text-xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
+                              <p className="text-lg font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
                               <div className="flex justify-between items-center">
-                                <p className="text-sm font-mono tracking-widest opacity-90 font-semibold">
+                                <p className="text-xs font-mono tracking-widest opacity-90 font-semibold">
                                   ••••{" "}
                                   {account.account_type === "credit_card"
                                     ? account.credit_card_last4
