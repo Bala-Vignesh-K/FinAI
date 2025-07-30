@@ -134,7 +134,7 @@ export function NotificationPopup({
     <Sheet open={isOpen} onOpenChange={onClose}>
       <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md">
         <SheetHeader>
-          <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
             <SheetTitle className="flex items-center gap-2">
               <Bell className="h-5 w-5" />
               Notifications
@@ -144,21 +144,11 @@ export function NotificationPopup({
                 </Badge>
               )}
             </SheetTitle>
-            <div className="flex justify-between items-center">
-              <SheetDescription className="flex-1">
-                Stay updated with your financial insights and goals.
-              </SheetDescription>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={markAllAsRead}
-                disabled={unreadCount === 0}
-                className="ml-2 shrink-0"
-              >
-                Mark all read
-              </Button>
-            </div>
+            <Button variant="ghost" size="sm" onClick={markAllAsRead} disabled={unreadCount === 0}>
+              Mark all read
+            </Button>
           </div>
+          <SheetDescription>Stay updated with your financial insights and goals.</SheetDescription>
         </SheetHeader>
 
         <div className="mt-6 space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto">
