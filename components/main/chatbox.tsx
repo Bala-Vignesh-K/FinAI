@@ -291,7 +291,7 @@ export function Chatbox({
 
   return (
     <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
-      <ScrollArea className="flex-1 p-2 lg:pb-32" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 p-2 lg:pb-40" ref={scrollAreaRef}>
         <div className="space-y-4">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
@@ -326,7 +326,7 @@ export function Chatbox({
         </div>
       </ScrollArea>
 
-      <div className="flex items-center gap-2 border-t p-2 bg-muted/20 lg:fixed lg:bottom-0 lg:left-0 lg:right-0 lg:z-10 lg:bg-background/95 lg:backdrop-blur-sm lg:border-t lg:p-8 lg:mb-8">
+      <div className="flex items-center gap-2 border-t p-2 bg-muted/20 lg:fixed lg:bottom-16 lg:left-0 lg:right-0 lg:z-10 lg:bg-background/95 lg:backdrop-blur-sm lg:border-t lg:p-10 lg:mb-16">
         <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 h-8 w-8 lg:h-12 lg:w-12">
           <Paperclip className="h-4 w-4 lg:h-5 lg:w-5" />
           <span className="sr-only">Attach file</span>
