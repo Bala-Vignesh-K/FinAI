@@ -363,7 +363,7 @@ export default function DashboardPage() {
               <div
                 className={`relative cursor-pointer ${getCardsContainerHeight()}`}
                 onTouchStart={handleTouchStart}
-                style={{ height: `${Math.max(200, 160 + (bankAccounts.length - 1) * 20)}px` }}
+                style={{ height: `${Math.max(200, 140 + (bankAccounts.length - 1) * 15)}px` }}
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
@@ -395,7 +395,7 @@ export default function DashboardPage() {
                       // This is the active card case, handled above
                     } else {
                       // Stack cards below the active one with reduced spacing to avoid dots overlap
-                      translateY = 100 + (position - 1) * 20
+                      translateY = 80 + (position - 1) * 15
                       scale = 0.95 - (position - 1) * 0.02
                       zIndex = bankAccounts.length - position
                       opacity = 1
@@ -424,8 +424,10 @@ export default function DashboardPage() {
                         <div className="relative flex flex-col justify-between h-full">
                           <div className="flex justify-between items-start">
                             <div>
-                              <p className="font-bold text-xl tracking-wide">{account.bank_name}</p>
-                              <p className="text-sm opacity-80 mt-1 font-medium">
+                              <p className={`font-bold tracking-wide ${isActive ? "text-xl" : "text-sm"}`}>
+                                {account.bank_name}
+                              </p>
+                              <p className={`opacity-80 mt-1 font-medium ${isActive ? "text-sm" : "text-xs"}`}>
                                 {account.account_type === "credit_card"
                                   ? "Credit Card"
                                   : account.account_type === "debit_card"
@@ -469,7 +471,7 @@ export default function DashboardPage() {
 
               {/* Enhanced card indicators */}
               {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2 mt-6">
+                <div className="flex justify-center space-x-2 mt-8">
                   {bankAccounts.map((_, idx) => (
                     <button
                       key={idx}
