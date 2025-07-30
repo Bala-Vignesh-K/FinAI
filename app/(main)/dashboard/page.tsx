@@ -34,10 +34,11 @@ interface Goal {
 interface BankAccount {
   id: string
   bank_name: string
-  account_type: "bank_account" | "credit_card"
+  account_type: "bank_account" | "credit_card" | "debit_card"
   balance: number | null
   account_number_last4?: string
   credit_card_last4?: string
+  debit_card_last4?: string
 }
 
 export default function DashboardPage() {
@@ -118,7 +119,7 @@ export default function DashboardPage() {
       try {
         const { data, error } = await supabase
           .from("bank_accounts")
-          .select("id, bank_name, account_type, balance, account_number_last4, credit_card_last4")
+          .select("id, bank_name, account_type, balance, account_number_last4, credit_card_last4, debit_card_last4")
           .eq("user_id", currentUserId)
           .order("created_at", { ascending: true })
 
@@ -362,7 +363,7 @@ export default function DashboardPage() {
               <div
                 className={`relative cursor-pointer ${getCardsContainerHeight()}`}
                 onTouchStart={handleTouchStart}
-                style={{ height: `${Math.max(200, 180 + (bankAccounts.length - 1) * 32)}px` }}
+                style={{ height: `${Math.max(200, 160 + (bankAccounts.length - 1) * 20)}px` }}
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
@@ -393,11 +394,11 @@ export default function DashboardPage() {
                     if (position === 0) {
                       // This is the active card case, handled above
                     } else {
-                      // Stack cards below the active one
-                      translateY = 120 + (position - 1) * 28
+                      // Stack cards below the active one with reduced spacing to avoid dots overlap
+                      translateY = 100 + (position - 1) * 20
                       scale = 0.95 - (position - 1) * 0.02
                       zIndex = bankAccounts.length - position
-                      opacity = 1 // No fading as requested
+                      opacity = 1
                     }
                   }
 
@@ -425,30 +426,40 @@ export default function DashboardPage() {
                             <div>
                               <p className="font-bold text-xl tracking-wide">{account.bank_name}</p>
                               <p className="text-sm opacity-80 mt-1 font-medium">
-                                {account.account_type === "credit_card" ? "Credit Card" : "Savings Account"}
+                                {account.account_type === "credit_card"
+                                  ? "Credit Card"
+                                  : account.account_type === "debit_card"
+                                    ? "Debit Card"
+                                    : "Savings Account"}
                               </p>
                             </div>
-                            <div className="p-3 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
-                              <Banknote className="w-6 h-6" />
-                            </div>
+                            {isActive && (
+                              <div className="p-3 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
+                                <Banknote className="w-6 h-6" />
+                              </div>
+                            )}
                           </div>
 
-                          <div className="space-y-3">
-                            <p className="text-2xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
-                            <div className="flex justify-between items-center">
-                              <p className="text-base font-mono tracking-widest opacity-90 font-semibold">
-                                ••••{" "}
-                                {account.account_type === "credit_card"
-                                  ? account.credit_card_last4
-                                  : account.account_number_last4}
-                              </p>
-                              <div className="flex space-x-1.5">
-                                <div className="w-2.5 h-2.5 bg-white/70 rounded-full"></div>
-                                <div className="w-2.5 h-2.5 bg-white/50 rounded-full"></div>
-                                <div className="w-2.5 h-2.5 bg-white/30 rounded-full"></div>
+                          {isActive && (
+                            <div className="space-y-3">
+                              <p className="text-2xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
+                              <div className="flex justify-between items-center">
+                                <p className="text-base font-mono tracking-widest opacity-90 font-semibold">
+                                  ••••{" "}
+                                  {account.account_type === "credit_card"
+                                    ? account.credit_card_last4
+                                    : account.account_type === "debit_card"
+                                      ? account.debit_card_last4
+                                      : account.account_number_last4}
+                                </p>
+                                <div className="flex space-x-1.5">
+                                  <div className="w-2.5 h-2.5 bg-white/70 rounded-full"></div>
+                                  <div className="w-2.5 h-2.5 bg-white/50 rounded-full"></div>
+                                  <div className="w-2.5 h-2.5 bg-white/30 rounded-full"></div>
+                                </div>
                               </div>
                             </div>
-                          </div>
+                          )}
                         </div>
                       </div>
                     </div>
