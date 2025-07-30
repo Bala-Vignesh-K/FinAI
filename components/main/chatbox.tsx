@@ -29,84 +29,108 @@ const parseMarkdown = (text: string) => {
 
   let processedText = text
 
-  // Handle JSON table format FIRST - look for complete JSON table objects
-  const jsonTableMatches = processedText.match(/\{\s*"table"\s*:\s*\{[\s\S]*?\}\s*\}/g)
+  // FIRST: Handle JSON table format before ANY other processing
+  // Look for JSON objects containing table data
+  try {
+    // Find all potential JSON objects in the text
+    const jsonRegex = /\{[^{}]*"table"[^{}]*\{[^{}]*"title"[^{}]*"headers"[^{}]*"rows"[^{}]*\}[^{}]*\}/g
+    let match
+    const replacements = []
 
-  if (jsonTableMatches) {
-    jsonTableMatches.forEach((match) => {
+    while ((match = jsonRegex.exec(text)) !== null) {
       try {
-        const jsonData = JSON.parse(match)
+        const jsonStr = match[0]
+        const jsonData = JSON.parse(jsonStr)
 
         if (jsonData.table && jsonData.table.headers && jsonData.table.rows) {
           const { title, headers, rows, summary } = jsonData.table
 
-          let tableHtml =
-            '<div class="my-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">'
+          const tableHtml = `
+            <div class="my-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
+              ${
+                title
+                  ? `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
+                <h3 class="text-sm font-semibold text-gray-800 dark:text-gray-200">${title}</h3>
+              </div>`
+                  : ""
+              }
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-full">
+                  <thead class="bg-gray-100 dark:bg-gray-700">
+                    <tr>
+                      ${headers
+                        .map(
+                          (header) =>
+                            `<th class="px-3 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap">${header}</th>`,
+                        )
+                        .join("")}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-200 dark:divide-gray-600">
+                    ${rows
+                      .map((row, index) => {
+                        const bgClass = index % 2 === 0 ? "bg-white dark:bg-gray-800" : "bg-gray-50 dark:bg-gray-750"
+                        return `<tr class="${bgClass}">
+                        ${row
+                          .map(
+                            (cell) =>
+                              `<td class="px-3 py-2 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">${cell}</td>`,
+                          )
+                          .join("")}
+                      </tr>`
+                      })
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+              ${
+                summary
+                  ? `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600">
+                <p class="text-xs text-gray-600 dark:text-gray-400 font-medium">${summary}</p>
+              </div>`
+                  : ""
+              }
+            </div>
+          `
 
-          // Add title if present
-          if (title) {
-            tableHtml += `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600"><h3 class="text-sm font-semibold text-gray-800 dark:text-gray-200">${title}</h3></div>`
-          }
-
-          // Add scrollable table container
-          tableHtml += '<div class="overflow-x-auto">'
-          tableHtml += '<table class="w-full min-w-full">'
-
-          // Add headers
-          tableHtml += '<thead class="bg-gray-100 dark:bg-gray-700">'
-          tableHtml += "<tr>"
-          headers.forEach((header) => {
-            tableHtml += `<th class="px-3 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap">${header}</th>`
+          replacements.push({
+            original: jsonStr,
+            replacement: tableHtml,
           })
-          tableHtml += "</tr>"
-          tableHtml += "</thead>"
-
-          // Add rows
-          tableHtml += '<tbody class="divide-y divide-gray-200 dark:divide-gray-600">'
-          rows.forEach((row, index) => {
-            const bgClass = index % 2 === 0 ? "bg-white dark:bg-gray-800" : "bg-gray-50 dark:bg-gray-750"
-            tableHtml += `<tr class="${bgClass}">`
-            row.forEach((cell) => {
-              tableHtml += `<td class="px-3 py-2 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">${cell}</td>`
-            })
-            tableHtml += "</tr>"
-          })
-          tableHtml += "</tbody>"
-          tableHtml += "</table>"
-          tableHtml += "</div>" // Close scrollable container
-
-          // Add summary if present
-          if (summary) {
-            tableHtml += `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600"><p class="text-xs text-gray-600 dark:text-gray-400 font-medium">${summary}</p></div>`
-          }
-
-          tableHtml += "</div>"
-
-          // Replace the JSON with the table HTML
-          processedText = processedText.replace(match, tableHtml)
         }
       } catch (e) {
         console.error("JSON parsing error:", e)
       }
+    }
+
+    // Apply all replacements
+    replacements.forEach(({ original, replacement }) => {
+      processedText = processedText.replace(original, replacement)
     })
+  } catch (e) {
+    console.error("Error processing JSON tables:", e)
   }
 
-  // Now escape HTML for everything EXCEPT our generated tables
-  // Split by our table divs to preserve them
-  const parts = processedText.split(/(<div class="my-4 bg-white[\s\S]*?<\/div>)/g)
+  // Now escape HTML for the rest of the content, but preserve our table HTML
+  // We'll mark our tables with a special attribute and preserve them
+  const tableMarker = 'data-finai-table="true"'
+  processedText = processedText.replace(/<div class="my-4 bg-white/g, `<div ${tableMarker} class="my-4 bg-white`)
+
+  // Split by our marked tables and escape only non-table content
+  const parts = processedText.split(new RegExp(`(<div ${tableMarker}[\\s\\S]*?<\\/div>)`, "g"))
 
   processedText = parts
-    .map((part, index) => {
-      // If this part is a table (starts with our table div), don't escape it
-      if (part.startsWith('<div class="my-4 bg-white')) {
-        return part
+    .map((part) => {
+      if (part.includes(tableMarker)) {
+        // This is a table, don't escape it
+        return part.replace(tableMarker, "") // Remove the marker
+      } else {
+        // This is regular content, escape it
+        return part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       }
-      // Otherwise, escape HTML
-      return part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     })
     .join("")
 
-  // Continue with the rest of the markdown processing...
   // Handle LaTeX math expressions (block math with \[ ... \])
   processedText = processedText.replace(/\\\[(.*?)\\\]/gs, (match, formula) => {
     const cleanFormula = formula
