@@ -30,10 +30,19 @@ const parseMarkdown = (text: string) => {
   // First, escape any HTML to prevent XSS
   let processedText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-  // Handle JSON table format
+  // Handle JSON table format - improved detection and parsing
   processedText = processedText.replace(/\{[\s\S]*?"table"[\s\S]*?\}/g, (match) => {
     try {
-      const jsonData = JSON.parse(match.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"))
+      // First, try to parse the JSON directly
+      let jsonData
+      try {
+        jsonData = JSON.parse(match)
+      } catch (e) {
+        // If direct parsing fails, try unescaping HTML entities first
+        const unescapedMatch = match.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+        jsonData = JSON.parse(unescapedMatch)
+      }
+
       if (jsonData.table && jsonData.table.headers && jsonData.table.rows) {
         const { title, headers, rows, summary } = jsonData.table
 
@@ -81,6 +90,7 @@ const parseMarkdown = (text: string) => {
         return tableHtml
       }
     } catch (e) {
+      console.error("JSON parsing error:", e)
       // If JSON parsing fails, return the original text
       return match
     }
@@ -153,7 +163,7 @@ const parseMarkdown = (text: string) => {
   })
 
   // Clean up remaining LaTeX commands
-  processedText = processedText.replace(/\\([a-zA-Z]+)\{([^}]*)\}/g, "$2") // Remove \command{content} -> content
+  processedText = processedText.replace(/\\([a-zA-Z]+)\\{([^}]*)\}/g, "$2") // Remove \command{content} -> content
   processedText = processedText.replace(/\\([a-zA-Z]+)/g, "$1") // Remove \command -> command
   processedText = processedText.replace(/\\\\/g, "") // Remove double backslashes
 
