@@ -12,26 +12,30 @@ interface SwipeableTransactionItemProps {
     direction: "debit" | "credit"
     account_last4?: string
     card_last4?: string
-    created_at: string
+    date: string
   }
   onEdit: (transaction: any) => void
   onDelete: (id: string) => void
 }
 
 export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: SwipeableTransactionItemProps) {
-  const formatTimeAgo = (dateString: string) => {
-    const now = new Date()
+  const formatTransactionDate = (dateString: string) => {
     const transactionDate = new Date(dateString)
-    const diffInMinutes = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60))
+    const now = new Date()
+    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
 
-    if (diffInMinutes < 60) {
-      return diffInMinutes <= 1 ? "just now" : `${diffInMinutes}m ago`
-    } else if (diffInMinutes < 1440) {
-      const hours = Math.floor(diffInMinutes / 60)
-      return `${hours}h ago`
+    if (diffInDays === 0) {
+      return "Today"
+    } else if (diffInDays === 1) {
+      return "Yesterday"
+    } else if (diffInDays < 7) {
+      return `${diffInDays} days ago`
     } else {
-      const days = Math.floor(diffInMinutes / 1440)
-      return `${days}d ago`
+      return transactionDate.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+      })
     }
   }
 
@@ -79,7 +83,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-background rounded-lg shadow-sm">
-              {transaction.direction === "credit" ? (
+              {transaction.direction.toUpperCase() === "CREDIT" ? (
                 <ArrowUpCircle className="h-4 w-4 text-green-400" />
               ) : (
                 <ArrowDownCircle className="h-4 w-4 text-red-400" />
@@ -92,11 +96,11 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
           </div>
           <div className="text-right">
             <p
-              className={`font-bold text-sm ${transaction.direction === "credit" ? "text-green-500" : "text-red-500"}`}
+              className={`font-bold text-sm ${transaction.direction.toUpperCase() === "CREDIT" ? "text-green-500" : "text-red-500"}`}
             >
               ₹{transaction.amount.toLocaleString("en-IN")}
             </p>
-            <p className="text-xs text-muted-foreground">{formatTimeAgo(transaction.created_at)}</p>
+            <p className="text-xs text-muted-foreground">{formatTransactionDate(transaction.date)}</p>
           </div>
         </div>
       </motion.div>
