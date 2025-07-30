@@ -291,7 +291,7 @@ export function Chatbox({
 
   return (
     <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
-      <ScrollArea className="flex-1 p-2" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 p-2 lg:pb-16" ref={scrollAreaRef}>
         <div className="space-y-4">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
@@ -326,9 +326,9 @@ export function Chatbox({
         </div>
       </ScrollArea>
 
-      <div className="flex items-center gap-2 border-t p-2 bg-muted/20">
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 h-8 w-8">
-          <Paperclip className="h-4 w-4" />
+      <div className="flex items-center gap-2 border-t p-2 bg-muted/20 lg:fixed lg:bottom-0 lg:left-0 lg:right-0 lg:z-10 lg:bg-background/95 lg:backdrop-blur-sm lg:border-t lg:p-4">
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 h-8 w-8 lg:h-10 lg:w-10">
+          <Paperclip className="h-4 w-4 lg:h-5 lg:w-5" />
           <span className="sr-only">Attach file</span>
         </Button>
         <Input
@@ -337,15 +337,19 @@ export function Chatbox({
           onKeyPress={(e) => e.key === "Enter" && handleSend()}
           placeholder={placeholder}
           disabled={isLoading}
-          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8"
+          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8 lg:h-10 lg:bg-background lg:border lg:border-input"
         />
         <Button
           onClick={handleSend}
           size="icon"
           disabled={isLoading || !inputValue.trim()}
-          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8"
+          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 lg:h-10 lg:w-10"
         >
-          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          {isLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin lg:h-5 lg:w-5" />
+          ) : (
+            <Send className="h-4 w-4 lg:h-5 lg:w-5" />
+          )}
           <span className="sr-only">Send message</span>
         </Button>
       </div>

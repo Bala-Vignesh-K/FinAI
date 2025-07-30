@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Bot, Clock, Mail } from 'lucide-react'
+import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Bot, Clock, Mail } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
@@ -307,6 +307,12 @@ export default function DashboardPage() {
     }
   }
 
+  // Calculate dynamic spacing based on number of cards
+  const getCardsContainerHeight = () => {
+    if (bankAccounts.length <= 1) return "h-48"
+    return `h-${Math.min(48 + (bankAccounts.length - 1) * 8, 80)}`
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <DashboardHeader />
@@ -355,9 +361,9 @@ export default function DashboardPage() {
           ) : bankAccounts.length > 0 ? (
             <div className="space-y-4">
               <div
-                className="relative cursor-pointer"
+                className={`relative cursor-pointer ${getCardsContainerHeight()}`}
                 onTouchStart={handleTouchStart}
-                style={{ height: `${Math.max(180, 140 + (bankAccounts.length - 1) * 12)}px` }}
+                style={{ height: `${Math.max(200, 160 + (bankAccounts.length - 1) * 20)}px` }}
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
@@ -388,9 +394,9 @@ export default function DashboardPage() {
                     if (position === 0) {
                       // This is the active card case, handled above
                     } else {
-                      // Stack cards below the active one with minimal spacing
-                      translateY = 80 + (position - 1) * 12
-                      scale = 0.96 - (position - 1) * 0.01
+                      // Stack cards below the active one with reduced spacing to avoid dots overlap
+                      translateY = 100 + (position - 1) * 20
+                      scale = 0.95 - (position - 1) * 0.02
                       zIndex = bankAccounts.length - position
                       opacity = 1
                     }
@@ -418,10 +424,8 @@ export default function DashboardPage() {
                         <div className="relative flex flex-col justify-between h-full">
                           <div className="flex justify-between items-start">
                             <div>
-                              <p className={`font-bold tracking-wide ${isActive ? "text-lg" : "text-sm"}`}>
-                                {account.bank_name}
-                              </p>
-                              <p className={`opacity-80 mt-1 font-medium ${isActive ? "text-sm" : "text-xs"}`}>
+                              <p className="font-bold text-xl tracking-wide">{account.bank_name}</p>
+                              <p className="text-sm opacity-80 mt-1 font-medium">
                                 {account.account_type === "credit_card"
                                   ? "Credit Card"
                                   : account.account_type === "debit_card"
@@ -438,9 +442,9 @@ export default function DashboardPage() {
 
                           {isActive && (
                             <div className="space-y-3">
-                              <p className="text-xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
+                              <p className="text-2xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
                               <div className="flex justify-between items-center">
-                                <p className="text-sm font-mono tracking-widest opacity-90 font-semibold">
+                                <p className="text-base font-mono tracking-widest opacity-90 font-semibold">
                                   ••••{" "}
                                   {account.account_type === "credit_card"
                                     ? account.credit_card_last4
@@ -448,6 +452,11 @@ export default function DashboardPage() {
                                       ? account.debit_card_last4
                                       : account.account_number_last4}
                                 </p>
+                                <div className="flex space-x-1.5">
+                                  <div className="w-2.5 h-2.5 bg-white/70 rounded-full"></div>
+                                  <div className="w-2.5 h-2.5 bg-white/50 rounded-full"></div>
+                                  <div className="w-2.5 h-2.5 bg-white/30 rounded-full"></div>
+                                </div>
                               </div>
                             </div>
                           )}
@@ -460,7 +469,7 @@ export default function DashboardPage() {
 
               {/* Enhanced card indicators */}
               {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2 mt-8">
+                <div className="flex justify-center space-x-2 mt-6">
                   {bankAccounts.map((_, idx) => (
                     <button
                       key={idx}
