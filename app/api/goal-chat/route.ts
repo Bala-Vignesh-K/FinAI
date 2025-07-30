@@ -12,12 +12,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Message is required" }, { status: 400 })
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser()
 
-    if (!user) {
+    if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -67,105 +68,21 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      const responseText = await response.text()
-      console.log("Raw response text:", responseText.substring(0, 200) + "...")
-
-      // Check if response is actually JSON
-      const contentType = response.headers.get("content-type")
-      if (!contentType || !contentType.includes("application/json")) {
-        console.error("Backend returned non-JSON response:", {
-          contentType,
-          responsePreview: responseText.substring(0, 500),
-        })
-
-        // Check if it's an HTML error page or timeout message
-        if (
-          responseText.includes("<html") ||
-          responseText.includes("<!DOCTYPE") ||
-          responseText.includes("FUNCTION_INVOCATION_TIMEOUT") ||
-          responseText.includes("An error occurred with your deployment")
-        ) {
-          return NextResponse.json(
-            {
-              reply:
-                "The goal tracking service is currently experiencing high load. Let me help you with goal planning directly! What's your savings target and timeline? For example: 'I want to save ₹50,000 for a vacation in 6 months'",
-            },
-            { status: 200 },
-          )
-        }
-
-        // If it's plain text that might be useful
-        if (responseText.length > 10 && responseText.length < 1000) {
-          const cleanText = responseText.trim()
-          if (cleanText && !cleanText.toLowerCase().includes("error") && !cleanText.toLowerCase().includes("timeout")) {
-            return NextResponse.json({ reply: cleanText }, { status: 200 })
-          }
-        }
-
-        return NextResponse.json(
-          {
-            reply:
-              "I'm experiencing some technical difficulties with the goal service. However, I can still provide goal planning advice! What financial goal would you like to work towards?",
-          },
-          { status: 200 },
-        )
-      }
-
-      // Try to parse as JSON
-      let data
-      try {
-        data = JSON.parse(responseText)
-      } catch (parseError) {
-        console.error("Failed to parse JSON response:", parseError)
-
-        return NextResponse.json(
-          {
-            reply:
-              "I received a response but couldn't process it properly. Let me help you with general goal planning instead! What financial goal would you like to work on? Please include the amount and your target timeline.",
-          },
-          { status: 200 },
-        )
-      }
-
+      const data = await response.json()
       console.log("Parsed response data:", data)
 
+      // Store the message pair in the database
+      await supabase.from("user_message_pairs").insert({
+        user_id: user.id,
+        agent: "GoalAgent",
+        message_pair: {
+          user: message,
+          assistant: data.reply || data.response || "No response received",
+        },
+      })
+
       // Handle different response formats
-      let reply = ""
-
-      if (data && typeof data === "object") {
-        if (data.reply) {
-          reply = data.reply
-        } else if (data.response) {
-          reply = data.response
-        } else if (data.message) {
-          reply = data.message
-        } else if (data.assistant) {
-          reply = data.assistant
-        } else if (data.user && data.assistant) {
-          reply = data.assistant
-        } else if (typeof data === "string") {
-          reply = data
-        } else {
-          const possibleTextFields = ["text", "content", "answer", "result", "output"]
-          for (const field of possibleTextFields) {
-            if (data[field] && typeof data[field] === "string") {
-              reply = data[field]
-              break
-            }
-          }
-
-          if (!reply) {
-            console.error("No recognizable reply field found in response:", Object.keys(data))
-            reply =
-              "I received your message but couldn't extract a proper response. Could you try rephrasing your question about your financial goals?"
-          }
-        }
-      } else if (typeof data === "string") {
-        reply = data
-      } else {
-        console.error("Invalid response data structure:", data)
-        reply = "I received an unexpected response format. Could you tell me more about your financial goal?"
-      }
+      let reply = data.reply || data.response || "No response received"
 
       // Ensure we have a valid reply
       if (!reply || typeof reply !== "string" || reply.trim().length === 0) {
