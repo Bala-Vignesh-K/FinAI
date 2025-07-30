@@ -8,7 +8,16 @@ import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { createClient } from "@/lib/supabase/client"
-import { PieChart, TrendingUp, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle, Bot } from "lucide-react"
+import {
+  PieChart,
+  TrendingUp,
+  TrendingDown,
+  ChevronDown,
+  Loader2,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Bot,
+} from "lucide-react"
 import { toast } from "sonner"
 
 // Valid category values from the database - EXACT MATCH
@@ -87,6 +96,10 @@ export default function InsightsPage() {
   const [chartData, setChartData] = useState<ChartData[]>([])
   const [totalSpent, setTotalSpent] = useState(0)
   const [lastMonthTotal, setLastMonthTotal] = useState(0)
+  const [monthOverMonthChange, setMonthOverMonthChange] = useState<{
+    percentage: number
+    isIncrease: boolean
+  } | null>(null)
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
   const [allExpenses, setAllExpenses] = useState<Expense[]>([])
 
@@ -152,6 +165,16 @@ export default function InsightsPage() {
       const startDate = new Date(Date.UTC(year, month - 1, 1)).toISOString()
       const endDate = new Date(Date.UTC(year, month, 1)).toISOString()
 
+      // Calculate last month dates
+      const lastMonthDate = new Date(year, month - 2, 1) // month - 2 because month is 1-indexed
+      const lastMonthStartDate = new Date(
+        Date.UTC(lastMonthDate.getFullYear(), lastMonthDate.getMonth(), 1),
+      ).toISOString()
+      const lastMonthEndDate = new Date(
+        Date.UTC(lastMonthDate.getFullYear(), lastMonthDate.getMonth() + 1, 1),
+      ).toISOString()
+
+      // Fetch current month expenses
       const { data: expenses, error } = await supabase
         .from("expenses")
         .select(
@@ -162,6 +185,14 @@ export default function InsightsPage() {
         .lt("date", endDate)
         .order("date", { ascending: false })
 
+      // Fetch last month expenses
+      const { data: lastMonthExpenses, error: lastMonthError } = await supabase
+        .from("expenses")
+        .select("amount, direction, spend_category")
+        .eq("user_id", currentUserId)
+        .gte("date", lastMonthStartDate)
+        .lt("date", lastMonthEndDate)
+
       if (error) {
         console.error("Error fetching expenses:", error)
         toast.error("Failed to fetch spending data.")
@@ -169,16 +200,50 @@ export default function InsightsPage() {
         return
       }
 
+      if (lastMonthError) {
+        console.error("Error fetching last month expenses:", lastMonthError)
+      }
+
       const formattedExpenses = (expenses as Expense[]) || []
       setAllExpenses(formattedExpenses)
       setRecentExpenses(formattedExpenses.slice(0, 4))
 
+      // Filter for debit transactions only
       const debitExpenses = formattedExpenses.filter(
         (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
       )
 
       const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
       setTotalSpent(total)
+
+      // Calculate last month total (debit transactions only)
+      const lastMonthDebitExpenses = (lastMonthExpenses || []).filter(
+        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      )
+      const lastMonthTotalAmount = lastMonthDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      setLastMonthTotal(lastMonthTotalAmount)
+
+      // Calculate month-over-month change
+      if (lastMonthTotalAmount > 0) {
+        const changeAmount = total - lastMonthTotalAmount
+        const changePercentage = Math.abs((changeAmount / lastMonthTotalAmount) * 100)
+        setMonthOverMonthChange({
+          percentage: Math.round(changePercentage),
+          isIncrease: changeAmount > 0,
+        })
+      } else if (total > 0) {
+        // If last month was 0 but current month has spending
+        setMonthOverMonthChange({
+          percentage: 100,
+          isIncrease: true,
+        })
+      } else {
+        // Both months are 0
+        setMonthOverMonthChange({
+          percentage: 0,
+          isIncrease: false,
+        })
+      }
 
       const categoryTotals: { [key: string]: number } = {}
       debitExpenses.forEach((exp) => {
@@ -367,8 +432,26 @@ export default function InsightsPage() {
                 <Card className="cred-card">
                   <CardContent className="p-3 text-center">
                     <div className="flex items-center justify-center space-x-1">
-                      <TrendingUp className="h-3 w-3 text-red-500" />
-                      <p className="text-lg font-bold amount-display text-red-500">--%</p>
+                      {monthOverMonthChange ? (
+                        <>
+                          {monthOverMonthChange.isIncrease ? (
+                            <TrendingUp className="h-3 w-3 text-red-500" />
+                          ) : (
+                            <TrendingDown className="h-3 w-3 text-green-500" />
+                          )}
+                          <p
+                            className={`text-lg font-bold amount-display ${monthOverMonthChange.isIncrease ? "text-red-500" : "text-green-500"}`}
+                          >
+                            {monthOverMonthChange.isIncrease ? "+" : "-"}
+                            {monthOverMonthChange.percentage}%
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <TrendingUp className="h-3 w-3 text-red-500" />
+                          <p className="text-lg font-bold amount-display text-red-500">--%</p>
+                        </>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">vs Last Month</p>
                   </CardContent>

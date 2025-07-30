@@ -21,7 +21,7 @@ const navItems = [
     icon: BarChart3,
   },
   {
-    name: "FinAI",
+    name: "MoneyPal",
     href: "/finai",
     icon: Bot,
   },

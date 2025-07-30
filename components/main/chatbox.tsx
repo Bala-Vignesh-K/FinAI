@@ -30,6 +30,63 @@ const parseMarkdown = (text: string) => {
   // First, escape any HTML to prevent XSS
   let processedText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
+  // Handle JSON table format
+  processedText = processedText.replace(/\{[\s\S]*?"table"[\s\S]*?\}/g, (match) => {
+    try {
+      const jsonData = JSON.parse(match.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"))
+      if (jsonData.table && jsonData.table.headers && jsonData.table.rows) {
+        const { title, headers, rows, summary } = jsonData.table
+
+        let tableHtml =
+          '<div class="my-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">'
+
+        // Add title if present
+        if (title) {
+          tableHtml += `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600"><h3 class="text-sm font-semibold text-gray-800 dark:text-gray-200">${title}</h3></div>`
+        }
+
+        // Add scrollable table container
+        tableHtml += '<div class="overflow-x-auto">'
+        tableHtml += '<table class="w-full min-w-full">'
+
+        // Add headers
+        tableHtml += '<thead class="bg-gray-100 dark:bg-gray-700">'
+        tableHtml += "<tr>"
+        headers.forEach((header) => {
+          tableHtml += `<th class="px-3 py-2 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap">${header}</th>`
+        })
+        tableHtml += "</tr>"
+        tableHtml += "</thead>"
+
+        // Add rows
+        tableHtml += '<tbody class="divide-y divide-gray-200 dark:divide-gray-600">'
+        rows.forEach((row, index) => {
+          const bgClass = index % 2 === 0 ? "bg-white dark:bg-gray-800" : "bg-gray-50 dark:bg-gray-750"
+          tableHtml += `<tr class="${bgClass}">`
+          row.forEach((cell) => {
+            tableHtml += `<td class="px-3 py-2 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">${cell}</td>`
+          })
+          tableHtml += "</tr>"
+        })
+        tableHtml += "</tbody>"
+        tableHtml += "</table>"
+        tableHtml += "</div>" // Close scrollable container
+
+        // Add summary if present
+        if (summary) {
+          tableHtml += `<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600"><p class="text-xs text-gray-600 dark:text-gray-400 font-medium">${summary}</p></div>`
+        }
+
+        tableHtml += "</div>"
+        return tableHtml
+      }
+    } catch (e) {
+      // If JSON parsing fails, return the original text
+      return match
+    }
+    return match
+  })
+
   // Handle LaTeX math expressions (block math with \[ ... \])
   processedText = processedText.replace(/\\\[(.*?)\\\]/gs, (match, formula) => {
     const cleanFormula = formula

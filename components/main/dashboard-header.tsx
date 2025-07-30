@@ -60,8 +60,8 @@ export function DashboardHeader() {
         </Button>
 
         <div className="text-center">
-          <h1 className="text-xl font-bold cred-heading">FinAI</h1>
-          <p className="text-xs text-muted-foreground">Good morning!</p>
+          <h1 className="text-xl font-bold cred-heading">MoneyPal</h1>
+          <p className="text-xs text-muted-foreground">Good Morning!</p>
         </div>
 
         <Button

@@ -320,7 +320,7 @@ export default function DashboardPage() {
                 <Bot className="h-4 w-4 text-blue-400" />
               </div>
               <div>
-                <p className="text-sm font-semibold">FinAI is here to help!</p>
+                <p className="text-sm font-semibold">MoneyPal is here to help!</p>
                 <p className="text-xs text-muted-foreground">Your AI-powered financial assistant</p>
               </div>
             </div>
