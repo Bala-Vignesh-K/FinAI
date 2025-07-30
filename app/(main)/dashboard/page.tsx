@@ -90,7 +90,8 @@ export default function DashboardPage() {
         .limit(2)
 
       if (error) {
-        throw error
+        console.error("Error fetching goals:", error)
+        return
       }
 
       const mappedGoals: Goal[] = data.map((goal, index) => {
@@ -305,6 +306,12 @@ export default function DashboardPage() {
     }
   }
 
+  // Calculate dynamic spacing based on number of cards
+  const getCardsContainerHeight = () => {
+    if (bankAccounts.length <= 1) return "h-48"
+    return `h-${Math.min(48 + (bankAccounts.length - 1) * 8, 80)}`
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <DashboardHeader />
@@ -353,9 +360,9 @@ export default function DashboardPage() {
           ) : bankAccounts.length > 0 ? (
             <div className="space-y-4">
               <div
-                className="relative cursor-pointer overflow-hidden"
+                className={`relative cursor-pointer ${getCardsContainerHeight()}`}
                 onTouchStart={handleTouchStart}
-                style={{ height: "200px" }}
+                style={{ height: `${Math.max(200, 180 + (bankAccounts.length - 1) * 32)}px` }}
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
@@ -368,50 +375,41 @@ export default function DashboardPage() {
                   const cardStyle = cardStyles[idx % cardStyles.length]
                   const isActive = idx === activeCardIndex
 
-                  // Calculate card dimensions and positions to fit within container
-                  const totalCards = bankAccounts.length
-                  const cardGap = 20 // Gap between stacked cards
-                  const stackedCardWidth = 60 // Width of each stacked card visible portion
-
+                  // CRED-inspired stacking with circular rotation
                   let translateY = 0
-                  let translateX = 0
+                  const translateX = 0
                   let scale = 1
                   let zIndex = bankAccounts.length
                   let opacity = 1
-                  let width = "100%"
 
                   if (isActive) {
-                    // Main card - normal position, reduced width to show stacked cards on right
+                    // Main card - fully visible at top
                     translateY = 0
-                    translateX = 0
                     scale = 1
                     zIndex = bankAccounts.length + 10
-                    width = totalCards > 1 ? `calc(100% - ${(totalCards - 1) * cardGap}px)` : "100%"
                   } else {
-                    // Background cards - stacked horizontally to the RIGHT of the main card
+                    // Background cards - stacked below with visible bottom portions
                     const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
-                    if (position > 0) {
-                      // Position cards to the right of the main card
-                      const mainCardWidth = totalCards > 1 ? `calc(100% - ${(totalCards - 1) * cardGap}px)` : "100%"
-                      translateY = position * 2 // Slight vertical offset for depth
-                      translateX = `calc(${mainCardWidth} + ${(position - 1) * cardGap}px)`
-                      scale = 1 - position * 0.02 // Slight scale reduction for depth
+                    if (position === 0) {
+                      // This is the active card case, handled above
+                    } else {
+                      // Stack cards below the active one
+                      translateY = 120 + (position - 1) * 28
+                      scale = 0.95 - (position - 1) * 0.02
                       zIndex = bankAccounts.length - position
-                      opacity = 1
-                      width = `${stackedCardWidth}px` // Fixed width for stacked cards
+                      opacity = 1 // No fading as requested
                     }
                   }
 
                   return (
                     <div
                       key={account.id}
-                      className={`absolute h-44 rounded-2xl text-white shadow-2xl transition-all duration-700 ease-out bg-gradient-to-br ${cardStyle} border border-white/20`}
+                      className={`absolute w-full h-44 rounded-2xl text-white shadow-2xl transition-all duration-700 ease-out bg-gradient-to-br ${cardStyle} border border-white/20`}
                       style={{
-                        transform: `translateY(${translateY}px) translateX(${translateX}) scale(${scale})`,
+                        transform: `translateY(${translateY}px) translateX(${translateX}px) scale(${scale})`,
                         zIndex,
                         opacity,
-                        width,
-                        transformOrigin: "left center",
+                        transformOrigin: "center top",
                       }}
                       onClick={() => handleCardClick(idx)}
                     >
@@ -430,26 +428,27 @@ export default function DashboardPage() {
                                 {account.account_type === "credit_card" ? "Credit Card" : "Savings Account"}
                               </p>
                             </div>
-                            {isActive && (
-                              <div className="p-3 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
-                                <Banknote className="w-6 h-6" />
-                              </div>
-                            )}
+                            <div className="p-3 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
+                              <Banknote className="w-6 h-6" />
+                            </div>
                           </div>
 
-                          {isActive && (
-                            <div className="space-y-3">
-                              <p className="text-2xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
-                              <div className="flex justify-between items-center">
-                                <p className="text-base font-mono tracking-widest opacity-90 font-semibold">
-                                  ••••{" "}
-                                  {account.account_type === "credit_card"
-                                    ? account.credit_card_last4
-                                    : account.account_number_last4}
-                                </p>
+                          <div className="space-y-3">
+                            <p className="text-2xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
+                            <div className="flex justify-between items-center">
+                              <p className="text-base font-mono tracking-widest opacity-90 font-semibold">
+                                ••••{" "}
+                                {account.account_type === "credit_card"
+                                  ? account.credit_card_last4
+                                  : account.account_number_last4}
+                              </p>
+                              <div className="flex space-x-1.5">
+                                <div className="w-2.5 h-2.5 bg-white/70 rounded-full"></div>
+                                <div className="w-2.5 h-2.5 bg-white/50 rounded-full"></div>
+                                <div className="w-2.5 h-2.5 bg-white/30 rounded-full"></div>
                               </div>
                             </div>
-                          )}
+                          </div>
                         </div>
                       </div>
                     </div>
