@@ -16,7 +16,7 @@ interface ChatMessage {
 const chatTypes = [
   {
     id: "general",
-    name: "General FinAI",
+    name: "General MoneyPal",
     icon: <Bot className="h-5 w-5" />,
     description: "General financial guidance",
   },
