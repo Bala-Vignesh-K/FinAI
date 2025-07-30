@@ -90,8 +90,7 @@ export default function DashboardPage() {
         .limit(2)
 
       if (error) {
-        console.error("Error fetching goals:", error)
-        return
+        throw error
       }
 
       const mappedGoals: Goal[] = data.map((goal, index) => {
@@ -359,11 +358,7 @@ export default function DashboardPage() {
             </div>
           ) : bankAccounts.length > 0 ? (
             <div className="space-y-4">
-              <div
-                className={`relative cursor-pointer ${getCardsContainerHeight()}`}
-                onTouchStart={handleTouchStart}
-                style={{ height: `${Math.max(200, 180 + (bankAccounts.length - 1) * 32)}px` }}
-              >
+              <div className={`relative cursor-pointer`} onTouchStart={handleTouchStart} style={{ height: "200px" }}>
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
                     "from-slate-900 via-slate-800 to-slate-900",
@@ -377,27 +372,29 @@ export default function DashboardPage() {
 
                   // CRED-inspired stacking with circular rotation
                   let translateY = 0
-                  const translateX = 0
+                  let translateX = 0
                   let scale = 1
                   let zIndex = bankAccounts.length
                   let opacity = 1
 
                   if (isActive) {
-                    // Main card - fully visible at top
+                    // Main card - fully visible at front
                     translateY = 0
+                    translateX = 0
                     scale = 1
                     zIndex = bankAccounts.length + 10
                   } else {
-                    // Background cards - stacked below with visible bottom portions
+                    // Background cards - stacked horizontally to the right with visible left edges
                     const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
                     if (position === 0) {
                       // This is the active card case, handled above
                     } else {
-                      // Stack cards below the active one
-                      translateY = 120 + (position - 1) * 28
-                      scale = 0.95 - (position - 1) * 0.02
+                      // Stack cards horizontally to the right
+                      translateY = 0
+                      translateX = 20 + (position - 1) * 15 // Horizontal offset instead of vertical
+                      scale = 0.98 - (position - 1) * 0.01 // Smaller scale reduction
                       zIndex = bankAccounts.length - position
-                      opacity = 1 // No fading as requested
+                      opacity = 1
                     }
                   }
 
@@ -409,7 +406,7 @@ export default function DashboardPage() {
                         transform: `translateY(${translateY}px) translateX(${translateX}px) scale(${scale})`,
                         zIndex,
                         opacity,
-                        transformOrigin: "center top",
+                        transformOrigin: "left center",
                       }}
                       onClick={() => handleCardClick(idx)}
                     >
@@ -442,11 +439,6 @@ export default function DashboardPage() {
                                   ? account.credit_card_last4
                                   : account.account_number_last4}
                               </p>
-                              <div className="flex space-x-1.5">
-                                <div className="w-2.5 h-2.5 bg-white/70 rounded-full"></div>
-                                <div className="w-2.5 h-2.5 bg-white/50 rounded-full"></div>
-                                <div className="w-2.5 h-2.5 bg-white/30 rounded-full"></div>
-                              </div>
                             </div>
                           </div>
                         </div>
