@@ -307,12 +307,6 @@ export default function DashboardPage() {
     }
   }
 
-  // Calculate dynamic spacing based on number of cards
-  const getCardsContainerHeight = () => {
-    if (bankAccounts.length <= 1) return "h-48"
-    return `h-${Math.min(48 + (bankAccounts.length - 1) * 8, 80)}`
-  }
-
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <DashboardHeader />
@@ -341,9 +335,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="container mx-auto p-2 sm:p-4 space-y-6">
+      <div className="container mx-auto p-2 sm:p-4 space-y-8">
         {/* Your Accounts */}
-        <div className="space-y-4">
+        <div className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Accounts</h2>
           </div>
@@ -359,11 +353,11 @@ export default function DashboardPage() {
               </div>
             </div>
           ) : bankAccounts.length > 0 ? (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div
-                className={`relative cursor-pointer ${getCardsContainerHeight()}`}
+                className="relative cursor-pointer overflow-hidden"
                 onTouchStart={handleTouchStart}
-                style={{ height: `${Math.max(200, 160 + (bankAccounts.length - 1) * 20)}px` }}
+                style={{ height: "200px" }}
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
@@ -376,41 +370,47 @@ export default function DashboardPage() {
                   const cardStyle = cardStyles[idx % cardStyles.length]
                   const isActive = idx === activeCardIndex
 
-                  // CRED-inspired stacking with circular rotation
+                  // Horizontal stacking layout like in the video
+                  let translateX = 0
                   let translateY = 0
-                  const translateX = 0
                   let scale = 1
                   let zIndex = bankAccounts.length
                   let opacity = 1
+                  let width = "100%"
 
                   if (isActive) {
-                    // Main card - fully visible at top
+                    // Active card - positioned on the left, full size
+                    translateX = 0
                     translateY = 0
                     scale = 1
                     zIndex = bankAccounts.length + 10
+                    width = bankAccounts.length > 1 ? "75%" : "100%"
                   } else {
-                    // Background cards - stacked below with visible bottom portions
+                    // Background cards - stacked to the right with visible edges
                     const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
                     if (position === 0) {
                       // This is the active card case, handled above
                     } else {
-                      // Stack cards below the active one with reduced spacing to avoid dots overlap
-                      translateY = 100 + (position - 1) * 20
-                      scale = 0.95 - (position - 1) * 0.02
+                      // Stack cards to the right with visible left edges
+                      translateX = 60 + (position - 1) * 15 // Horizontal offset to the right
+                      translateY = (position - 1) * 5 // Slight vertical offset
+                      scale = 0.9 - (position - 1) * 0.05
                       zIndex = bankAccounts.length - position
-                      opacity = 1
+                      width = "70%"
+                      opacity = 0.8 - (position - 1) * 0.1
                     }
                   }
 
                   return (
                     <div
                       key={account.id}
-                      className={`absolute w-full h-44 rounded-2xl text-white shadow-2xl transition-all duration-700 ease-out bg-gradient-to-br ${cardStyle} border border-white/20`}
+                      className={`absolute h-44 rounded-2xl text-white shadow-2xl transition-all duration-700 ease-out bg-gradient-to-br ${cardStyle} border border-white/20`}
                       style={{
-                        transform: `translateY(${translateY}px) translateX(${translateX}px) scale(${scale})`,
+                        transform: `translateX(${translateX}px) translateY(${translateY}px) scale(${scale})`,
                         zIndex,
                         opacity,
-                        transformOrigin: "center top",
+                        width,
+                        transformOrigin: "left center",
                       }}
                       onClick={() => handleCardClick(idx)}
                     >
@@ -424,8 +424,8 @@ export default function DashboardPage() {
                         <div className="relative flex flex-col justify-between h-full">
                           <div className="flex justify-between items-start">
                             <div>
-                              <p className="font-bold text-xl tracking-wide">{account.bank_name}</p>
-                              <p className="text-sm opacity-80 mt-1 font-medium">
+                              <p className="font-bold text-lg tracking-wide">{account.bank_name}</p>
+                              <p className="text-xs opacity-80 mt-1 font-medium">
                                 {account.account_type === "credit_card"
                                   ? "Credit Card"
                                   : account.account_type === "debit_card"
@@ -434,17 +434,17 @@ export default function DashboardPage() {
                               </p>
                             </div>
                             {isActive && (
-                              <div className="p-3 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
-                                <Banknote className="w-6 h-6" />
+                              <div className="p-2 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
+                                <Banknote className="w-5 h-5" />
                               </div>
                             )}
                           </div>
 
                           {isActive && (
-                            <div className="space-y-3">
-                              <p className="text-2xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
+                            <div className="space-y-2">
+                              <p className="text-xl font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
                               <div className="flex justify-between items-center">
-                                <p className="text-base font-mono tracking-widest opacity-90 font-semibold">
+                                <p className="text-sm font-mono tracking-widest opacity-90 font-semibold">
                                   ••••{" "}
                                   {account.account_type === "credit_card"
                                     ? account.credit_card_last4
@@ -452,12 +452,20 @@ export default function DashboardPage() {
                                       ? account.debit_card_last4
                                       : account.account_number_last4}
                                 </p>
-                                <div className="flex space-x-1.5">
-                                  <div className="w-2.5 h-2.5 bg-white/70 rounded-full"></div>
-                                  <div className="w-2.5 h-2.5 bg-white/50 rounded-full"></div>
-                                  <div className="w-2.5 h-2.5 bg-white/30 rounded-full"></div>
-                                </div>
                               </div>
+                            </div>
+                          )}
+
+                          {!isActive && (
+                            <div className="space-y-2">
+                              <p className="text-sm font-mono tracking-widest opacity-90 font-semibold">
+                                ••••{" "}
+                                {account.account_type === "credit_card"
+                                  ? account.credit_card_last4
+                                  : account.account_type === "debit_card"
+                                    ? account.debit_card_last4
+                                    : account.account_number_last4}
+                              </p>
                             </div>
                           )}
                         </div>
@@ -467,9 +475,9 @@ export default function DashboardPage() {
                 })}
               </div>
 
-              {/* Enhanced card indicators */}
+              {/* Enhanced card indicators with proper spacing */}
               {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2 mt-6">
+                <div className="flex justify-center space-x-2 pt-4">
                   {bankAccounts.map((_, idx) => (
                     <button
                       key={idx}
