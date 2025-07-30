@@ -370,9 +370,8 @@ export default function DashboardPage() {
 
                   // Calculate card dimensions and positions to fit within container
                   const totalCards = bankAccounts.length
-                  const stackOffset = Math.min(12, 60 / Math.max(1, totalCards - 1)) // Adaptive offset based on number of cards
-                  const maxStackWidth = stackOffset * (totalCards - 1)
-                  const cardWidth = `calc(100% - ${maxStackWidth}px)` // Make main card smaller to accommodate stacking
+                  const cardGap = 20 // Gap between stacked cards
+                  const stackedCardWidth = 60 // Width of each stacked card visible portion
 
                   let translateY = 0
                   let translateX = 0
@@ -382,25 +381,24 @@ export default function DashboardPage() {
                   let width = "100%"
 
                   if (isActive) {
-                    // Main card - smaller width to show stacking
+                    // Main card - normal position, reduced width to show stacked cards on right
                     translateY = 0
                     translateX = 0
                     scale = 1
                     zIndex = bankAccounts.length + 10
-                    width = cardWidth
+                    width = totalCards > 1 ? `calc(100% - ${(totalCards - 1) * cardGap}px)` : "100%"
                   } else {
-                    // Background cards - stacked horizontally to the right
+                    // Background cards - stacked horizontally to the RIGHT of the main card
                     const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
-                    if (position === 0) {
-                      // This is the active card case, handled above
-                    } else {
-                      // Stack cards horizontally to the right within container bounds
-                      translateY = 0
-                      translateX = `calc(${cardWidth} + ${(position - 1) * stackOffset}px)`
-                      scale = 0.98 - (position - 1) * 0.005 // Minimal scale reduction
+                    if (position > 0) {
+                      // Position cards to the right of the main card
+                      const mainCardWidth = totalCards > 1 ? `calc(100% - ${(totalCards - 1) * cardGap}px)` : "100%"
+                      translateY = position * 2 // Slight vertical offset for depth
+                      translateX = `calc(${mainCardWidth} + ${(position - 1) * cardGap}px)`
+                      scale = 1 - position * 0.02 // Slight scale reduction for depth
                       zIndex = bankAccounts.length - position
                       opacity = 1
-                      width = `${stackOffset * 2}px` // Width of visible portion
+                      width = `${stackedCardWidth}px` // Fixed width for stacked cards
                     }
                   }
 
