@@ -19,6 +19,7 @@ import {
   Bot,
 } from "lucide-react"
 import { toast } from "sonner"
+import { track } from "@vercel/analytics"
 
 // Valid category values from the database - EXACT MATCH
 const VALID_CATEGORIES = [
@@ -323,6 +324,14 @@ export default function InsightsPage() {
 
   const handleDeleteTransaction = async (transactionId: string) => {
     if (!userId) return
+
+    const transactionToDelete = allExpenses.find((t) => t.id === transactionId)
+    track("Transaction Deleted", {
+      category: transactionToDelete?.spend_category,
+      amount: transactionToDelete?.amount,
+      direction: transactionToDelete?.direction,
+    })
+
     const { error } = await supabase.from("expenses").delete().eq("id", transactionId)
     if (error) {
       toast.error("Failed to delete transaction.", { description: error.message })
@@ -402,6 +411,33 @@ export default function InsightsPage() {
     year: "numeric",
   })
 
+  const handleMonthChange = (newMonth: string) => {
+    track("Month Changed", {
+      previousMonth: selectedMonth,
+      newMonth: newMonth,
+      page: "Insights",
+    })
+    setSelectedMonth(newMonth)
+  }
+
+  const handleViewAllTransactions = () => {
+    track("View All Transactions Clicked", {
+      month: selectedMonthName,
+      totalTransactions: allExpenses.length,
+    })
+    setIsPopupOpen(true)
+  }
+
+  const handleChatOpen = () => {
+    track("Insights Chat Opened")
+    setIsChatOpen(true)
+  }
+
+  const handleChatClose = () => {
+    track("Insights Chat Closed")
+    setIsChatOpen(false)
+  }
+
   return (
     <>
       <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
@@ -410,7 +446,7 @@ export default function InsightsPage() {
             <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
             <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
           </div>
-          <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
+          <MonthPicker selectedMonth={selectedMonth} onMonthChange={handleMonthChange} />
         </div>
 
         {loading ? (
@@ -497,12 +533,7 @@ export default function InsightsPage() {
               <Card className="cred-card">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="text-money-green-500"
-                    onClick={() => setIsPopupOpen(true)}
-                  >
+                  <Button variant="link" size="sm" className="text-money-green-500" onClick={handleViewAllTransactions}>
                     View all
                   </Button>
                 </CardHeader>
@@ -554,7 +585,7 @@ export default function InsightsPage() {
                 <Button
                   size="icon"
                   className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
-                  onClick={() => setIsChatOpen(true)}
+                  onClick={handleChatOpen}
                 >
                   <Bot className="h-7 w-7 text-white" />
                   <span className="sr-only">Open Insights AI</span>
@@ -566,7 +597,7 @@ export default function InsightsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => setIsChatOpen(false)}
+                    onClick={handleChatClose}
                     className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
                   >
                     <ChevronDown className="h-5 w-5" />

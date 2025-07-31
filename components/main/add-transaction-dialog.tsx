@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Loader2 } from "lucide-react"
+import { track } from "@vercel/analytics"
 import type { Expense } from "@/app/(main)/insights/page"
 
 const VALID_CATEGORIES = [
@@ -71,8 +72,21 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
       created_at: new Date().toISOString(),
       is_manual_entry: true, // Flag as manual entry
     }
+
+    track("Transaction Added", {
+      category: formData.spend_category,
+      amount: formData.amount,
+      direction: formData.direction,
+      isManual: true,
+    })
+
     await onSave(newTransaction)
     setIsSaving(false)
+    onClose()
+  }
+
+  const handleClose = () => {
+    track("Add Transaction Dialog Closed")
     onClose()
   }
 
@@ -81,7 +95,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
   }, [formData])
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[425px] bg-background z-[60]">
         <DialogHeader>
           <DialogTitle>Add New Transaction</DialogTitle>
@@ -137,7 +151,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={handleClose}>
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={isSaving || !isFormValid}>
