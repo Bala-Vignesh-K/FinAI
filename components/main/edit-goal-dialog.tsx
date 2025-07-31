@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Calendar, Flag, Target, Milestone } from "lucide-react"
+import { track } from "@vercel/analytics"
 
 // Expanded Goal type to include all fields
 export interface Goal {
@@ -72,6 +73,14 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
     if (!goal) return
     setIsSaving(true)
 
+    track("Goal Edited", {
+      goalName: goal.name,
+      originalAmount: goal.current_amount,
+      newAmount: formData.current_amount,
+      targetAmount: formData.target_amount,
+      progressChange: progress - (goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0),
+    })
+
     await onSave({
       id: goal.id,
       ...formData,
@@ -81,16 +90,19 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
     onClose()
   }
 
+  const handleClose = () => {
+    track("Edit Goal Dialog Closed")
+    onClose()
+  }
+
   if (!goal) return null
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-background rounded-2xl flex flex-col">
         <DialogHeader className="p-4 pb-0 flex-shrink-0 text-center">
           <DialogTitle className="text-lg">Edit Goal</DialogTitle>
         </DialogHeader>
-
-        {/* The custom close button that was here has been removed. */}
 
         <ScrollArea className="flex-1 px-4">
           <div className="grid gap-4 py-2">

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Bot, Target, BarChart3, AlertTriangle, Menu } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { track } from "@vercel/analytics"
 
 interface ChatMessage {
   id: string
@@ -258,13 +259,32 @@ export default function FinAIPage() {
 
   const activeAI = chatTypes.find((chat) => chat.id === activeChat)
 
+  const handleChatTypeChange = (chatId: string) => {
+    track("FinAI Chat Type Changed", {
+      previousType: activeChat,
+      newType: chatId,
+    })
+    setActiveChat(chatId)
+    setSidebarOpen(false)
+  }
+
+  const handleSidebarToggle = () => {
+    track("FinAI Sidebar Toggled", { isOpening: !sidebarOpen })
+    setSidebarOpen(!sidebarOpen)
+  }
+
   return (
     <div className="flex flex-col h-[calc(100vh-5rem)]">
       {/* Header */}
       <div className="flex items-center justify-between p-2 sm:p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-full hover:bg-muted/50">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full hover:bg-muted/50"
+              onClick={handleSidebarToggle}
+            >
               <Menu className="h-5 w-5" />
             </Button>
           </SheetTrigger>
@@ -295,10 +315,7 @@ export default function FinAIPage() {
                         className={`w-full justify-start h-auto p-3 ${
                           activeChat === chat.id ? "bg-green-500 hover:bg-green-600 text-white" : "hover:bg-muted/50"
                         }`}
-                        onClick={() => {
-                          setActiveChat(chat.id)
-                          setSidebarOpen(false)
-                        }}
+                        onClick={() => handleChatTypeChange(chat.id)}
                       >
                         <div className="flex items-center space-x-3">
                           {chat.icon}

@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
   title: "FinAI - Your Personal Finance Assistant",
-  description: "Manage your finances with AI-powered insights and recommendations",
+  description: "AI-powered personal finance management with smart insights and goal tracking",
     generator: 'v0.dev'
 }
 
@@ -25,7 +25,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={inter.className}>
         <Suspense fallback={null}>
-          <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
             <GmailAuthProvider>
               {children}
               <Toaster />

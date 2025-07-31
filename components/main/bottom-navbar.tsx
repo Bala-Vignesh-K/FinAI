@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Home, Target, BarChart3, Bot } from "lucide-react"
+import { track } from "@vercel/analytics"
 
 const navItems = [
   {
@@ -30,6 +31,10 @@ const navItems = [
 export function BottomNavbar() {
   const pathname = usePathname()
 
+  const handleNavClick = (itemName: string) => {
+    track("Tab Navigation", { tab: itemName })
+  }
+
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border/50 backdrop-blur-xl z-50">
       <div className="flex items-center justify-around h-16 px-2">
@@ -46,6 +51,7 @@ export function BottomNavbar() {
                   ? "text-green-500 bg-green-500/10"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
               }`}
+              onClick={() => handleNavClick(item.name)}
             >
               <Icon className="h-4 w-4" />
               <span className="text-xs font-medium">{item.name}</span>
