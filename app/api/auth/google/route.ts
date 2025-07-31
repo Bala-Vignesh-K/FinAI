@@ -1,26 +1,34 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url)
-  const code = searchParams.get("code")
-  const next = searchParams.get("next") ?? "/dashboard"
+  try {
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
 
-  if (code) {
-    const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
-    if (!error) {
-      const forwardedHost = request.headers.get("x-forwarded-host")
-      const isLocalEnv = process.env.NODE_ENV === "development"
-      if (isLocalEnv) {
-        return NextResponse.redirect(`${origin}${next}`)
-      } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${next}`)
-      } else {
-        return NextResponse.redirect(`${origin}${next}`)
-      }
+    if (!clientId) {
+      return NextResponse.json({ error: "Google OAuth is not configured" }, { status: 500 })
     }
-  }
 
-  return NextResponse.redirect(`${origin}/auth/auth-code-error`)
+    const redirectUri = `${request.nextUrl.origin}/api/auth/google/callback`
+    const scope = [
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/userinfo.email",
+    ].join(" ")
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: scope,
+      response_type: "code",
+      access_type: "offline",
+      prompt: "consent",
+      include_granted_scopes: "true",
+    })
+
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
+
+    return NextResponse.redirect(authUrl)
+  } catch (error) {
+    console.error("Google OAuth redirect error:", error)
+    return NextResponse.redirect(`${request.nextUrl.origin}/onboarding/step-3?error=oauth_error`)
+  }
 }

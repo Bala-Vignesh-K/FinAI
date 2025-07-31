@@ -2,164 +2,199 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { track } from "@vercel/analytics"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Calendar, Flag, Target, Milestone } from "lucide-react"
 
-interface Goal {
+// Expanded Goal type to include all fields
+export interface Goal {
   id: string
   name: string
-  targetAmount: number
-  currentAmount: number
-  description: string
-  targetDate: string
+  description: string | null
+  current_amount: number
+  target_amount: number
+  start_date: string
+  due_date: string
+  milestones: any
+  last_celebrated_milestone: any
 }
 
 interface EditGoalDialogProps {
   goal: Goal | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onUpdateGoal: (goal: Goal) => void
+  isOpen: boolean
+  onClose: () => void
+  onSave: (updatedGoal: Partial<Goal> & { id: string }) => Promise<void>
 }
 
-export function EditGoalDialog({ goal, open, onOpenChange, onUpdateGoal }: EditGoalDialogProps) {
-  const [name, setName] = useState("")
-  const [targetAmount, setTargetAmount] = useState("")
-  const [currentAmount, setCurrentAmount] = useState("")
-  const [description, setDescription] = useState("")
-  const [targetDate, setTargetDate] = useState("")
+export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialogProps) {
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    target_amount: 0,
+    current_amount: 0,
+  })
+  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (goal) {
-      setName(goal.name)
-      setTargetAmount(goal.targetAmount.toString())
-      setCurrentAmount(goal.currentAmount.toString())
-      setDescription(goal.description)
-      setTargetDate(goal.targetDate.split("T")[0]) // Format for date input
+      setFormData({
+        name: goal.name,
+        description: goal.description || "",
+        target_amount: goal.target_amount,
+        current_amount: goal.current_amount,
+      })
     }
   }, [goal])
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!goal || !name || !targetAmount || !targetDate) {
-      return
+  const progress = useMemo(() => {
+    if (formData.target_amount > 0) {
+      return (formData.current_amount / formData.target_amount) * 100
     }
+    return 0
+  }, [formData.current_amount, formData.target_amount])
 
-    const updatedGoal = {
-      ...goal,
-      name,
-      targetAmount: Number.parseFloat(targetAmount),
-      currentAmount: Number.parseFloat(currentAmount) || 0,
-      description,
-      targetDate: new Date(targetDate).toISOString(),
-    }
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target
+    const isNumeric = name === "target_amount" || name === "current_amount"
 
-    onUpdateGoal(updatedGoal)
+    setFormData((prev) => ({
+      ...prev,
+      [name]: isNumeric ? Number(value) : value,
+    }))
+  }
 
-    track("Goal Updated", {
-      goalName: name,
-      targetAmount: Number.parseFloat(targetAmount),
-      currentAmount: Number.parseFloat(currentAmount) || 0,
+  const handleSave = async () => {
+    if (!goal) return
+    setIsSaving(true)
+
+    await onSave({
+      id: goal.id,
+      ...formData,
+      progress: progress, // Also save the calculated progress
     })
-
-    onOpenChange(false)
+    setIsSaving(false)
+    onClose()
   }
 
   if (!goal) return null
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Edit Goal</DialogTitle>
-          <DialogDescription>Update the details of your financial goal.</DialogDescription>
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-background rounded-2xl flex flex-col">
+        <DialogHeader className="p-4 pb-0 flex-shrink-0 text-center">
+          <DialogTitle className="text-lg">Edit Goal</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="name" className="text-right">
-                Name
+
+        {/* The custom close button that was here has been removed. */}
+
+        <ScrollArea className="flex-1 px-4">
+          <div className="grid gap-4 py-2">
+            {/* Editable Fields */}
+            <div className="grid gap-2">
+              <Label htmlFor="name" className="text-sm">
+                Goal Name
               </Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="col-span-3"
-                placeholder="Goal name"
-                required
-              />
+              <Input id="name" name="name" value={formData.name} onChange={handleInputChange} className="text-sm" />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="targetAmount" className="text-right">
-                Target Amount
-              </Label>
-              <Input
-                id="targetAmount"
-                type="number"
-                step="0.01"
-                value={targetAmount}
-                onChange={(e) => setTargetAmount(e.target.value)}
-                className="col-span-3"
-                placeholder="0.00"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="currentAmount" className="text-right">
-                Current Amount
-              </Label>
-              <Input
-                id="currentAmount"
-                type="number"
-                step="0.01"
-                value={currentAmount}
-                onChange={(e) => setCurrentAmount(e.target.value)}
-                className="col-span-3"
-                placeholder="0.00"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="targetDate" className="text-right">
-                Target Date
-              </Label>
-              <Input
-                id="targetDate"
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                className="col-span-3"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="description" className="text-right">
+            <div className="grid gap-2">
+              <Label htmlFor="description" className="text-sm">
                 Description
               </Label>
               <Textarea
                 id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="col-span-3"
-                placeholder="Goal description"
+                name="description"
+                value={formData.description}
+                onChange={handleInputChange}
+                className="text-sm min-h-[60px]"
               />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="current_amount" className="text-sm">
+                  Current (₹)
+                </Label>
+                <Input
+                  id="current_amount"
+                  name="current_amount"
+                  type="number"
+                  value={formData.current_amount}
+                  onChange={handleInputChange}
+                  className="text-sm"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="target_amount" className="text-sm">
+                  Target (₹)
+                </Label>
+                <Input
+                  id="target_amount"
+                  name="target_amount"
+                  type="number"
+                  value={formData.target_amount}
+                  onChange={handleInputChange}
+                  className="text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="space-y-2">
+              <Label className="text-sm">Progress</Label>
+              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                <div
+                  className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+                  style={{ width: `${progress}%` }}
+                ></div>
+              </div>
+              <p className="text-xs text-right text-muted-foreground">{progress.toFixed(0)}%</p>
+            </div>
+
+            {/* Read-only Info */}
+            <div className="border-t pt-3 mt-2 grid grid-cols-2 gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-3 w-3 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Start Date</p>
+                  <p className="text-muted-foreground">{new Date(goal.start_date).toLocaleDateString()}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Flag className="h-3 w-3 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Due Date</p>
+                  <p className="text-muted-foreground">{new Date(goal.due_date).toLocaleDateString()}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Target className="h-3 w-3 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Milestones</p>
+                  <p className="text-muted-foreground">
+                    {goal.milestones ? Object.keys(goal.milestones).length : "None"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Milestone className="h-3 w-3 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Last Celebrated</p>
+                  <p className="text-muted-foreground">{goal.last_celebrated_milestone || "None"}</p>
+                </div>
+              </div>
+            </div>
           </div>
-          <DialogFooter>
-            <Button type="submit">Update Goal</Button>
-          </DialogFooter>
-        </form>
+        </ScrollArea>
+
+        <DialogFooter className="p-4 pt-0 flex-shrink-0">
+          <Button type="submit" onClick={handleSave} disabled={isSaving} className="w-full text-sm">
+            {isSaving ? "Saving..." : "Save Changes"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

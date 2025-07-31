@@ -1,4 +1,3 @@
-import type React from "react"
 import {
   SmartphoneIcon as Smart,
   Plane,
@@ -12,25 +11,23 @@ import {
   Heart,
   Baby,
   Building,
+  TrendingUp,
   Briefcase,
   Laptop,
   Camera,
   GamepadIcon as Game,
   Watch,
+  Music,
   Palette,
   Shield,
   Target,
   StethoscopeIcon,
+  Coins,
   BarChart3,
   CrownIcon,
   Headphones,
   Bike,
-  PiggyBank,
-  DollarSign,
-  TrendingUp,
-  ShoppingBag,
 } from "lucide-react"
-import { Gamepad2 } from "lucide-react" // Import Gamepad2
 
 // Define keyword mappings for different goal categories
 const GOAL_KEYWORDS = {
@@ -96,11 +93,11 @@ const GOAL_KEYWORDS = {
 
   // Financial & Investment
   investment: {
-    icon: DollarSign,
+    icon: TrendingUp,
     keywords: ["investment", "invest", "mutual fund", "sip", "stock", "equity", "portfolio", "corpus"],
   },
   retirement: {
-    icon: TrendingUp,
+    icon: Coins,
     keywords: ["retirement", "pension", "epf", "ppf", "nps", "fire", "financial independence"],
   },
   debt: {
@@ -113,7 +110,7 @@ const GOAL_KEYWORDS = {
   watch: { icon: Watch, keywords: ["watch", "timepiece", "rolex", "smartwatch", "apple watch"] },
 
   // Entertainment & Hobbies
-  entertainment: { icon: Gamepad2, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
+  entertainment: { icon: Music, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
   art: { icon: Palette, keywords: ["art", "painting", "drawing", "creative", "artist", "canvas"] },
 
   // Gifts & Donations
@@ -129,40 +126,11 @@ const GOAL_KEYWORDS = {
   credit: { icon: BarChart3, keywords: ["credit score", "cibil", "financial health", "credit rating"] },
 
   // Generic financial goal
-  money: { icon: DollarSign, keywords: ["money", "fund", "amount", "cash", "finance", "financial"] },
+  money: { icon: Coins, keywords: ["money", "fund", "amount", "cash", "finance", "financial"] },
 }
 
 // Color mappings for different card types
 const CARD_COLORS = ["financial-card-blue", "financial-card-green", "financial-card-purple", "financial-card-orange"]
-
-const goalIconMap: Record<string, any> = {
-  house: Home,
-  home: Home,
-  car: Car,
-  vehicle: Car,
-  education: GraduationCap,
-  school: GraduationCap,
-  college: GraduationCap,
-  travel: Plane,
-  vacation: Plane,
-  trip: Plane,
-  wedding: Heart,
-  marriage: Heart,
-  business: Briefcase,
-  work: Briefcase,
-  emergency: Shield,
-  savings: PiggyBank,
-  retirement: TrendingUp,
-  phone: Smart,
-  mobile: Smart,
-  gadget: Smart,
-  gift: Gift,
-  present: Gift,
-  shopping: ShoppingBag,
-  entertainment: Gamepad2,
-  gaming: Gamepad2,
-  default: Target,
-}
 
 export function getGoalIconAndColor(goalName: string, index = 0) {
   const lowerGoalName = goalName.toLowerCase()
@@ -181,55 +149,11 @@ export function getGoalIconAndColor(goalName: string, index = 0) {
   }
 
   // Return the matched icon or default to Target icon
-  const IconComponent = bestMatch?.icon || goalIconMap[lowerGoalName] || Target
+  const IconComponent = bestMatch?.icon || Target
   const cardType = CARD_COLORS[index % CARD_COLORS.length]
 
   return {
     icon: <IconComponent className="text-white" />,
     card_type: cardType,
   }
-}
-
-// Export getGoalIcon for backward compatibility
-export function getGoalIcon(category: string) {
-  const iconMap: Record<string, React.ComponentType<any>> = {
-    home: Home,
-    house: Home,
-    property: Home,
-    "real estate": Home,
-    car: Car,
-    vehicle: Car,
-    auto: Car,
-    education: GraduationCap,
-    school: GraduationCap,
-    college: GraduationCap,
-    university: GraduationCap,
-    travel: Plane,
-    vacation: Plane,
-    trip: Plane,
-    holiday: Plane,
-    wedding: Heart,
-    marriage: Heart,
-    business: Briefcase,
-    startup: Briefcase,
-    investment: Briefcase,
-    emergency: Target,
-    fund: PiggyBank,
-    savings: PiggyBank,
-    retirement: PiggyBank,
-    shopping: ShoppingBag,
-    entertainment: Gamepad2,
-    gaming: Gamepad2,
-    default: Target,
-  }
-
-  const normalizedCategory = category.toLowerCase()
-
-  for (const [key, icon] of Object.entries(iconMap)) {
-    if (normalizedCategory.includes(key)) {
-      return icon
-    }
-  }
-
-  return iconMap.default
 }

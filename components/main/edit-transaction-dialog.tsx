@@ -1,175 +1,132 @@
 "use client"
 
-import type React from "react"
-
 import { useState, useEffect } from "react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { track } from "@vercel/analytics"
+import { Loader2 } from "lucide-react"
+import type { Expense } from "@/app/(main)/insights/page"
 
-interface Transaction {
-  id: string
-  amount: number
-  description: string
-  category: string
-  type: "income" | "expense"
-  date: string
-}
+const VALID_CATEGORIES = [
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Others",
+] as const
 
 interface EditTransactionDialogProps {
-  transaction: Transaction | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onUpdateTransaction: (transaction: Transaction) => void
+  isOpen: boolean
+  onClose: () => void
+  transaction: Expense | null
+  onSave: (updatedTransaction: Pick<Expense, "id" | "category" | "spend_category" | "account_last4">) => Promise<void>
 }
 
-export function EditTransactionDialog({
-  transaction,
-  open,
-  onOpenChange,
-  onUpdateTransaction,
-}: EditTransactionDialogProps) {
-  const [amount, setAmount] = useState("")
-  const [description, setDescription] = useState("")
+export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: EditTransactionDialogProps) {
   const [category, setCategory] = useState("")
-  const [type, setType] = useState<"income" | "expense">("expense")
+  const [spendCategory, setSpendCategory] = useState("")
+  const [accountLast4, setAccountLast4] = useState<string | null | undefined>("")
+  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (transaction) {
-      setAmount(transaction.amount.toString())
-      setDescription(transaction.description)
       setCategory(transaction.category)
-      setType(transaction.type)
+      setSpendCategory(transaction.spend_category)
+      setAccountLast4(transaction.account_last4)
     }
   }, [transaction])
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!transaction || !amount || !description || !category) {
-      return
-    }
-
-    const updatedTransaction = {
-      ...transaction,
-      amount: Number.parseFloat(amount),
-      description,
+  const handleSave = async () => {
+    if (!transaction) return
+    setIsSaving(true)
+    await onSave({
+      id: transaction.id,
       category,
-      type,
-    }
-
-    onUpdateTransaction(updatedTransaction)
-
-    track("Transaction Updated", {
-      type,
-      category,
-      amount: Number.parseFloat(amount),
+      spend_category: spendCategory,
+      account_last4: accountLast4,
     })
-
-    onOpenChange(false)
+    setIsSaving(false)
+    onClose()
   }
+
+  const showAccountInput = !transaction?.is_manual_entry && !transaction?.card_last4 && !transaction?.account_last4
 
   if (!transaction) return null
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[425px] bg-background z-[60] rounded-lg">
         <DialogHeader>
           <DialogTitle>Edit Transaction</DialogTitle>
-          <DialogDescription>Update the details of your transaction.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="type" className="text-right">
-                Type
-              </Label>
-              <Select value={type} onValueChange={(value: "income" | "expense") => setType(value)}>
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="income">Income</SelectItem>
-                  <SelectItem value="expense">Expense</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="amount" className="text-right">
-                Amount
-              </Label>
-              <Input
-                id="amount"
-                type="number"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="col-span-3"
-                placeholder="0.00"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="description" className="text-right">
-                Description
-              </Label>
-              <Textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="col-span-3"
-                placeholder="Enter description"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="category" className="text-right">
-                Category
-              </Label>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {type === "expense" ? (
-                    <>
-                      <SelectItem value="food">Food & Dining</SelectItem>
-                      <SelectItem value="transportation">Transportation</SelectItem>
-                      <SelectItem value="shopping">Shopping</SelectItem>
-                      <SelectItem value="entertainment">Entertainment</SelectItem>
-                      <SelectItem value="bills">Bills & Utilities</SelectItem>
-                      <SelectItem value="healthcare">Healthcare</SelectItem>
-                      <SelectItem value="education">Education</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </>
-                  ) : (
-                    <>
-                      <SelectItem value="salary">Salary</SelectItem>
-                      <SelectItem value="freelance">Freelance</SelectItem>
-                      <SelectItem value="investment">Investment</SelectItem>
-                      <SelectItem value="gift">Gift</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="text-sm text-muted-foreground pt-1">
+            Amount:{" "}
+            <span
+              className={
+                transaction.direction.toLowerCase() === "credit" ? "text-green-500 font-bold" : "text-red-500 font-bold"
+              }
+            >
+              ₹{transaction.amount.toLocaleString("en-IN")}
+            </span>
           </div>
-          <DialogFooter>
-            <Button type="submit">Update Transaction</Button>
-          </DialogFooter>
-        </form>
+        </DialogHeader>
+
+        {/* The explicit DialogClose component that was here has been removed. */}
+
+        <div className="grid gap-4 py-4">
+          <div className="grid gap-2">
+            <Label htmlFor="category">Transaction Name</Label>
+            <Input id="category" value={category} onChange={(e) => setCategory(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="spend_category">Spend Category</Label>
+            <Select value={spendCategory} onValueChange={setSpendCategory}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a category" />
+              </SelectTrigger>
+              <SelectContent position="popper" className="z-[70]">
+                {VALID_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {cat}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {showAccountInput && (
+            <div className="grid gap-2">
+              <Label htmlFor="account_last4">Account Number (last 4 digits)</Label>
+              <Input
+                id="account_last4"
+                value={accountLast4 || ""}
+                onChange={(e) => setAccountLast4(e.target.value)}
+                maxLength={4}
+                placeholder="e.g., 1234"
+              />
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {isSaving ? "Saving..." : "Save Changes"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

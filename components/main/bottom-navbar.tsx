@@ -1,48 +1,58 @@
 "use client"
 
-import { Home, Target, TrendingUp, Bot, User } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { cn } from "@/lib/utils"
-import { track } from "@vercel/analytics"
+import { Home, Target, BarChart3, Bot } from "lucide-react"
 
 const navItems = [
-  { href: "/dashboard", icon: Home, label: "Dashboard" },
-  { href: "/goals", icon: Target, label: "Goals" },
-  { href: "/insights", icon: TrendingUp, label: "Insights" },
-  { href: "/finai", icon: Bot, label: "FinAI" },
-  { href: "/profile", icon: User, label: "Profile" },
+  {
+    name: "Dashboard",
+    href: "/dashboard",
+    icon: Home,
+  },
+  {
+    name: "Goals",
+    href: "/goals",
+    icon: Target,
+  },
+  {
+    name: "Insights",
+    href: "/insights",
+    icon: BarChart3,
+  },
+  {
+    name: "MoneyPal",
+    href: "/finai",
+    icon: Bot,
+  },
 ]
 
 export function BottomNavbar() {
   const pathname = usePathname()
 
-  const handleNavClick = (label: string) => {
-    track("bottom_nav_click", { page: label })
-  }
-
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-background border-t border-border z-50">
-      <div className="flex items-center justify-around py-2 px-4">
-        {navItems.map(({ href, icon: Icon, label }) => {
-          const isActive = pathname === href
+    <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border/50 backdrop-blur-xl z-50">
+      <div className="flex items-center justify-around h-16 px-2">
+        {navItems.map((item) => {
+          const isActive = pathname === item.href
+          const Icon = item.icon
+
           return (
             <Link
-              key={href}
-              href={href}
-              onClick={() => handleNavClick(label)}
-              className={cn(
-                "flex flex-col items-center justify-center p-2 rounded-lg transition-colors",
-                "min-w-[60px] min-h-[60px]",
-                isActive ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-accent",
-              )}
+              key={item.name}
+              href={item.href}
+              className={`flex flex-col items-center justify-center space-y-0.5 px-3 py-2 rounded-lg transition-colors ${
+                isActive
+                  ? "text-green-500 bg-green-500/10"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              }`}
             >
-              <Icon className="h-5 w-5 mb-1" />
-              <span className="text-xs font-medium">{label}</span>
+              <Icon className="h-4 w-4" />
+              <span className="text-xs font-medium">{item.name}</span>
             </Link>
           )
         })}
       </div>
-    </nav>
+    </div>
   )
 }

@@ -1,11 +1,82 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useState, useEffect, useCallback } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Chatbox } from "@/components/main/chatbox"
-import { TrendingUp, TrendingDown, DollarSign, PieChart } from "lucide-react"
-import { track } from "@vercel/analytics"
+import { MonthPicker } from "@/components/main/month-picker"
+import { DoughnutChart } from "@/components/main/doughnut-chart"
+import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
+import { createClient } from "@/lib/supabase/client"
+import {
+  PieChart,
+  TrendingUp,
+  TrendingDown,
+  ChevronDown,
+  Loader2,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Bot,
+} from "lucide-react"
+import { toast } from "sonner"
+
+// Valid category values from the database - EXACT MATCH
+const VALID_CATEGORIES = [
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Others",
+] as const
+
+const CATEGORY_COLORS: Record<string, string> = {
+  "Food & Dining": "#f97316",
+  Groceries: "#fb923c",
+  Shopping: "#3b82f6",
+  Transport: "#22c55e",
+  Entertainment: "#a855f7",
+  Utilities: "#6366f1",
+  "Health & Medical": "#ec4899",
+  Education: "#10b981",
+  "Kids & Baby": "#f472b6",
+  Subscriptions: "#8b5cf6",
+  "Bills & Dues": "#ef4444",
+  Investments: "#0ea5e9",
+  "Gifts & Donations": "#d946ef",
+  Income: "#14b8a6",
+  Others: "#78716c",
+}
+
+export interface Expense {
+  id: string
+  user_id: string
+  spend_category: string
+  amount: number
+  direction: string
+  account_last4?: string | null
+  card_last4?: string | null
+  created_at: string
+  date: string
+  category: string
+  is_manual_entry?: boolean
+}
+
+interface ChartData {
+  name: string
+  value: number
+  color: string
+  percentage: number
+}
 
 interface ChatMessage {
   id: string
@@ -14,208 +85,515 @@ interface ChatMessage {
 }
 
 export default function InsightsPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const currentDate = new Date()
+  const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthFormatted)
+  const [isChatOpen, setIsChatOpen] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [isPopupOpen, setIsPopupOpen] = useState(false)
 
-  useEffect(() => {
-    track("Insights Page Viewed")
-  }, [])
+  const [chartData, setChartData] = useState<ChartData[]>([])
+  const [totalSpent, setTotalSpent] = useState(0)
+  const [lastMonthTotal, setLastMonthTotal] = useState(0)
+  const [monthOverMonthChange, setMonthOverMonthChange] = useState<{
+    percentage: number
+    isIncrease: boolean
+  } | null>(null)
+  const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
+  const [allExpenses, setAllExpenses] = useState<Expense[]>([])
 
-  const handleSendMessage = async (message: string) => {
-    const userMessage: ChatMessage = {
-      id: Date.now().toString(),
-      text: message,
-      sender: "user",
+  const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
+    {
+      id: "initial-insights",
+      text: "Insights AI here. What would you like to analyze about your spending patterns?",
+      sender: "ai",
+    },
+  ])
+  const [isInsightsLoading, setIsInsightsLoading] = useState(false)
+
+  const supabase = createClient()
+
+  const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
+  const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
+
+  const formatChatHistory = (data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
+    const chatHistory: ChatMessage[] = [initialMessage]
+    if (data && data.length > 0) {
+      data.reverse().forEach((record) => {
+        if (record.message_pair && typeof record.message_pair === "object") {
+          const messagePair = record.message_pair as { user?: string; assistant?: string }
+          if (messagePair.user) {
+            chatHistory.push({ id: `user-${record.created_at}`, text: messagePair.user, sender: "user" })
+          }
+          if (messagePair.assistant) {
+            chatHistory.push({ id: `ai-${record.created_at}`, text: messagePair.assistant, sender: "ai" })
+          }
+        }
+      })
+    }
+    return chatHistory
+  }
+
+  const fetchInsightsChatHistory = async (currentUserId: string) => {
+    const { data, error } = await supabase
+      .from("user_message_pairs")
+      .select("message_pair, created_at")
+      .eq("user_id", currentUserId)
+      .eq("agent", "InsightsAgent")
+      .order("created_at", { ascending: false })
+      .limit(5)
+
+    if (error) {
+      console.error("Error fetching insights chat history:", error)
+      return
     }
 
-    setMessages((prev) => [...prev, userMessage])
-    setIsLoading(true)
+    const formattedMessages = formatChatHistory(data, {
+      id: "initial-insights",
+      text: "Insights AI here. What would you like to analyze about your spending patterns?",
+      sender: "ai",
+    })
+
+    setInsightsMessages(formattedMessages)
+  }
+
+  const fetchInsightsData = useCallback(
+    async (currentUserId: string) => {
+      setLoading(true)
+      const [year, month] = selectedMonth.split("-").map(Number)
+      const startDate = new Date(Date.UTC(year, month - 1, 1)).toISOString()
+      const endDate = new Date(Date.UTC(year, month, 1)).toISOString()
+
+      // Calculate last month dates
+      const lastMonthDate = new Date(year, month - 2, 1) // month - 2 because month is 1-indexed
+      const lastMonthStartDate = new Date(
+        Date.UTC(lastMonthDate.getFullYear(), lastMonthDate.getMonth(), 1),
+      ).toISOString()
+      const lastMonthEndDate = new Date(
+        Date.UTC(lastMonthDate.getFullYear(), lastMonthDate.getMonth() + 1, 1),
+      ).toISOString()
+
+      // Fetch current month expenses
+      const { data: expenses, error } = await supabase
+        .from("expenses")
+        .select(
+          "id, user_id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date, is_manual_entry",
+        )
+        .eq("user_id", currentUserId)
+        .gte("date", startDate)
+        .lt("date", endDate)
+        .order("date", { ascending: false })
+
+      // Fetch last month expenses
+      const { data: lastMonthExpenses, error: lastMonthError } = await supabase
+        .from("expenses")
+        .select("amount, direction, spend_category")
+        .eq("user_id", currentUserId)
+        .gte("date", lastMonthStartDate)
+        .lt("date", lastMonthEndDate)
+
+      if (error) {
+        console.error("Error fetching expenses:", error)
+        toast.error("Failed to fetch spending data.")
+        setLoading(false)
+        return
+      }
+
+      if (lastMonthError) {
+        console.error("Error fetching last month expenses:", lastMonthError)
+      }
+
+      const formattedExpenses = (expenses as Expense[]) || []
+      setAllExpenses(formattedExpenses)
+      setRecentExpenses(formattedExpenses.slice(0, 4))
+
+      // Filter for debit transactions only
+      const debitExpenses = formattedExpenses.filter(
+        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      )
+
+      const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      setTotalSpent(total)
+
+      // Calculate last month total (debit transactions only)
+      const lastMonthDebitExpenses = (lastMonthExpenses || []).filter(
+        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      )
+      const lastMonthTotalAmount = lastMonthDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      setLastMonthTotal(lastMonthTotalAmount)
+
+      // Calculate month-over-month change
+      if (lastMonthTotalAmount > 0) {
+        const changeAmount = total - lastMonthTotalAmount
+        const changePercentage = Math.abs((changeAmount / lastMonthTotalAmount) * 100)
+        setMonthOverMonthChange({
+          percentage: Math.round(changePercentage),
+          isIncrease: changeAmount > 0,
+        })
+      } else if (total > 0) {
+        // If last month was 0 but current month has spending
+        setMonthOverMonthChange({
+          percentage: 100,
+          isIncrease: true,
+        })
+      } else {
+        // Both months are 0
+        setMonthOverMonthChange({
+          percentage: 0,
+          isIncrease: false,
+        })
+      }
+
+      const categoryTotals: { [key: string]: number } = {}
+      debitExpenses.forEach((exp) => {
+        const category = exp.spend_category
+        if (VALID_CATEGORIES.includes(category as any)) {
+          categoryTotals[category] = (categoryTotals[category] || 0) + (exp.amount || 0)
+        }
+      })
+
+      const newChartData = Object.entries(categoryTotals)
+        .filter(([, amount]) => amount > 0)
+        .map(([name, value]) => ({
+          name,
+          value,
+          color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
+          percentage: total > 0 ? Math.round((value / total) * 100) : 0,
+        }))
+        .sort((a, b) => b.value - a.value)
+
+      setChartData(newChartData)
+      setLoading(false)
+    },
+    [selectedMonth, supabase],
+  )
+
+  useEffect(() => {
+    const setupPage = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (user) {
+        setUserId(user.id)
+        await fetchInsightsChatHistory(user.id)
+      } else {
+        setLoading(false)
+      }
+    }
+    setupPage()
+  }, [supabase])
+
+  useEffect(() => {
+    if (userId) {
+      fetchInsightsData(userId)
+    }
+  }, [userId, selectedMonth, fetchInsightsData])
+
+  const handleAddTransaction = async (newTransaction: Partial<Expense>) => {
+    if (!userId) return
+    const { data, error } = await supabase.from("expenses").insert([newTransaction]).select()
+    if (error) {
+      toast.error("Failed to add transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction added successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
+
+  const handleEditTransaction = async (
+    updatedTransaction: Pick<Expense, "id" | "category" | "spend_category" | "account_last4">,
+  ) => {
+    if (!userId) return
+    const { error } = await supabase
+      .from("expenses")
+      .update({
+        category: updatedTransaction.category,
+        spend_category: updatedTransaction.spend_category,
+        account_last4: updatedTransaction.account_last4,
+      })
+      .eq("id", updatedTransaction.id)
+    if (error) {
+      toast.error("Failed to update transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction updated successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
+
+  const handleDeleteTransaction = async (transactionId: string) => {
+    if (!userId) return
+    const { error } = await supabase.from("expenses").delete().eq("id", transactionId)
+    if (error) {
+      toast.error("Failed to delete transaction.", { description: error.message })
+    } else {
+      toast.success("Transaction deleted successfully!")
+      await fetchInsightsData(userId)
+    }
+  }
+
+  const handleInsightsChatSubmit = async (message: string) => {
+    if (!userId || isInsightsLoading) return
+
+    setIsInsightsLoading(true)
+    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
+    setInsightsMessages((prev) => [...prev, userMessage])
 
     try {
       const response = await fetch("/api/insights-chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ message }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, message: message }),
       })
 
-      if (!response.ok) {
-        throw new Error("Failed to get response")
-      }
+      if (!response.ok) throw new Error("API request failed")
 
       const data = await response.json()
-
-      const aiMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text: data.message || "I'm sorry, I couldn't process your request.",
-        sender: "ai",
-      }
-
-      setMessages((prev) => [...prev, aiMessage])
+      const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
+      setInsightsMessages((prev) => [...prev, aiReply])
     } catch (error) {
-      console.error("Error:", error)
+      console.error("Error in insights chat:", error)
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
-        text: "Sorry, I encountered an error. Please try again.",
+        text: "Sorry, I couldn't process that. Please try again.",
         sender: "ai",
       }
-      setMessages((prev) => [...prev, errorMessage])
+      setInsightsMessages((prev) => [...prev, errorMessage])
     } finally {
-      setIsLoading(false)
+      setIsInsightsLoading(false)
     }
   }
 
+  const getAccountInfo = (expense: Expense) => {
+    if (expense.is_manual_entry) {
+      return "Manual Entry"
+    }
+    if (expense.account_last4) {
+      return `Account •••• ${expense.account_last4}`
+    }
+    if (expense.card_last4) {
+      return `Card •••• ${expense.card_last4}`
+    }
+    return "Account Unknown"
+  }
+
+  const formatTransactionDate = (dateString: string) => {
+    const transactionDate = new Date(dateString)
+    const now = new Date()
+    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
+
+    if (diffInDays === 0) {
+      return "Today"
+    } else if (diffInDays === 1) {
+      return "Yesterday"
+    } else if (diffInDays < 7) {
+      return `${diffInDays} days ago`
+    } else {
+      return transactionDate.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+      })
+    }
+  }
+
+  const selectedMonthName = new Date(selectedMonth + "-02").toLocaleString("default", {
+    month: "long",
+    year: "numeric",
+  })
+
   return (
-    <div className="container mx-auto p-4 pb-20">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Financial Insights</h1>
-        <p className="text-muted-foreground">Analyze your spending patterns and get personalized insights</p>
+    <>
+      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
+            <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
+          </div>
+          <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
+        </div>
+
+        {loading ? (
+          <div className="flex-grow flex items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
+          </div>
+        ) : (
+          <>
+            <div className="space-y-6 overflow-y-auto flex-grow mb-4 pr-2">
+              <div className="grid grid-cols-2 gap-3 mb-6">
+                <Card className="cred-card">
+                  <CardContent className="p-3 text-center">
+                    <p className="text-lg font-bold amount-display text-red-500">
+                      ₹{totalSpent.toLocaleString("en-IN")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Total Spent</p>
+                  </CardContent>
+                </Card>
+                <Card className="cred-card">
+                  <CardContent className="p-3 text-center">
+                    <div className="flex items-center justify-center space-x-1">
+                      {monthOverMonthChange ? (
+                        <>
+                          {monthOverMonthChange.isIncrease ? (
+                            <TrendingUp className="h-3 w-3 text-red-500" />
+                          ) : (
+                            <TrendingDown className="h-3 w-3 text-green-500" />
+                          )}
+                          <p
+                            className={`text-lg font-bold amount-display ${monthOverMonthChange.isIncrease ? "text-red-500" : "text-green-500"}`}
+                          >
+                            {monthOverMonthChange.isIncrease ? "+" : "-"}
+                            {monthOverMonthChange.percentage}%
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <TrendingUp className="h-3 w-3 text-red-500" />
+                          <p className="text-lg font-bold amount-display text-red-500">--%</p>
+                        </>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">vs Last Month</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card className="cred-card">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg font-semibold cred-heading">
+                    <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {chartData.length > 0 ? (
+                    <>
+                      <DoughnutChart data={chartData} />
+                      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {chartData.map((item) => (
+                          <div
+                            key={item.name}
+                            className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                          >
+                            <div
+                              className="w-4 h-4 rounded-full mx-auto mb-2"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <p className="text-sm font-medium">{item.name}</p>
+                            <p className="text-xs text-muted-foreground amount-display">
+                              ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <p>No spending data for this month.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="cred-card">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="text-money-green-500"
+                    onClick={() => setIsPopupOpen(true)}
+                  >
+                    View all
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {recentExpenses.length > 0 ? (
+                    recentExpenses.map((expense) => (
+                      <div
+                        key={expense.id}
+                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                      >
+                        <div className="flex items-center space-x-3">
+                          <div className="p-2 bg-background rounded-lg shadow-sm">
+                            {isCreditTransaction(expense.direction) ? (
+                              <ArrowUpCircle className="h-4 w-4 text-green-400" />
+                            ) : (
+                              <ArrowDownCircle className="h-4 w-4 text-red-400" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-sm">{expense.category}</p>
+                            <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
+                          >
+                            ₹{expense.amount.toLocaleString("en-IN")}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p>No recent transactions for this month.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Chatbox Area */}
+            {!isChatOpen ? (
+              <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
+                <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+                  Insights AI
+                </span>
+                <Button
+                  size="icon"
+                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+                  onClick={() => setIsChatOpen(true)}
+                >
+                  <Bot className="h-7 w-7 text-white" />
+                  <span className="sr-only">Open Insights AI</span>
+                </Button>
+              </div>
+            ) : (
+              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+                <div className="relative h-full">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsChatOpen(false)}
+                    className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+                  >
+                    <ChevronDown className="h-5 w-5" />
+                    <span className="sr-only">Close Chat</span>
+                  </Button>
+                  <Chatbox
+                    messages={insightsMessages}
+                    onSendMessage={handleInsightsChatSubmit}
+                    isLoading={isInsightsLoading}
+                    placeholder="Ask about your spending habits..."
+                  />
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </div>
-
-      <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="trends">Trends</TabsTrigger>
-          <TabsTrigger value="chat">AI Insights</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="overview" className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">$5,231</div>
-                <p className="text-xs text-muted-foreground">+20.1% from last month</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-                <TrendingDown className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">$3,847</div>
-                <p className="text-xs text-muted-foreground">+4.3% from last month</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Net Savings</CardTitle>
-                <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">$1,384</div>
-                <p className="text-xs text-muted-foreground">+12.5% from last month</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Savings Rate</CardTitle>
-                <PieChart className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">26.5%</div>
-                <p className="text-xs text-muted-foreground">+2.1% from last month</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Top Spending Categories</CardTitle>
-                <CardDescription>Your highest expense categories this month</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Food & Dining</span>
-                    <span className="text-sm text-muted-foreground">$1,234 (32%)</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Transportation</span>
-                    <span className="text-sm text-muted-foreground">$856 (22%)</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Shopping</span>
-                    <span className="text-sm text-muted-foreground">$623 (16%)</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Bills & Utilities</span>
-                    <span className="text-sm text-muted-foreground">$445 (12%)</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Monthly Comparison</CardTitle>
-                <CardDescription>Compare your spending with previous months</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">This Month</span>
-                    <span className="text-sm font-bold">$3,847</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Last Month</span>
-                    <span className="text-sm text-muted-foreground">$3,692</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">3 Months Ago</span>
-                    <span className="text-sm text-muted-foreground">$4,123</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Average</span>
-                    <span className="text-sm text-muted-foreground">$3,887</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="trends" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Spending Trends</CardTitle>
-              <CardDescription>Analyze your spending patterns over time</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                Chart visualization would go here
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="chat" className="space-y-6">
-          <Card className="h-[600px]">
-            <CardHeader>
-              <CardTitle>AI Financial Insights</CardTitle>
-              <CardDescription>
-                Ask questions about your spending patterns and get personalized insights
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="h-full p-0">
-              <div className="h-full p-4">
-                <Chatbox
-                  messages={messages}
-                  onSendMessage={handleSendMessage}
-                  isLoading={isLoading}
-                  placeholder="Ask about your spending patterns..."
-                />
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
+      <AllTransactionsPopup
+        isOpen={isPopupOpen}
+        onClose={() => setIsPopupOpen(false)}
+        expenses={allExpenses}
+        month={selectedMonthName}
+        userId={userId}
+        onAddTransaction={handleAddTransaction}
+        onEditTransaction={handleEditTransaction}
+        onDeleteTransaction={handleDeleteTransaction}
+      />
+    </>
   )
 }

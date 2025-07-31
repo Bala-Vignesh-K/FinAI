@@ -2,165 +2,149 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useMemo } from "react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { Plus } from "lucide-react"
-import { track } from "@vercel/analytics"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Loader2 } from "lucide-react"
+import type { Expense } from "@/app/(main)/insights/page"
+
+const VALID_CATEGORIES = [
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Others",
+] as const
 
 interface AddTransactionDialogProps {
-  onAddTransaction: (transaction: {
-    amount: number
-    description: string
-    category: string
-    type: "income" | "expense"
-    date: string
-  }) => void
+  isOpen: boolean
+  onClose: () => void
+  onSave: (newTransaction: Partial<Expense>) => Promise<void>
+  userId: string | null
 }
 
-export function AddTransactionDialog({ onAddTransaction }: AddTransactionDialogProps) {
-  const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState("")
-  const [description, setDescription] = useState("")
-  const [category, setCategory] = useState("")
-  const [type, setType] = useState<"income" | "expense">("expense")
+export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTransactionDialogProps) {
+  const [formData, setFormData] = useState({
+    category: "",
+    spend_category: "",
+    amount: 0,
+    direction: "debit",
+  })
+  const [isSaving, setIsSaving] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!amount || !description || !category) {
-      return
-    }
-
-    const transaction = {
-      amount: Number.parseFloat(amount),
-      description,
-      category,
-      type,
-      date: new Date().toISOString(),
-    }
-
-    onAddTransaction(transaction)
-
-    track("Transaction Added", {
-      type,
-      category,
-      amount: Number.parseFloat(amount),
-    })
-
-    // Reset form
-    setAmount("")
-    setDescription("")
-    setCategory("")
-    setType("expense")
-    setOpen(false)
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target
+    setFormData((prev) => ({
+      ...prev,
+      [name]: name === "amount" ? Number(value) : value,
+    }))
   }
 
+  const handleSelectChange = (name: "spend_category" | "direction", value: string) => {
+    setFormData((prev) => ({ ...prev, [name]: value }))
+    if (name === "spend_category" && !formData.category) {
+      setFormData((prev) => ({ ...prev, category: value }))
+    }
+  }
+
+  const handleSave = async () => {
+    if (!userId) return
+    setIsSaving(true)
+    const newTransaction: Partial<Expense> = {
+      ...formData,
+      user_id: userId,
+      date: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+      is_manual_entry: true, // Flag as manual entry
+    }
+    await onSave(newTransaction)
+    setIsSaving(false)
+    onClose()
+  }
+
+  const isFormValid = useMemo(() => {
+    return formData.spend_category && formData.category && formData.amount > 0
+  }, [formData])
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="fixed bottom-20 right-4 rounded-full w-14 h-14 shadow-lg">
-          <Plus className="h-6 w-6" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[425px] bg-background z-[60]">
         <DialogHeader>
-          <DialogTitle>Add Transaction</DialogTitle>
-          <DialogDescription>Add a new income or expense transaction to track your finances.</DialogDescription>
+          <DialogTitle>Add New Transaction</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="type" className="text-right">
-                Type
-              </Label>
-              <Select value={type} onValueChange={(value: "income" | "expense") => setType(value)}>
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="income">Income</SelectItem>
-                  <SelectItem value="expense">Expense</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="amount" className="text-right">
-                Amount
-              </Label>
-              <Input
-                id="amount"
-                type="number"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="col-span-3"
-                placeholder="0.00"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="description" className="text-right">
-                Description
-              </Label>
-              <Textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="col-span-3"
-                placeholder="Enter description"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="category" className="text-right">
-                Category
-              </Label>
-              <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {type === "expense" ? (
-                    <>
-                      <SelectItem value="food">Food & Dining</SelectItem>
-                      <SelectItem value="transportation">Transportation</SelectItem>
-                      <SelectItem value="shopping">Shopping</SelectItem>
-                      <SelectItem value="entertainment">Entertainment</SelectItem>
-                      <SelectItem value="bills">Bills & Utilities</SelectItem>
-                      <SelectItem value="healthcare">Healthcare</SelectItem>
-                      <SelectItem value="education">Education</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </>
-                  ) : (
-                    <>
-                      <SelectItem value="salary">Salary</SelectItem>
-                      <SelectItem value="freelance">Freelance</SelectItem>
-                      <SelectItem value="investment">Investment</SelectItem>
-                      <SelectItem value="gift">Gift</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
+
+        <div className="grid gap-4 py-4">
+          <div className="grid gap-2">
+            <Label htmlFor="spend_category">Spend Category</Label>
+            <Select onValueChange={(value) => handleSelectChange("spend_category", value)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a category" />
+              </SelectTrigger>
+              <SelectContent position="popper" className="z-[70]">
+                {VALID_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {cat}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <DialogFooter>
-            <Button type="submit">Add Transaction</Button>
-          </DialogFooter>
-        </form>
+          <div className="grid gap-2">
+            <Label htmlFor="category">Transaction Category</Label>
+            <Input
+              id="category"
+              name="category"
+              value={formData.category}
+              onChange={handleInputChange}
+              placeholder="e.g., Zomato, Amazon"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="amount">Amount (₹)</Label>
+            <Input id="amount" name="amount" type="number" value={formData.amount} onChange={handleInputChange} />
+          </div>
+          <div className="grid gap-2">
+            <Label>Type</Label>
+            <RadioGroup
+              defaultValue="debit"
+              className="flex gap-4"
+              onValueChange={(value) => handleSelectChange("direction", value)}
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="debit" id="debit" />
+                <Label htmlFor="debit">Debit</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="credit" id="credit" />
+                <Label htmlFor="credit">Credit</Label>
+              </div>
+            </RadioGroup>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving || !isFormValid}>
+            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {isSaving ? "Saving..." : "Save Transaction"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
