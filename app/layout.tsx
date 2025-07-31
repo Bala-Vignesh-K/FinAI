@@ -6,6 +6,8 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { GmailAuthProvider } from "@/contexts/gmail-auth-context"
 import { ReconnectGmailDialog } from "@/components/main/reconnect-gmail-dialog"
+import { Analytics } from "@vercel/analytics/react"
+import { Suspense } from "react"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -25,9 +27,12 @@ export default function RootLayout({
       <body className={inter.className}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           <GmailAuthProvider>
-            {children}
-            <Toaster />
-            <ReconnectGmailDialog />
+            <Suspense fallback={null}>
+              {children}
+              <Toaster />
+              <ReconnectGmailDialog />
+            </Suspense>
+            <Analytics />
           </GmailAuthProvider>
         </ThemeProvider>
       </body>
