@@ -9,7 +9,6 @@ import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
-import { track } from "@vercel/analytics"
 import type React from "react"
 
 interface RecentExpense {
@@ -149,11 +148,6 @@ export default function DashboardPage() {
   }, [bankAccounts.length, isAutoAdvancing])
 
   const handleCardClick = (index: number) => {
-    track("Bank Card Clicked", {
-      cardIndex: index,
-      bankName: bankAccounts[index]?.bank_name,
-      accountType: bankAccounts[index]?.account_type,
-    })
     setActiveCardIndex(index)
     setIsAutoAdvancing(false)
     // Resume auto-advance after 10 seconds of inactivity
@@ -173,11 +167,9 @@ export default function DashboardPage() {
         // Minimum swipe distance
         if (diff > 0 && activeCardIndex < bankAccounts.length - 1) {
           // Swipe left - next card
-          track("Bank Card Swiped", { direction: "left", newIndex: activeCardIndex + 1 })
           setActiveCardIndex(activeCardIndex + 1)
         } else if (diff < 0 && activeCardIndex > 0) {
           // Swipe right - previous card
-          track("Bank Card Swiped", { direction: "right", newIndex: activeCardIndex - 1 })
           setActiveCardIndex(activeCardIndex - 1)
         }
         setIsAutoAdvancing(false)
@@ -315,21 +307,6 @@ export default function DashboardPage() {
     }
   }
 
-  const handleFinAIClick = () => {
-    track("FinAI Banner Clicked", { source: "dashboard" })
-    router.push("/finai")
-  }
-
-  const handleGoalsViewAll = () => {
-    track("Goals View All Clicked", { source: "dashboard" })
-    router.push("/goals")
-  }
-
-  const handleInsightsViewAll = () => {
-    track("Insights View All Clicked", { source: "dashboard" })
-    router.push("/insights")
-  }
-
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <DashboardHeader />
@@ -350,7 +327,7 @@ export default function DashboardPage() {
             <Button
               size="sm"
               className="cred-button bg-blue-500 hover:bg-blue-600 text-white"
-              onClick={handleFinAIClick}
+              onClick={() => router.push("/finai")}
             >
               Chat Now
             </Button>
@@ -526,7 +503,7 @@ export default function DashboardPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
-            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleGoalsViewAll}>
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
               view all
             </Button>
           </div>
@@ -589,7 +566,12 @@ export default function DashboardPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
-            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleInsightsViewAll}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => router.push("/insights")}
+            >
               view all
             </Button>
           </div>

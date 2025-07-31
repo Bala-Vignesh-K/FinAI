@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Loader2 } from "lucide-react"
-import { track } from "@vercel/analytics"
 import type { Expense } from "@/app/(main)/insights/page"
 
 const VALID_CATEGORIES = [
@@ -52,13 +51,6 @@ export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: 
   const handleSave = async () => {
     if (!transaction) return
     setIsSaving(true)
-
-    track("Transaction Edited", {
-      originalCategory: transaction.spend_category,
-      newCategory: spendCategory,
-      amount: transaction.amount,
-    })
-
     await onSave({
       id: transaction.id,
       category,
@@ -69,17 +61,12 @@ export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: 
     onClose()
   }
 
-  const handleClose = () => {
-    track("Edit Transaction Dialog Closed")
-    onClose()
-  }
-
   const showAccountInput = !transaction?.is_manual_entry && !transaction?.card_last4 && !transaction?.account_last4
 
   if (!transaction) return null
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
+    <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px] bg-background z-[60] rounded-lg">
         <DialogHeader>
           <DialogTitle>Edit Transaction</DialogTitle>
@@ -94,6 +81,8 @@ export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: 
             </span>
           </div>
         </DialogHeader>
+
+        {/* The explicit DialogClose component that was here has been removed. */}
 
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
@@ -130,7 +119,7 @@ export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: 
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
+          <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={isSaving}>

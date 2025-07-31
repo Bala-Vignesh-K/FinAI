@@ -14,7 +14,6 @@ import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
 import { EditGoalDialog, type Goal as GoalType } from "@/components/main/edit-goal-dialog"
 import { toast } from "sonner"
 import { ViewGoalDialog } from "@/components/main/view-goal-dialog"
-import { track } from "@vercel/analytics"
 
 interface Goal extends GoalType {
   icon: React.ReactNode
@@ -80,14 +79,6 @@ export default function GoalsPage() {
   )
 
   const handleDeleteGoal = async (goalId: string) => {
-    const goalToDelete = goals.find((g) => g.id === goalId)
-    track("Goal Deleted", {
-      goalName: goalToDelete?.name,
-      targetAmount: goalToDelete?.target_amount,
-      currentAmount: goalToDelete?.current_amount,
-      progress: goalToDelete?.progress,
-    })
-
     const { error } = await supabase.from("goals").delete().eq("id", goalId)
     if (error) {
       console.error("Error deleting goal:", error)
@@ -240,11 +231,6 @@ export default function GoalsPage() {
   const totalProgress = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0
 
   const handleGoalClick = (goal: GoalType) => {
-    track("Goal Viewed", {
-      goalName: goal.name,
-      progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
-      targetAmount: goal.target_amount,
-    })
     setViewingGoal(goal)
   }
 
@@ -264,16 +250,6 @@ export default function GoalsPage() {
 
   const registerSwipeReset = (goalId: string, resetFn: () => void) => {
     setSwipeResetFunctions((prev) => ({ ...prev, [goalId]: resetFn }))
-  }
-
-  const handleChatOpen = () => {
-    track("Goals Chat Opened")
-    setIsChatOpen(true)
-  }
-
-  const handleChatClose = () => {
-    track("Goals Chat Closed")
-    setIsChatOpen(false)
   }
 
   return (
@@ -399,7 +375,7 @@ export default function GoalsPage() {
             <Button
               size="icon"
               className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
-              onClick={handleChatOpen}
+              onClick={() => setIsChatOpen(true)}
             >
               <Bot className="h-7 w-7 text-white" />
               <span className="sr-only">Open Goals AI</span>
@@ -411,7 +387,7 @@ export default function GoalsPage() {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={handleChatClose}
+                onClick={() => setIsChatOpen(false)}
                 className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
               >
                 <ChevronDown className="h-5 w-5" />
