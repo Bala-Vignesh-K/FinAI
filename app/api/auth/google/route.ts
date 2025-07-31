@@ -1,25 +1,26 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { track } from "@vercel/analytics/server"
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient()
+  const { searchParams, origin } = new URL(request.url)
+  const code = searchParams.get("code")
+  const next = searchParams.get("next") ?? "/dashboard"
 
-  // Track Gmail authentication attempt
-  track("Gmail Auth Initiated")
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      scopes: "https://www.googleapis.com/auth/gmail.readonly",
-      redirectTo: `${request.nextUrl.origin}/api/auth/google/callback`,
-    },
-  })
-
-  if (error) {
-    console.error("OAuth error:", error)
-    return NextResponse.redirect(`${request.nextUrl.origin}/onboarding/step-1?error=oauth_failed`)
+  if (code) {
+    const supabase = await createClient()
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    if (!error) {
+      const forwardedHost = request.headers.get("x-forwarded-host")
+      const isLocalEnv = process.env.NODE_ENV === "development"
+      if (isLocalEnv) {
+        return NextResponse.redirect(`${origin}${next}`)
+      } else if (forwardedHost) {
+        return NextResponse.redirect(`https://${forwardedHost}${next}`)
+      } else {
+        return NextResponse.redirect(`${origin}${next}`)
+      }
+    }
   }
 
-  return NextResponse.redirect(data.url)
+  return NextResponse.redirect(`${origin}/auth/auth-code-error`)
 }

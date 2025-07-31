@@ -1,439 +1,171 @@
 "use client"
 
-import type React from "react"
-import { useState, useEffect, useCallback } from "react"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft } from "lucide-react"
-import { Chatbox } from "@/components/main/chatbox"
-import { createClient } from "@/lib/supabase/client"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
-import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
-import { EditGoalDialog, type Goal as GoalType } from "@/components/main/edit-goal-dialog"
-import { toast } from "sonner"
-import { ViewGoalDialog } from "@/components/main/view-goal-dialog"
+import { Progress } from "@/components/ui/progress"
+import { Plus, Edit, Trash2 } from "lucide-react"
+import { getGoalIcon } from "@/utils/goal-icon-mapper"
+import { EditGoalDialog } from "@/components/main/edit-goal-dialog"
 import { track } from "@vercel/analytics"
 
-interface Goal extends GoalType {
-  icon: React.ReactNode
-  card_type: string
-  progress: number
-}
-
-interface ChatMessage {
+interface Goal {
   id: string
-  text: string
-  sender: "user" | "ai"
-}
-
-const initialMessage: ChatMessage = {
-  id: "initial",
-  text: "Hello! I'm your Goals AI. Tell me about a new financial goal you'd like to set up, or ask about your existing ones. For example: 'I want to save ₹50,000 for a vacation in 6 months' or 'Help me plan an emergency fund'.",
-  sender: "ai",
+  name: string
+  targetAmount: number
+  currentAmount: number
+  description: string
+  targetDate: string
 }
 
 export default function GoalsPage() {
   const [goals, setGoals] = useState<Goal[]>([])
-  const [messages, setMessages] = useState<ChatMessage[]>([initialMessage])
-  const [isChatLoading, setIsChatLoading] = useState(false)
-  const [userId, setUserId] = useState<string | null>(null)
-  const [isChatOpen, setIsChatOpen] = useState(false)
-  const [connectionError, setConnectionError] = useState(false)
-  const [editingGoal, setEditingGoal] = useState<GoalType | null>(null)
-  const [viewingGoal, setViewingGoal] = useState<GoalType | null>(null)
-  const [swipeResetFunctions, setSwipeResetFunctions] = useState<{ [key: string]: () => void }>({})
-  const supabase = createClient()
-
-  const fetchGoals = useCallback(
-    async (currentUserId: string) => {
-      try {
-        const { data, error } = await supabase
-          .from("goals")
-          .select("*")
-          .eq("user_id", currentUserId)
-          .order("created_at", { ascending: false })
-
-        if (error) {
-          console.error("Error fetching goals:", error)
-          toast.error("Failed to fetch goals.")
-          return
-        }
-
-        const mappedGoals: Goal[] = data.map((goal, index) => {
-          const { icon, card_type } = getGoalIconAndColor(goal.name, index)
-          return {
-            ...goal,
-            progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
-            icon,
-            card_type,
-          }
-        })
-        setGoals(mappedGoals)
-      } catch (error) {
-        console.error("Error in fetchGoals:", error)
-        toast.error("An unexpected error occurred while fetching goals.")
-      }
-    },
-    [supabase],
-  )
-
-  const handleDeleteGoal = async (goalId: string) => {
-    const goalToDelete = goals.find((g) => g.id === goalId)
-    track("Goal Deleted", {
-      goalName: goalToDelete?.name,
-      targetAmount: goalToDelete?.target_amount,
-      currentAmount: goalToDelete?.current_amount,
-      progress: goalToDelete?.progress,
-    })
-
-    const { error } = await supabase.from("goals").delete().eq("id", goalId)
-    if (error) {
-      console.error("Error deleting goal:", error)
-      toast.error("Failed to delete goal.")
-    } else {
-      toast.success("Goal deleted successfully!")
-      if (userId) {
-        await fetchGoals(userId)
-      }
-    }
-  }
-
-  const handleUpdateGoal = async (updatedGoal: Partial<GoalType> & { id: string }) => {
-    const { error } = await supabase.from("goals").update(updatedGoal).eq("id", updatedGoal.id)
-
-    if (error) {
-      console.error("Error updating goal:", error)
-      toast.error("Failed to update goal.")
-    } else {
-      toast.success("Goal updated successfully!")
-      if (userId) {
-        await fetchGoals(userId)
-      }
-    }
-  }
-
-  const fetchChatHistory = async (currentUserId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from("user_message_pairs")
-        .select("message_pair, created_at")
-        .eq("user_id", currentUserId)
-        .in("agent", ["GoalAdvisorAI", "Goal Tracker"]) // Check both possible agent names
-        .order("created_at", { ascending: false })
-        .limit(10)
-
-      if (error) {
-        console.error("Error fetching chat history:", error)
-        return
-      }
-
-      if (data && data.length > 0) {
-        const chatHistory: ChatMessage[] = [initialMessage] // Start with the initial greeting
-
-        // Reverse to get chronological order (oldest first)
-        data.reverse().forEach((record) => {
-          if (record.message_pair && typeof record.message_pair === "object") {
-            const messagePair = record.message_pair as { user?: string; assistant?: string }
-
-            if (messagePair.user) {
-              chatHistory.push({
-                id: `user-${record.created_at}`,
-                text: messagePair.user,
-                sender: "user",
-              })
-            }
-
-            if (messagePair.assistant) {
-              chatHistory.push({
-                id: `ai-${record.created_at}`,
-                text: messagePair.assistant,
-                sender: "ai",
-              })
-            }
-          }
-        })
-
-        setMessages(chatHistory)
-      }
-    } catch (error) {
-      console.error("Error in fetchChatHistory:", error)
-    }
-  }
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
+  const [editDialogOpen, setEditDialogOpen] = useState(false)
 
   useEffect(() => {
-    const setupPage = async () => {
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (user) {
-          setUserId(user.id)
-          await fetchGoals(user.id)
-          await fetchChatHistory(user.id)
-        }
-      } catch (error) {
-        console.error("Error in setupPage:", error)
-      }
-    }
-    setupPage()
-  }, [supabase, fetchGoals])
-
-  const handleChatSubmit = async (message: string) => {
-    if (!userId || isChatLoading) return
-
-    setIsChatLoading(true)
-    setConnectionError(false)
-
-    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
-    setMessages((prev) => [...prev, userMessage])
-
-    try {
-      const response = await fetch("/api/goal-chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
+    // Load goals from localStorage or API
+    const savedGoals = localStorage.getItem("finai-goals")
+    if (savedGoals) {
+      setGoals(JSON.parse(savedGoals))
+    } else {
+      // Sample goals
+      const sampleGoals: Goal[] = [
+        {
+          id: "1",
+          name: "Emergency Fund",
+          targetAmount: 10000,
+          currentAmount: 3500,
+          description: "Build an emergency fund for unexpected expenses",
+          targetDate: "2024-12-31T00:00:00.000Z",
         },
-        body: JSON.stringify({ user_id: userId, message: message }),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`HTTP error! status: ${response.status}, body: ${errorText}`)
-      }
-
-      const data = await response.json()
-
-      if (data.error) {
-        throw new Error(data.error)
-      }
-
-      const aiReply: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text:
-          data.reply ||
-          "I received your message but couldn't generate a proper response. Could you try rephrasing your goal?",
-        sender: "ai",
-      }
-      setMessages((prev) => [...prev, aiReply])
-
-      await fetchGoals(userId)
-    } catch (error) {
-      console.error("Error in goal chat:", error)
-      setConnectionError(true)
-
-      const errorMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text: "Sorry, I'm having trouble processing your request right now. Please try again in a moment.",
-        sender: "ai",
-      }
-      setMessages((prev) => [...prev, errorMessage])
-    } finally {
-      setIsChatLoading(false)
+        {
+          id: "2",
+          name: "New Car",
+          targetAmount: 25000,
+          currentAmount: 8000,
+          description: "Save for a reliable new car",
+          targetDate: "2025-06-30T00:00:00.000Z",
+        },
+      ]
+      setGoals(sampleGoals)
+      localStorage.setItem("finai-goals", JSON.stringify(sampleGoals))
     }
+
+    track("Goals Page Viewed")
+  }, [])
+
+  const handleEditGoal = (goal: Goal) => {
+    setEditingGoal(goal)
+    setEditDialogOpen(true)
   }
 
-  const totalCurrent = goals.reduce((sum, goal) => sum + goal.current_amount, 0)
-  const totalTarget = goals.reduce((sum, goal) => sum + goal.target_amount, 0)
-  const totalProgress = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0
+  const handleUpdateGoal = (updatedGoal: Goal) => {
+    const updatedGoals = goals.map((goal) => (goal.id === updatedGoal.id ? updatedGoal : goal))
+    setGoals(updatedGoals)
+    localStorage.setItem("finai-goals", JSON.stringify(updatedGoals))
+  }
 
-  const handleGoalClick = (goal: GoalType) => {
-    track("Goal Viewed", {
-      goalName: goal.name,
-      progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
-      targetAmount: goal.target_amount,
+  const handleDeleteGoal = (goalId: string) => {
+    const updatedGoals = goals.filter((goal) => goal.id !== goalId)
+    setGoals(updatedGoals)
+    localStorage.setItem("finai-goals", JSON.stringify(updatedGoals))
+    track("Goal Deleted", { goalId })
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(amount)
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
     })
-    setViewingGoal(goal)
-  }
-
-  const handleViewDialogClose = () => {
-    setViewingGoal(null)
-    if (viewingGoal && swipeResetFunctions[viewingGoal.id]) {
-      swipeResetFunctions[viewingGoal.id]()
-    }
-  }
-
-  const handleEditDialogClose = () => {
-    setEditingGoal(null)
-    if (editingGoal && swipeResetFunctions[editingGoal.id]) {
-      swipeResetFunctions[editingGoal.id]()
-    }
-  }
-
-  const registerSwipeReset = (goalId: string, resetFn: () => void) => {
-    setSwipeResetFunctions((prev) => ({ ...prev, [goalId]: resetFn }))
-  }
-
-  const handleChatOpen = () => {
-    track("Goals Chat Opened")
-    setIsChatOpen(true)
-  }
-
-  const handleChatClose = () => {
-    track("Goals Chat Closed")
-    setIsChatOpen(false)
   }
 
   return (
-    <>
-      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex-grow overflow-y-auto mb-4">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
-              <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
-            </div>
-          </div>
+    <div className="container mx-auto p-4 pb-20">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-3xl font-bold">Financial Goals</h1>
+          <p className="text-muted-foreground">Track your progress towards your financial objectives</p>
+        </div>
+        <Button>
+          <Plus className="h-4 w-4 mr-2" />
+          Add Goal
+        </Button>
+      </div>
 
-          {/* Connection Error Alert */}
-          {connectionError && (
-            <Alert className="mb-4 border-yellow-200 bg-yellow-50 dark:bg-yellow-900/30">
-              <AlertCircle className="h-4 w-4 text-yellow-600" />
-              <AlertDescription className="text-yellow-700 dark:text-yellow-300">
-                Goal tracking service is temporarily unavailable. You can still chat about your goals, and I'll provide
-                general advice!
-              </AlertDescription>
-            </Alert>
-          )}
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {goals.map((goal) => {
+          const Icon = getGoalIcon(goal.name)
+          const progress = (goal.currentAmount / goal.targetAmount) * 100
+          const isOverdue = new Date(goal.targetDate) < new Date()
 
-          {/* Goals Overview */}
-          <div className="mb-4">
-            <Card className="cred-card">
-              <CardContent className="p-3">
+          return (
+            <Card key={goal.id} className="relative">
+              <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Total Progress</p>
-                    <p className="text-2xl font-bold amount-display">₹{totalCurrent.toLocaleString("en-IN")}</p>
-                    <p className="text-xs text-muted-foreground">of ₹{totalTarget.toLocaleString("en-IN")} target</p>
-                  </div>
                   <div className="flex items-center space-x-2">
-                    <TrendingUp className="h-5 w-5 text-green-500" />
-                    <Badge className="cred-pill bg-green-500/10 text-green-600 border-green-500/20">
-                      {totalProgress.toFixed(0)}% Complete
-                    </Badge>
+                    <div className="p-2 bg-primary/10 rounded-lg">
+                      <Icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">{goal.name}</CardTitle>
+                      <CardDescription className="text-sm">
+                        Target: {formatDate(goal.targetDate)}
+                        {isOverdue && <span className="text-red-500 ml-1">(Overdue)</span>}
+                      </CardDescription>
+                    </div>
                   </div>
+                  <div className="flex space-x-1">
+                    <Button variant="ghost" size="sm" onClick={() => handleEditGoal(goal)}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleDeleteGoal(goal.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <div className="flex justify-between text-sm">
+                    <span>Progress</span>
+                    <span>{Math.round(progress)}%</span>
+                  </div>
+                  <Progress value={progress} className="h-2" />
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Current</span>
+                    <span className="font-medium">{formatCurrency(goal.currentAmount)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Target</span>
+                    <span className="font-medium">{formatCurrency(goal.targetAmount)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Remaining</span>
+                    <span className="font-medium">{formatCurrency(goal.targetAmount - goal.currentAmount)}</span>
+                  </div>
+                  {goal.description && <p className="text-sm text-muted-foreground mt-2">{goal.description}</p>}
                 </div>
               </CardContent>
             </Card>
-          </div>
-
-          {/* Goals List */}
-          <div className="space-y-3">
-            {goals.length > 0 ? (
-              goals.map((goal) => (
-                <SwipeableGoalCard
-                  key={goal.id}
-                  onEdit={() => setEditingGoal(goal)}
-                  onDelete={() => handleDeleteGoal(goal.id)}
-                  registerReset={() => {}}
-                >
-                  <div
-                    className={`financial-card ${goal.card_type} cursor-pointer`}
-                    onClick={() => handleGoalClick(goal)}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center space-x-3">
-                        <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
-                        <div>
-                          <h3 className="text-white font-semibold">{goal.name}</h3>
-                          <p className="text-white/70 text-sm">
-                            ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
-                            {goal.target_amount.toLocaleString("en-IN")}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
-                    </div>
-
-                    <div className="mb-3">
-                      <div className="bg-white/20 rounded-full h-2 overflow-hidden">
-                        <div
-                          className="bg-white h-full transition-all duration-500 ease-out rounded-full"
-                          style={{ width: `${goal.progress}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <p className="text-white/70 text-xs">
-                        ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
-                      </p>
-                      <div className="flex items-center space-x-1 text-white/70">
-                        <ArrowLeft className="h-3 w-3" />
-                        <span className="text-xs">swipe to edit</span>
-                      </div>
-                    </div>
-                  </div>
-                </SwipeableGoalCard>
-              ))
-            ) : (
-              <Card className="cred-card">
-                <CardContent className="p-6 text-center">
-                  <div className="flex justify-center mb-4">
-                    <div className="p-3 bg-muted/20 rounded-full">
-                      <PiggyBank className="h-8 w-8 text-muted-foreground" />
-                    </div>
-                  </div>
-                  <h3 className="text-lg font-semibold mb-2">No Goals Yet</h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Start by telling the AI about a financial goal you'd like to achieve!
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Try: "I want to save ₹1,00,000 for an emergency fund" or "Help me save for a vacation"
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </div>
-
-        {/* Chatbox Area */}
-        {!isChatOpen ? (
-          <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
-            <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
-              Goals AI
-            </span>
-            <Button
-              size="icon"
-              className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
-              onClick={handleChatOpen}
-            >
-              <Bot className="h-7 w-7 text-white" />
-              <span className="sr-only">Open Goals AI</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-            <div className="relative h-full">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleChatClose}
-                className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
-              >
-                <ChevronDown className="h-5 w-5" />
-                <span className="sr-only">Close Chat</span>
-              </Button>
-              <Chatbox
-                messages={messages}
-                onSendMessage={handleChatSubmit}
-                isLoading={isChatLoading}
-                placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
-              />
-            </div>
-          </div>
-        )}
+          )
+        })}
       </div>
-      <ViewGoalDialog isOpen={!!viewingGoal} onClose={handleViewDialogClose} goal={viewingGoal} />
+
       <EditGoalDialog
-        isOpen={!!editingGoal}
-        onClose={handleEditDialogClose}
         goal={editingGoal}
-        onSave={handleUpdateGoal}
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        onUpdateGoal={handleUpdateGoal}
       />
-    </>
+    </div>
   )
 }

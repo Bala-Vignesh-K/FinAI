@@ -27,6 +27,7 @@ import {
   CrownIcon,
   Headphones,
   Bike,
+  PiggyBank,
 } from "lucide-react"
 
 // Define keyword mappings for different goal categories
@@ -132,6 +133,32 @@ const GOAL_KEYWORDS = {
 // Color mappings for different card types
 const CARD_COLORS = ["financial-card-blue", "financial-card-green", "financial-card-purple", "financial-card-orange"]
 
+const goalIconMap: Record<string, any> = {
+  house: Home,
+  home: Home,
+  car: Car,
+  vehicle: Car,
+  education: GraduationCap,
+  school: GraduationCap,
+  college: GraduationCap,
+  travel: Plane,
+  vacation: Plane,
+  trip: Plane,
+  wedding: Heart,
+  marriage: Heart,
+  business: Briefcase,
+  work: Briefcase,
+  emergency: PiggyBank,
+  savings: PiggyBank,
+  retirement: PiggyBank,
+  phone: Smart,
+  mobile: Smart,
+  gadget: Smart,
+  gift: Gift,
+  present: Gift,
+  default: Target,
+}
+
 export function getGoalIconAndColor(goalName: string, index = 0) {
   const lowerGoalName = goalName.toLowerCase()
 
@@ -149,11 +176,31 @@ export function getGoalIconAndColor(goalName: string, index = 0) {
   }
 
   // Return the matched icon or default to Target icon
-  const IconComponent = bestMatch?.icon || Target
+  const IconComponent = bestMatch?.icon || goalIconMap[lowerGoalName] || Target
   const cardType = CARD_COLORS[index % CARD_COLORS.length]
 
   return {
     icon: <IconComponent className="text-white" />,
     card_type: cardType,
   }
+}
+
+// Export getGoalIcon for backward compatibility
+export function getGoalIcon(goalName: string): any {
+  const normalizedName = goalName.toLowerCase().trim()
+
+  // Check for exact matches first
+  if (goalIconMap[normalizedName]) {
+    return goalIconMap[normalizedName]
+  }
+
+  // Check for partial matches
+  for (const [key, icon] of Object.entries(goalIconMap)) {
+    if (normalizedName.includes(key) || key.includes(normalizedName)) {
+      return icon
+    }
+  }
+
+  // Return default icon if no match found
+  return goalIconMap.default
 }

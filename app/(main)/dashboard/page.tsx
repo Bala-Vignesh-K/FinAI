@@ -1,637 +1,282 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import { Card, CardContent } from "@/components/ui/card"
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Bot, Clock, Mail } from "lucide-react"
-import { DashboardHeader } from "@/components/main/dashboard-header"
-import { createClient } from "@/lib/supabase/client"
-import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
-import { useRouter } from "next/navigation"
+import { DollarSign, TrendingUp, TrendingDown, Target, ArrowUpRight, ArrowDownRight } from "lucide-react"
+import { AddTransactionDialog } from "@/components/main/add-transaction-dialog"
+import { getGoalIcon } from "@/utils/goal-icon-mapper"
 import { track } from "@vercel/analytics"
-import type React from "react"
 
-interface RecentExpense {
+interface Transaction {
   id: string
-  category: string
   amount: number
-  direction: "debit" | "credit"
-  account_last4?: string
-  card_last4?: string
+  description: string
+  category: string
+  type: "income" | "expense"
   date: string
 }
 
 interface Goal {
   id: string
   name: string
-  current_amount: number
-  target_amount: number
-  icon: React.ReactNode
-  card_type: string
-  progress: number
-}
-
-interface BankAccount {
-  id: string
-  bank_name: string
-  account_type: "bank_account" | "credit_card" | "debit_card"
-  balance: number | null
-  account_number_last4?: string
-  credit_card_last4?: string
-  debit_card_last4?: string
+  targetAmount: number
+  currentAmount: number
+  description: string
+  targetDate: string
 }
 
 export default function DashboardPage() {
-  const [recentExpenses, setRecentExpenses] = useState<RecentExpense[]>([])
-  const [userId, setUserId] = useState<string | null>(null)
-  const [userCreatedAt, setUserCreatedAt] = useState<string | null>(null)
-  const [isNewUser, setIsNewUser] = useState(false)
+  const [transactions, setTransactions] = useState<Transaction[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
-  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
-  const [loadingAccounts, setLoadingAccounts] = useState(true)
-  const [activeCardIndex, setActiveCardIndex] = useState(0)
-  const [isAutoAdvancing, setIsAutoAdvancing] = useState(true)
-  const supabase = createClient()
-  const router = useRouter()
-
-  const fetchRecentExpenses = async (currentUserId: string) => {
-    const { data, error } = await supabase
-      .from("expenses")
-      .select("id, category, amount, direction, account_last4, card_last4, date")
-      .eq("user_id", currentUserId)
-      .order("date", { ascending: false })
-      .limit(4)
-
-    if (error) {
-      console.error("Error fetching recent expenses:", error)
-      return
-    }
-
-    if (data) {
-      setRecentExpenses(data)
-    }
-  }
-
-  const checkIfNewUser = (createdAt: string) => {
-    const userCreationDate = new Date(createdAt)
-    const now = new Date()
-    const hoursSinceCreation = (now.getTime() - userCreationDate.getTime()) / (1000 * 60 * 60)
-
-    // Consider user "new" if they created account within last 24 hours
-    return hoursSinceCreation < 24
-  }
-
-  const fetchGoals = async (currentUserId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from("goals")
-        .select("*")
-        .eq("user_id", currentUserId)
-        .order("updated_at", { ascending: false })
-        .limit(2)
-
-      if (error) {
-        console.error("Error fetching goals:", error)
-        return
-      }
-
-      const mappedGoals: Goal[] = data.map((goal, index) => {
-        const { icon, card_type } = getGoalIconAndColor(goal.name, index)
-        return {
-          id: goal.id,
-          name: goal.name,
-          current_amount: goal.current_amount,
-          target_amount: goal.target_amount,
-          progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
-          icon,
-          card_type,
-        }
-      })
-      setGoals(mappedGoals)
-    } catch (error) {
-      console.error("Error in fetchGoals:", error)
-    }
-  }
-
-  const fetchBankAccounts = useCallback(
-    async (currentUserId: string) => {
-      setLoadingAccounts(true)
-      try {
-        const { data, error } = await supabase
-          .from("bank_accounts")
-          .select("id, bank_name, account_type, balance, account_number_last4, credit_card_last4, debit_card_last4")
-          .eq("user_id", currentUserId)
-          .order("created_at", { ascending: true })
-
-        if (error) {
-          throw error
-        }
-        setBankAccounts(data || [])
-      } catch (error) {
-        console.error("Error fetching bank accounts:", error)
-      } finally {
-        setLoadingAccounts(false)
-      }
-    },
-    [supabase],
-  )
-
-  // Auto-advance cards every 5 seconds
-  useEffect(() => {
-    if (!isAutoAdvancing || bankAccounts.length <= 1) return
-
-    const interval = setInterval(() => {
-      setActiveCardIndex((prev) => (prev + 1) % bankAccounts.length)
-    }, 5000)
-
-    return () => clearInterval(interval)
-  }, [bankAccounts.length, isAutoAdvancing])
-
-  const handleCardClick = (index: number) => {
-    track("Bank Card Clicked", {
-      cardIndex: index,
-      bankName: bankAccounts[index]?.bank_name,
-      accountType: bankAccounts[index]?.account_type,
-    })
-    setActiveCardIndex(index)
-    setIsAutoAdvancing(false)
-    // Resume auto-advance after 10 seconds of inactivity
-    setTimeout(() => setIsAutoAdvancing(true), 10000)
-  }
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const touch = e.touches[0]
-    const startX = touch.clientX
-
-    const handleTouchEnd = (endEvent: TouchEvent) => {
-      const endTouch = endEvent.changedTouches[0]
-      const endX = endTouch.clientX
-      const diff = startX - endX
-
-      if (Math.abs(diff) > 50) {
-        // Minimum swipe distance
-        if (diff > 0 && activeCardIndex < bankAccounts.length - 1) {
-          // Swipe left - next card
-          track("Bank Card Swiped", { direction: "left", newIndex: activeCardIndex + 1 })
-          setActiveCardIndex(activeCardIndex + 1)
-        } else if (diff < 0 && activeCardIndex > 0) {
-          // Swipe right - previous card
-          track("Bank Card Swiped", { direction: "right", newIndex: activeCardIndex - 1 })
-          setActiveCardIndex(activeCardIndex - 1)
-        }
-        setIsAutoAdvancing(false)
-        setTimeout(() => setIsAutoAdvancing(true), 10000)
-      }
-
-      document.removeEventListener("touchend", handleTouchEnd)
-    }
-
-    document.addEventListener("touchend", handleTouchEnd)
-  }
 
   useEffect(() => {
-    const setupPage = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (user) {
-        setUserId(user.id)
-        setUserCreatedAt(user.created_at)
-        setIsNewUser(checkIfNewUser(user.created_at))
-        fetchRecentExpenses(user.id)
-        fetchGoals(user.id)
-        fetchBankAccounts(user.id) // Fetch initial data
+    track("Dashboard Page Viewed")
 
-        const channel = supabase
-          .channel(`bank_accounts_changes_for_${user.id}`)
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: "bank_accounts",
-              filter: `user_id=eq.${user.id}`,
-            },
-            () => {
-              // Refetch on any change
-              fetchBankAccounts(user.id)
-            },
-          )
-          .subscribe()
+    // Load data from localStorage
+    const savedTransactions = localStorage.getItem("finai-transactions")
+    const savedGoals = localStorage.getItem("finai-goals")
 
-        return () => {
-          supabase.removeChannel(channel)
-        }
-      } else {
-        setLoadingAccounts(false)
-      }
-    }
-    setupPage()
-  }, [supabase, fetchBankAccounts])
-
-  const formatTransactionDate = (dateString: string) => {
-    const transactionDate = new Date(dateString)
-    const now = new Date()
-    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
-
-    if (diffInDays === 0) {
-      return "Today"
-    } else if (diffInDays === 1) {
-      return "Yesterday"
-    } else if (diffInDays < 7) {
-      return `${diffInDays} days ago`
+    if (savedTransactions) {
+      setTransactions(JSON.parse(savedTransactions))
     } else {
-      return transactionDate.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-      })
+      // Sample transactions
+      const sampleTransactions: Transaction[] = [
+        {
+          id: "1",
+          amount: 3500,
+          description: "Monthly Salary",
+          category: "salary",
+          type: "income",
+          date: new Date().toISOString(),
+        },
+        {
+          id: "2",
+          amount: 85.5,
+          description: "Grocery Shopping",
+          category: "food",
+          type: "expense",
+          date: new Date(Date.now() - 86400000).toISOString(),
+        },
+        {
+          id: "3",
+          amount: 45.0,
+          description: "Gas Station",
+          category: "transportation",
+          type: "expense",
+          date: new Date(Date.now() - 172800000).toISOString(),
+        },
+      ]
+      setTransactions(sampleTransactions)
+      localStorage.setItem("finai-transactions", JSON.stringify(sampleTransactions))
     }
+
+    if (savedGoals) {
+      setGoals(JSON.parse(savedGoals))
+    } else {
+      // Sample goals
+      const sampleGoals: Goal[] = [
+        {
+          id: "1",
+          name: "Emergency Fund",
+          targetAmount: 10000,
+          currentAmount: 3500,
+          description: "Build an emergency fund",
+          targetDate: "2024-12-31T00:00:00.000Z",
+        },
+        {
+          id: "2",
+          name: "New Car",
+          targetAmount: 25000,
+          currentAmount: 8000,
+          description: "Save for a new car",
+          targetDate: "2025-06-30T00:00:00.000Z",
+        },
+      ]
+      setGoals(sampleGoals)
+      localStorage.setItem("finai-goals", JSON.stringify(sampleGoals))
+    }
+  }, [])
+
+  const handleAddTransaction = (transaction: Omit<Transaction, "id">) => {
+    const newTransaction: Transaction = {
+      ...transaction,
+      id: Date.now().toString(),
+    }
+    const updatedTransactions = [newTransaction, ...transactions]
+    setTransactions(updatedTransactions)
+    localStorage.setItem("finai-transactions", JSON.stringify(updatedTransactions))
   }
 
-  const getAccountInfo = (expense: RecentExpense) => {
-    if (expense.account_last4) {
-      return `Account •••• ${expense.account_last4}`
-    } else if (expense.card_last4) {
-      return `Card •••• ${expense.card_last4}`
-    }
-    return ""
-  }
+  // Calculate totals
+  const totalIncome = transactions.filter((t) => t.type === "income").reduce((sum, t) => sum + t.amount, 0)
 
-  const formatBalance = (account: BankAccount) => {
-    if (account.balance === null) {
-      return account.account_type === "credit_card" ? "Credit limit unavailable" : "Balance unavailable"
-    }
+  const totalExpenses = transactions.filter((t) => t.type === "expense").reduce((sum, t) => sum + t.amount, 0)
 
-    const formattedAmount = new Intl.NumberFormat("en-IN", {
+  const netWorth = totalIncome - totalExpenses
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-    }).format(account.balance)
-
-    return account.account_type === "credit_card"
-      ? `Available Credit: ${formattedAmount}`
-      : `Balance: ${formattedAmount}`
+      currency: "USD",
+    }).format(amount)
   }
 
-  const renderEmptyState = () => {
-    if (isNewUser) {
-      return (
-        <div className="text-center py-8">
-          <div className="flex justify-center mb-4">
-            <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-              <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
-            </div>
-          </div>
-          <h3 className="text-lg font-semibold mb-2">Processing Your Transactions</h3>
-          <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-            We're analyzing your emails to extract transaction data. This process may take a couple of hours to
-            complete.
-          </p>
-          <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
-            <Mail className="h-4 w-4" />
-            <span>Email analysis in progress</span>
-          </div>
-        </div>
-      )
-    } else {
-      return (
-        <div className="text-center py-8">
-          <div className="flex justify-center mb-4">
-            <div className="p-3 bg-gray-100 dark:bg-gray-800 rounded-full">
-              <ArrowDownCircle className="h-8 w-8 text-gray-400" />
-            </div>
-          </div>
-          <h3 className="text-lg font-semibold mb-2">No Recent Transactions</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Your transactions will appear here once we process your email data.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            It may take a couple of hours to process your transactions from email.
-          </p>
-        </div>
-      )
-    }
-  }
-
-  const handleFinAIClick = () => {
-    track("FinAI Banner Clicked", { source: "dashboard" })
-    router.push("/finai")
-  }
-
-  const handleGoalsViewAll = () => {
-    track("Goals View All Clicked", { source: "dashboard" })
-    router.push("/goals")
-  }
-
-  const handleInsightsViewAll = () => {
-    track("Insights View All Clicked", { source: "dashboard" })
-    router.push("/insights")
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    })
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <DashboardHeader />
-
-      {/* FinAI Banner */}
-      <div className="px-2 sm:px-4 pt-2 sm:pt-4">
-        <div className="notification-banner">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-blue-500/20 rounded-full">
-                <Bot className="h-4 w-4 text-blue-400" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold">MoneyPal is here to help!</p>
-                <p className="text-xs text-muted-foreground">Your AI-powered financial assistant</p>
-              </div>
-            </div>
-            <Button
-              size="sm"
-              className="cred-button bg-blue-500 hover:bg-blue-600 text-white"
-              onClick={handleFinAIClick}
-            >
-              Chat Now
-            </Button>
-          </div>
-        </div>
+    <div className="container mx-auto p-4 pb-20">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <p className="text-muted-foreground">Welcome back! Here's your financial overview.</p>
       </div>
 
-      <div className="container mx-auto p-2 sm:p-4 space-y-8">
-        {/* Your Accounts */}
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold cred-heading">Your Accounts</h2>
-          </div>
-
-          {loadingAccounts ? (
-            <div className="h-48">
-              <div className="w-full h-44 rounded-2xl p-6 text-white shadow-xl bg-gradient-to-br from-slate-900 to-slate-800 border border-white/10">
-                <div className="flex flex-col justify-center items-center h-full text-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mb-4"></div>
-                  <p className="text-lg font-semibold">Your balances are being fetched</p>
-                  <p className="text-sm opacity-70">Please wait for a while</p>
-                </div>
-              </div>
+      {/* Financial Overview Cards */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">{formatCurrency(totalIncome)}</div>
+            <div className="flex items-center text-xs text-muted-foreground">
+              <ArrowUpRight className="h-3 w-3 mr-1" />
+              This month
             </div>
-          ) : bankAccounts.length > 0 ? (
-            <div className="space-y-6">
-              <div
-                className="relative cursor-pointer overflow-hidden"
-                onTouchStart={handleTouchStart}
-                style={{ height: "200px" }}
-              >
-                {bankAccounts.map((account, idx) => {
-                  const cardStyles = [
-                    "from-slate-900 via-slate-800 to-slate-900",
-                    "from-blue-900 via-blue-800 to-blue-900",
-                    "from-purple-900 via-purple-800 to-purple-900",
-                    "from-emerald-900 via-emerald-800 to-emerald-900",
-                    "from-orange-900 via-orange-800 to-orange-900",
-                  ]
-                  const cardStyle = cardStyles[idx % cardStyles.length]
-                  const isActive = idx === activeCardIndex
+          </CardContent>
+        </Card>
 
-                  // Horizontal stacking layout with increased width
-                  let translateX = 0
-                  let translateY = 0
-                  let scale = 1
-                  let zIndex = bankAccounts.length
-                  let opacity = 1
-                  let width = "100%"
-
-                  if (isActive) {
-                    // Active card - positioned on the left, increased width
-                    translateX = 0
-                    translateY = 0
-                    scale = 1
-                    zIndex = bankAccounts.length + 10
-                    width = bankAccounts.length > 1 ? "85%" : "100%"
-                  } else {
-                    // Background cards - stacked to the right with visible edges, increased width
-                    const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
-                    if (position === 0) {
-                      // This is the active card case, handled above
-                    } else {
-                      // Stack cards to the right with visible left edges, increased horizontal offset
-                      translateX = 70 + (position - 1) * 20 // Increased horizontal offset
-                      translateY = (position - 1) * 5 // Slight vertical offset
-                      scale = 0.9 - (position - 1) * 0.05
-                      zIndex = bankAccounts.length - position
-                      width = "80%" // Increased width for background cards
-                      opacity = 0.8 - (position - 1) * 0.1
-                    }
-                  }
-
-                  return (
-                    <div
-                      key={account.id}
-                      className={`absolute h-44 rounded-2xl text-white shadow-2xl transition-all duration-700 ease-out bg-gradient-to-br ${cardStyle} border border-white/20`}
-                      style={{
-                        transform: `translateX(${translateX}px) translateY(${translateY}px) scale(${scale})`,
-                        zIndex,
-                        opacity,
-                        width,
-                        transformOrigin: "left center",
-                      }}
-                      onClick={() => handleCardClick(idx)}
-                    >
-                      <div className="relative h-full p-6 overflow-hidden">
-                        {/* Background pattern */}
-                        <div className="absolute inset-0 opacity-10">
-                          <div className="absolute top-4 right-4 w-32 h-32 rounded-full border border-white/20"></div>
-                          <div className="absolute bottom-4 left-4 w-24 h-24 rounded-full border border-white/10"></div>
-                        </div>
-
-                        <div className="relative flex flex-col justify-between h-full">
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <p className="font-bold text-base tracking-wide">{account.bank_name}</p>
-                              <p className="text-xs opacity-80 mt-1 font-medium">
-                                {account.account_type === "credit_card"
-                                  ? "Credit Card"
-                                  : account.account_type === "debit_card"
-                                    ? "Debit Card"
-                                    : "Savings Account"}
-                              </p>
-                            </div>
-                            {isActive && (
-                              <div className="p-2 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
-                                <Banknote className="w-5 h-5" />
-                              </div>
-                            )}
-                          </div>
-
-                          {isActive && (
-                            <div className="space-y-2">
-                              <p className="text-lg font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
-                              <div className="flex justify-between items-center">
-                                <p className="text-xs font-mono tracking-widest opacity-90 font-semibold">
-                                  ••••{" "}
-                                  {account.account_type === "credit_card"
-                                    ? account.credit_card_last4
-                                    : account.account_type === "debit_card"
-                                      ? account.debit_card_last4
-                                      : account.account_number_last4}
-                                </p>
-                              </div>
-                            </div>
-                          )}
-
-                          {!isActive && (
-                            <div className="space-y-2">
-                              <p className="text-sm font-mono tracking-widest opacity-90 font-semibold">
-                                ••••{" "}
-                                {account.account_type === "credit_card"
-                                  ? account.credit_card_last4
-                                  : account.account_type === "debit_card"
-                                    ? account.debit_card_last4
-                                    : account.account_number_last4}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* Enhanced card indicators with proper spacing */}
-              {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2 pt-4">
-                  {bankAccounts.map((_, idx) => (
-                    <button
-                      key={idx}
-                      className={`h-2 rounded-full transition-all duration-300 ${
-                        idx === activeCardIndex
-                          ? "bg-primary w-8 shadow-lg"
-                          : "bg-muted-foreground/30 w-2 hover:bg-muted-foreground/50"
-                      }`}
-                      onClick={() => handleCardClick(idx)}
-                    />
-                  ))}
-                </div>
-              )}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
+            <div className="flex items-center text-xs text-muted-foreground">
+              <ArrowDownRight className="h-3 w-3 mr-1" />
+              This month
             </div>
-          ) : (
-            <Card className="cred-card">
-              <CardContent className="p-4 text-center text-muted-foreground">No bank accounts linked yet.</CardContent>
-            </Card>
-          )}
-        </div>
+          </CardContent>
+        </Card>
 
-        {/* Goals Section */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
-            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleGoalsViewAll}>
-              view all
-            </Button>
-          </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Net Worth</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className={`text-2xl font-bold ${netWorth >= 0 ? "text-green-600" : "text-red-600"}`}>
+              {formatCurrency(netWorth)}
+            </div>
+            <div className="flex items-center text-xs text-muted-foreground">
+              {netWorth >= 0 ? <ArrowUpRight className="h-3 w-3 mr-1" /> : <ArrowDownRight className="h-3 w-3 mr-1" />}
+              This month
+            </div>
+          </CardContent>
+        </Card>
 
-          <div className="grid gap-3">
-            {goals.length > 0 ? (
-              goals.map((goal) => (
-                <div key={goal.id} className={`financial-card ${goal.card_type}`}>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
-                      <div>
-                        <h3 className="text-white font-semibold">{goal.name}</h3>
-                        <p className="text-white/70 text-sm">
-                          ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
-                          {goal.target_amount.toLocaleString("en-IN")}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
-                  </div>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Goals</CardTitle>
+            <Target className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{goals.length}</div>
+            <div className="flex items-center text-xs text-muted-foreground">Financial goals</div>
+          </CardContent>
+        </Card>
+      </div>
 
-                  <div className="mb-3">
-                    <div className="bg-white/20 rounded-full h-2 overflow-hidden">
-                      <div
-                        className="bg-white h-full transition-all duration-500 ease-out rounded-full"
-                        style={{ width: `${goal.progress}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <p className="text-white/70 text-xs">
-                      ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
-                    </p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <Card className="cred-card">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center space-x-3">
-                      <div className="circular-icon w-10 h-10">
-                        <Target className="text-purple-400" />
-                      </div>
-                      <div>
-                        <p className="font-semibold">No Goals Yet</p>
-                        <p className="text-sm text-muted-foreground">Start setting your financial goals</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </div>
-
+      <div className="grid gap-6 lg:grid-cols-2">
         {/* Recent Transactions */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
-            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleInsightsViewAll}>
-              view all
-            </Button>
-          </div>
-
-          <Card className="cred-card">
-            <CardContent className="p-2 sm:p-4 space-y-2">
-              {recentExpenses.length > 0
-                ? recentExpenses.map((expense) => (
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent Transactions</CardTitle>
+            <CardDescription>Your latest financial activity</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {transactions.slice(0, 5).map((transaction) => (
+                <div key={transaction.id} className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
                     <div
-                      key={expense.id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                      className={`p-2 rounded-full ${
+                        transaction.type === "income" ? "bg-green-100 text-green-600" : "bg-red-100 text-red-600"
+                      }`}
                     >
-                      <div className="flex items-center space-x-2">
-                        <div className="p-2 bg-background rounded-lg shadow-sm">
-                          {expense.direction.toUpperCase() === "CREDIT" ? (
-                            <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                          ) : (
-                            <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-sm">{expense.category}</p>
-                          <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p
-                          className={`font-bold amount-display ${
-                            expense.direction.toUpperCase() === "CREDIT" ? "text-green-500" : "text-red-500"
-                          }`}
-                        >
-                          ₹{expense.amount.toLocaleString("en-IN")}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                      </div>
+                      {transaction.type === "income" ? (
+                        <ArrowUpRight className="h-4 w-4" />
+                      ) : (
+                        <ArrowDownRight className="h-4 w-4" />
+                      )}
                     </div>
-                  ))
-                : renderEmptyState()}
-            </CardContent>
-          </Card>
-        </div>
+                    <div>
+                      <p className="font-medium text-sm">{transaction.description}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{transaction.category}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p
+                      className={`font-medium text-sm ${
+                        transaction.type === "income" ? "text-green-600" : "text-red-600"
+                      }`}
+                    >
+                      {transaction.type === "income" ? "+" : "-"}
+                      {formatCurrency(transaction.amount)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{formatDate(transaction.date)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Goals Progress */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Goals Progress</CardTitle>
+            <CardDescription>Track your financial objectives</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {goals.slice(0, 3).map((goal) => {
+                const Icon = getGoalIcon(goal.name)
+                const progress = (goal.currentAmount / goal.targetAmount) * 100
+
+                return (
+                  <div key={goal.id} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <Icon className="h-4 w-4 text-primary" />
+                        <span className="font-medium text-sm">{goal.name}</span>
+                      </div>
+                      <Badge variant="outline" className="text-xs">
+                        {Math.round(progress)}%
+                      </Badge>
+                    </div>
+                    <Progress value={progress} className="h-2" />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>{formatCurrency(goal.currentAmount)}</span>
+                      <span>{formatCurrency(goal.targetAmount)}</span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
       </div>
+
+      <AddTransactionDialog onAddTransaction={handleAddTransaction} />
     </div>
   )
 }
