@@ -1,3 +1,4 @@
+import type React from "react"
 import {
   SmartphoneIcon as Smart,
   Plane,
@@ -27,7 +28,9 @@ import {
   PiggyBank,
   DollarSign,
   TrendingUp,
+  ShoppingBag,
 } from "lucide-react"
+import { Gamepad2 } from "lucide-react" // Import Gamepad2
 
 // Define keyword mappings for different goal categories
 const GOAL_KEYWORDS = {
@@ -110,7 +113,7 @@ const GOAL_KEYWORDS = {
   watch: { icon: Watch, keywords: ["watch", "timepiece", "rolex", "smartwatch", "apple watch"] },
 
   // Entertainment & Hobbies
-  entertainment: { icon: Game, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
+  entertainment: { icon: Gamepad2, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
   art: { icon: Palette, keywords: ["art", "painting", "drawing", "creative", "artist", "canvas"] },
 
   // Gifts & Donations
@@ -155,6 +158,9 @@ const goalIconMap: Record<string, any> = {
   gadget: Smart,
   gift: Gift,
   present: Gift,
+  shopping: ShoppingBag,
+  entertainment: Gamepad2,
+  gaming: Gamepad2,
   default: Target,
 }
 
@@ -185,42 +191,45 @@ export function getGoalIconAndColor(goalName: string, index = 0) {
 }
 
 // Export getGoalIcon for backward compatibility
-export function getGoalIcon(goalName: string) {
-  const name = goalName.toLowerCase()
-
-  if (name.includes("emergency") || name.includes("fund")) {
-    return Shield
-  }
-  if (name.includes("car") || name.includes("vehicle")) {
-    return Car
-  }
-  if (name.includes("house") || name.includes("home") || name.includes("mortgage")) {
-    return Home
-  }
-  if (name.includes("education") || name.includes("college") || name.includes("school")) {
-    return GraduationCap
-  }
-  if (name.includes("vacation") || name.includes("travel") || name.includes("trip")) {
-    return Plane
-  }
-  if (name.includes("wedding") || name.includes("marriage")) {
-    return Heart
-  }
-  if (name.includes("retirement") || name.includes("pension")) {
-    return TrendingUp
-  }
-  if (name.includes("business") || name.includes("startup")) {
-    return Briefcase
-  }
-  if (name.includes("phone") || name.includes("laptop") || name.includes("computer")) {
-    return Smart
-  }
-  if (name.includes("gift") || name.includes("present")) {
-    return Gift
-  }
-  if (name.includes("save") || name.includes("saving")) {
-    return PiggyBank
+export function getGoalIcon(category: string) {
+  const iconMap: Record<string, React.ComponentType<any>> = {
+    home: Home,
+    house: Home,
+    property: Home,
+    "real estate": Home,
+    car: Car,
+    vehicle: Car,
+    auto: Car,
+    education: GraduationCap,
+    school: GraduationCap,
+    college: GraduationCap,
+    university: GraduationCap,
+    travel: Plane,
+    vacation: Plane,
+    trip: Plane,
+    holiday: Plane,
+    wedding: Heart,
+    marriage: Heart,
+    business: Briefcase,
+    startup: Briefcase,
+    investment: Briefcase,
+    emergency: Target,
+    fund: PiggyBank,
+    savings: PiggyBank,
+    retirement: PiggyBank,
+    shopping: ShoppingBag,
+    entertainment: Gamepad2,
+    gaming: Gamepad2,
+    default: Target,
   }
 
-  return Target // Default icon
+  const normalizedCategory = category.toLowerCase()
+
+  for (const [key, icon] of Object.entries(iconMap)) {
+    if (normalizedCategory.includes(key)) {
+      return icon
+    }
+  }
+
+  return iconMap.default
 }

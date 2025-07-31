@@ -7,59 +7,38 @@ import { cn } from "@/lib/utils"
 import { track } from "@vercel/analytics"
 
 const navItems = [
-  {
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: Home,
-  },
-  {
-    name: "Goals",
-    href: "/goals",
-    icon: Target,
-  },
-  {
-    name: "Insights",
-    href: "/insights",
-    icon: TrendingUp,
-  },
-  {
-    name: "FinAI",
-    href: "/finai",
-    icon: Bot,
-  },
-  {
-    name: "Profile",
-    href: "/profile",
-    icon: User,
-  },
+  { href: "/dashboard", icon: Home, label: "Dashboard" },
+  { href: "/goals", icon: Target, label: "Goals" },
+  { href: "/insights", icon: TrendingUp, label: "Insights" },
+  { href: "/finai", icon: Bot, label: "FinAI" },
+  { href: "/profile", icon: User, label: "Profile" },
 ]
 
 export function BottomNavbar() {
   const pathname = usePathname()
 
-  const handleNavClick = (name: string, href: string) => {
-    track("Navigation Click", { page: name, href })
+  const handleNavClick = (label: string) => {
+    track("bottom_nav_click", { page: label })
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border">
+    <nav className="fixed bottom-0 left-0 right-0 bg-background border-t border-border z-50">
       <div className="flex items-center justify-around py-2 px-4">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href
-          const Icon = item.icon
-
+        {navItems.map(({ href, icon: Icon, label }) => {
+          const isActive = pathname === href
           return (
             <Link
-              key={item.name}
-              href={item.href}
-              onClick={() => handleNavClick(item.name, item.href)}
+              key={href}
+              href={href}
+              onClick={() => handleNavClick(label)}
               className={cn(
-                "flex flex-col items-center justify-center min-w-0 flex-1 py-2 px-1 text-xs transition-colors",
-                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                "flex flex-col items-center justify-center p-2 rounded-lg transition-colors",
+                "min-w-[60px] min-h-[60px]",
+                isActive ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-accent",
               )}
             >
-              <Icon className={cn("h-5 w-5 mb-1", isActive && "text-primary")} />
-              <span className="truncate">{item.name}</span>
+              <Icon className="h-5 w-5 mb-1" />
+              <span className="text-xs font-medium">{label}</span>
             </Link>
           )
         })}

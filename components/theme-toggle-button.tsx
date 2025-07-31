@@ -1,17 +1,16 @@
 "use client"
-
 import { Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
 import { track } from "@vercel/analytics"
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme()
+  const { setTheme, theme } = useTheme()
 
   const toggleTheme = () => {
     const newTheme = theme === "light" ? "dark" : "light"
     setTheme(newTheme)
-    track("Theme Toggle", { theme: newTheme })
+    track("theme_toggle", { theme: newTheme })
   }
 
   return (
