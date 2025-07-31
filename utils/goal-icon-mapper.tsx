@@ -26,9 +26,8 @@ import {
   Bike,
   PiggyBank,
   DollarSign,
-  ShoppingBag,
+  TrendingUp,
 } from "lucide-react"
-import { Gamepad2 } from "lucide-react" // Import Gamepad2 to fix undeclared variable error
 
 // Define keyword mappings for different goal categories
 const GOAL_KEYWORDS = {
@@ -98,7 +97,7 @@ const GOAL_KEYWORDS = {
     keywords: ["investment", "invest", "mutual fund", "sip", "stock", "equity", "portfolio", "corpus"],
   },
   retirement: {
-    icon: DollarSign,
+    icon: TrendingUp,
     keywords: ["retirement", "pension", "epf", "ppf", "nps", "fire", "financial independence"],
   },
   debt: {
@@ -111,7 +110,7 @@ const GOAL_KEYWORDS = {
   watch: { icon: Watch, keywords: ["watch", "timepiece", "rolex", "smartwatch", "apple watch"] },
 
   // Entertainment & Hobbies
-  entertainment: { icon: Gamepad2, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
+  entertainment: { icon: Game, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
   art: { icon: Palette, keywords: ["art", "painting", "drawing", "creative", "artist", "canvas"] },
 
   // Gifts & Donations
@@ -148,9 +147,9 @@ const goalIconMap: Record<string, any> = {
   marriage: Heart,
   business: Briefcase,
   work: Briefcase,
-  emergency: PiggyBank,
+  emergency: Shield,
   savings: PiggyBank,
-  retirement: PiggyBank,
+  retirement: TrendingUp,
   phone: Smart,
   mobile: Smart,
   gadget: Smart,
@@ -186,29 +185,42 @@ export function getGoalIconAndColor(goalName: string, index = 0) {
 }
 
 // Export getGoalIcon for backward compatibility
-export function getGoalIcon(category: string) {
-  const iconMap: Record<string, any> = {
-    house: Home,
-    home: Home,
-    car: Car,
-    vehicle: Car,
-    education: GraduationCap,
-    study: GraduationCap,
-    travel: Plane,
-    vacation: Plane,
-    health: Heart,
-    medical: Heart,
-    business: Briefcase,
-    work: Briefcase,
-    investment: DollarSign,
-    savings: DollarSign,
-    shopping: ShoppingBag,
-    entertainment: Gamepad2,
-    default: Target,
+export function getGoalIcon(goalName: string) {
+  const name = goalName.toLowerCase()
+
+  if (name.includes("emergency") || name.includes("fund")) {
+    return Shield
+  }
+  if (name.includes("car") || name.includes("vehicle")) {
+    return Car
+  }
+  if (name.includes("house") || name.includes("home") || name.includes("mortgage")) {
+    return Home
+  }
+  if (name.includes("education") || name.includes("college") || name.includes("school")) {
+    return GraduationCap
+  }
+  if (name.includes("vacation") || name.includes("travel") || name.includes("trip")) {
+    return Plane
+  }
+  if (name.includes("wedding") || name.includes("marriage")) {
+    return Heart
+  }
+  if (name.includes("retirement") || name.includes("pension")) {
+    return TrendingUp
+  }
+  if (name.includes("business") || name.includes("startup")) {
+    return Briefcase
+  }
+  if (name.includes("phone") || name.includes("laptop") || name.includes("computer")) {
+    return Smart
+  }
+  if (name.includes("gift") || name.includes("present")) {
+    return Gift
+  }
+  if (name.includes("save") || name.includes("saving")) {
+    return PiggyBank
   }
 
-  const normalizedCategory = category.toLowerCase()
-  const IconComponent = iconMap[normalizedCategory] || iconMap["default"]
-
-  return IconComponent
+  return Target // Default icon
 }

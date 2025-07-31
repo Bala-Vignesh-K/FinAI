@@ -5,9 +5,10 @@ import type React from "react"
 import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Send, Bot, User } from "lucide-react"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Send, Bot, User, Loader2 } from "lucide-react"
 import { track } from "@vercel/analytics"
 
 interface Message {
@@ -19,11 +20,12 @@ interface Message {
 
 interface ChatboxProps {
   title: string
-  endpoint: string
   placeholder?: string
+  apiEndpoint: string
+  systemPrompt?: string
 }
 
-export function Chatbox({ title, endpoint, placeholder = "Type your message..." }: ChatboxProps) {
+export function Chatbox({ title, placeholder = "Type your message...", apiEndpoint, systemPrompt }: ChatboxProps) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -50,13 +52,13 @@ export function Chatbox({ title, endpoint, placeholder = "Type your message..." 
     setInput("")
     setIsLoading(true)
 
-    track("chat_message_sent", {
-      endpoint: endpoint,
-      message_length: input.trim().length,
+    track("Chat Message Sent", {
+      endpoint: apiEndpoint,
+      messageLength: input.length,
     })
 
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(apiEndpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -64,6 +66,7 @@ export function Chatbox({ title, endpoint, placeholder = "Type your message..." 
         body: JSON.stringify({
           message: input.trim(),
           history: messages,
+          systemPrompt,
         }),
       })
 
@@ -75,7 +78,7 @@ export function Chatbox({ title, endpoint, placeholder = "Type your message..." 
 
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
-        content: data.message || "Sorry, I could not process your request.",
+        content: data.message || "I apologize, but I couldn't process your request.",
         role: "assistant",
         timestamp: new Date(),
       }
@@ -85,7 +88,7 @@ export function Chatbox({ title, endpoint, placeholder = "Type your message..." 
       console.error("Chat error:", error)
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
-        content: "Sorry, there was an error processing your request. Please try again.",
+        content: "I'm sorry, I encountered an error. Please try again.",
         role: "assistant",
         timestamp: new Date(),
       }
@@ -96,86 +99,69 @@ export function Chatbox({ title, endpoint, placeholder = "Type your message..." 
   }
 
   const renderMessageContent = (content: string) => {
-    // Check if content contains table markdown
+    // Check if content contains table data
     if (content.includes("|") && content.includes("---")) {
       const lines = content.split("\n")
-      const tableLines = []
-      const otherLines = []
-      let inTable = false
+      const tableStart = lines.findIndex((line) => line.includes("---"))
 
-      for (const line of lines) {
-        if (line.includes("|") && (line.includes("---") || inTable)) {
-          inTable = true
-          tableLines.push(line)
-        } else if (inTable && line.trim() === "") {
-          inTable = false
-          otherLines.push(line)
-        } else if (!inTable) {
-          otherLines.push(line)
-        } else {
-          tableLines.push(line)
-        }
-      }
+      if (tableStart > 0) {
+        const beforeTable = lines.slice(0, tableStart - 1).join("\n")
+        const tableLines = lines.slice(tableStart - 1)
+        const afterTableIndex = tableLines.findIndex((line, index) => index > 2 && !line.trim().startsWith("|"))
 
-      if (tableLines.length > 0) {
-        const headers = tableLines[0]
-          .split("|")
-          .map((h) => h.trim())
-          .filter((h) => h)
-        const rows = tableLines.slice(2).map((row) =>
-          row
-            .split("|")
-            .map((cell) => cell.trim())
-            .filter((cell) => cell),
-        )
+        const tableContent = afterTableIndex > 0 ? tableLines.slice(0, afterTableIndex) : tableLines
+        const afterTable = afterTableIndex > 0 ? tableLines.slice(afterTableIndex).join("\n") : ""
 
         return (
           <div className="space-y-4">
-            {otherLines.length > 0 && <div className="whitespace-pre-wrap">{otherLines.join("\n")}</div>}
+            {beforeTable && <p className="whitespace-pre-wrap">{beforeTable}</p>}
             <div className="overflow-x-auto">
-              <table className="min-w-full border border-gray-200 rounded-lg">
-                <thead className="bg-gray-50">
-                  <tr>
-                    {headers.map((header, index) => (
-                      <th key={index} className="px-4 py-2 text-left text-sm font-medium text-gray-900 border-b">
-                        {header}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className={rowIndex % 2 === 0 ? "bg-white" : "bg-gray-50"}>
-                      {row.map((cell, cellIndex) => (
-                        <td key={cellIndex} className="px-4 py-2 text-sm text-gray-700 border-b">
-                          {cell}
-                        </td>
-                      ))}
+              <table className="min-w-full border-collapse border border-gray-300">
+                {tableContent.map((line, index) => {
+                  if (index === 1 && line.includes("---")) return null // Skip separator row
+
+                  const cells = line.split("|").filter((cell) => cell.trim())
+                  const isHeader = index === 0
+
+                  return (
+                    <tr key={index} className={isHeader ? "bg-gray-50" : ""}>
+                      {cells.map((cell, cellIndex) => {
+                        const CellComponent = isHeader ? "th" : "td"
+                        return (
+                          <CellComponent key={cellIndex} className="border border-gray-300 px-3 py-2 text-left">
+                            {cell.trim()}
+                          </CellComponent>
+                        )
+                      })}
                     </tr>
-                  ))}
-                </tbody>
+                  )
+                })}
               </table>
             </div>
+            {afterTable && <p className="whitespace-pre-wrap">{afterTable}</p>}
           </div>
         )
       }
     }
 
-    return <div className="whitespace-pre-wrap">{content}</div>
+    return <p className="whitespace-pre-wrap">{content}</p>
   }
 
   return (
-    <Card className="h-full flex flex-col">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{title}</CardTitle>
+    <Card className="flex flex-col h-[600px]">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Bot className="h-5 w-5" />
+          {title}
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex-1 flex flex-col p-0">
-        <ScrollArea className="flex-1 px-4" ref={scrollAreaRef}>
-          <div className="space-y-4 pb-4">
+        <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
+          <div className="space-y-4">
             {messages.length === 0 && (
-              <div className="text-center text-gray-500 py-8">
-                <Bot className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                <p>Start a conversation by typing a message below.</p>
+              <div className="text-center text-muted-foreground py-8">
+                <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>Start a conversation to get personalized financial insights!</p>
               </div>
             )}
             {messages.map((message) => (
@@ -184,43 +170,40 @@ export function Chatbox({ title, endpoint, placeholder = "Type your message..." 
                 className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 {message.role === "assistant" && (
-                  <div className="flex-shrink-0">
-                    <Bot className="h-6 w-6 text-blue-600" />
-                  </div>
+                  <Avatar className="h-8 w-8">
+                    <AvatarFallback>
+                      <Bot className="h-4 w-4" />
+                    </AvatarFallback>
+                  </Avatar>
                 )}
                 <div
-                  className={`max-w-[80%] rounded-lg px-4 py-2 ${
-                    message.role === "user" ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-900"
+                  className={`max-w-[80%] rounded-lg p-3 ${
+                    message.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"
                   }`}
                 >
                   {renderMessageContent(message.content)}
-                  <div className={`text-xs mt-1 ${message.role === "user" ? "text-blue-100" : "text-gray-500"}`}>
-                    {message.timestamp.toLocaleTimeString()}
-                  </div>
+                  <div className="text-xs opacity-70 mt-2">{message.timestamp.toLocaleTimeString()}</div>
                 </div>
                 {message.role === "user" && (
-                  <div className="flex-shrink-0">
-                    <User className="h-6 w-6 text-gray-600" />
-                  </div>
+                  <Avatar className="h-8 w-8">
+                    <AvatarFallback>
+                      <User className="h-4 w-4" />
+                    </AvatarFallback>
+                  </Avatar>
                 )}
               </div>
             ))}
             {isLoading && (
               <div className="flex gap-3 justify-start">
-                <div className="flex-shrink-0">
-                  <Bot className="h-6 w-6 text-blue-600" />
-                </div>
-                <div className="bg-gray-100 rounded-lg px-4 py-2">
-                  <div className="flex space-x-1">
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                    <div
-                      className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
-                      style={{ animationDelay: "0.1s" }}
-                    ></div>
-                    <div
-                      className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
-                      style={{ animationDelay: "0.2s" }}
-                    ></div>
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback>
+                    <Bot className="h-4 w-4" />
+                  </AvatarFallback>
+                </Avatar>
+                <div className="bg-muted rounded-lg p-3">
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Thinking...</span>
                   </div>
                 </div>
               </div>
