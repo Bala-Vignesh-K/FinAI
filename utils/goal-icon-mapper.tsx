@@ -11,24 +11,24 @@ import {
   Heart,
   Baby,
   Building,
-  TrendingUp,
   Briefcase,
   Laptop,
   Camera,
   GamepadIcon as Game,
   Watch,
-  Music,
   Palette,
   Shield,
   Target,
   StethoscopeIcon,
-  Coins,
   BarChart3,
   CrownIcon,
   Headphones,
   Bike,
   PiggyBank,
+  DollarSign,
+  ShoppingBag,
 } from "lucide-react"
+import { Gamepad2 } from "lucide-react" // Import Gamepad2 to fix undeclared variable error
 
 // Define keyword mappings for different goal categories
 const GOAL_KEYWORDS = {
@@ -94,11 +94,11 @@ const GOAL_KEYWORDS = {
 
   // Financial & Investment
   investment: {
-    icon: TrendingUp,
+    icon: DollarSign,
     keywords: ["investment", "invest", "mutual fund", "sip", "stock", "equity", "portfolio", "corpus"],
   },
   retirement: {
-    icon: Coins,
+    icon: DollarSign,
     keywords: ["retirement", "pension", "epf", "ppf", "nps", "fire", "financial independence"],
   },
   debt: {
@@ -111,7 +111,7 @@ const GOAL_KEYWORDS = {
   watch: { icon: Watch, keywords: ["watch", "timepiece", "rolex", "smartwatch", "apple watch"] },
 
   // Entertainment & Hobbies
-  entertainment: { icon: Music, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
+  entertainment: { icon: Gamepad2, keywords: ["entertainment", "music", "concert", "movie", "theatre", "show"] },
   art: { icon: Palette, keywords: ["art", "painting", "drawing", "creative", "artist", "canvas"] },
 
   // Gifts & Donations
@@ -127,7 +127,7 @@ const GOAL_KEYWORDS = {
   credit: { icon: BarChart3, keywords: ["credit score", "cibil", "financial health", "credit rating"] },
 
   // Generic financial goal
-  money: { icon: Coins, keywords: ["money", "fund", "amount", "cash", "finance", "financial"] },
+  money: { icon: DollarSign, keywords: ["money", "fund", "amount", "cash", "finance", "financial"] },
 }
 
 // Color mappings for different card types
@@ -186,21 +186,29 @@ export function getGoalIconAndColor(goalName: string, index = 0) {
 }
 
 // Export getGoalIcon for backward compatibility
-export function getGoalIcon(goalName: string): any {
-  const normalizedName = goalName.toLowerCase().trim()
-
-  // Check for exact matches first
-  if (goalIconMap[normalizedName]) {
-    return goalIconMap[normalizedName]
+export function getGoalIcon(category: string) {
+  const iconMap: Record<string, any> = {
+    house: Home,
+    home: Home,
+    car: Car,
+    vehicle: Car,
+    education: GraduationCap,
+    study: GraduationCap,
+    travel: Plane,
+    vacation: Plane,
+    health: Heart,
+    medical: Heart,
+    business: Briefcase,
+    work: Briefcase,
+    investment: DollarSign,
+    savings: DollarSign,
+    shopping: ShoppingBag,
+    entertainment: Gamepad2,
+    default: Target,
   }
 
-  // Check for partial matches
-  for (const [key, icon] of Object.entries(goalIconMap)) {
-    if (normalizedName.includes(key) || key.includes(normalizedName)) {
-      return icon
-    }
-  }
+  const normalizedCategory = category.toLowerCase()
+  const IconComponent = iconMap[normalizedCategory] || iconMap["default"]
 
-  // Return default icon if no match found
-  return goalIconMap.default
+  return IconComponent
 }

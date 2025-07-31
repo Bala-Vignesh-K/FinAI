@@ -6,158 +6,242 @@ import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Send, Loader2 } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Send, Bot, User } from "lucide-react"
 import { track } from "@vercel/analytics"
 
-interface ChatMessage {
+interface Message {
   id: string
-  text: string
-  sender: "user" | "ai"
+  content: string
+  role: "user" | "assistant"
+  timestamp: Date
 }
 
 interface ChatboxProps {
-  messages: ChatMessage[]
-  onSendMessage: (message: string) => void
-  isLoading: boolean
+  title: string
+  endpoint: string
   placeholder?: string
 }
 
-export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Type your message..." }: ChatboxProps) {
-  const [inputValue, setInputValue] = useState("")
+export function Chatbox({ title, endpoint, placeholder = "Type your message..." }: ChatboxProps) {
+  const [messages, setMessages] = useState<Message[]>([])
+  const [input, setInput] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }
 
   useEffect(() => {
-    scrollToBottom()
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight
+    }
   }, [messages])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (inputValue.trim() && !isLoading) {
-      track("Chat Message Sent", {
-        messageLength: inputValue.length,
-        chatType: placeholder.includes("goal") ? "Goals" : placeholder.includes("spending") ? "Insights" : "General",
+    if (!input.trim() || isLoading) return
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      content: input.trim(),
+      role: "user",
+      timestamp: new Date(),
+    }
+
+    setMessages((prev) => [...prev, userMessage])
+    setInput("")
+    setIsLoading(true)
+
+    track("chat_message_sent", {
+      endpoint: endpoint,
+      message_length: input.trim().length,
+    })
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: input.trim(),
+          history: messages,
+        }),
       })
-      onSendMessage(inputValue.trim())
-      setInputValue("")
+
+      if (!response.ok) {
+        throw new Error("Failed to get response")
+      }
+
+      const data = await response.json()
+
+      const assistantMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: data.message || "Sorry, I could not process your request.",
+        role: "assistant",
+        timestamp: new Date(),
+      }
+
+      setMessages((prev) => [...prev, assistantMessage])
+    } catch (error) {
+      console.error("Chat error:", error)
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: "Sorry, there was an error processing your request. Please try again.",
+        role: "assistant",
+        timestamp: new Date(),
+      }
+      setMessages((prev) => [...prev, errorMessage])
+    } finally {
+      setIsLoading(false)
     }
   }
 
-  const parseMarkdown = (text: string): string => {
-    // First, check if the text contains JSON table data
-    const jsonTableRegex = /\{\s*"table"\s*:\s*\{[^}]+\}\s*\}/g
-    let processedText = text
+  const renderMessageContent = (content: string) => {
+    // Check if content contains table markdown
+    if (content.includes("|") && content.includes("---")) {
+      const lines = content.split("\n")
+      const tableLines = []
+      const otherLines = []
+      let inTable = false
 
-    // Process JSON tables first
-    processedText = processedText.replace(jsonTableRegex, (match) => {
-      try {
-        const jsonData = JSON.parse(match)
-        if (jsonData.table && jsonData.table.headers && jsonData.table.rows) {
-          const { title, headers, rows, summary } = jsonData.table
-
-          let tableHtml = '<div class="table-container" style="overflow-x: auto; margin: 16px 0;">'
-
-          if (title) {
-            tableHtml += `<h4 style="margin-bottom: 12px; font-weight: 600;">${title}</h4>`
-          }
-
-          tableHtml += '<table style="width: 100%; border-collapse: collapse; min-width: 400px;">'
-
-          // Headers
-          tableHtml += "<thead><tr>"
-          headers.forEach((header: string) => {
-            tableHtml += `<th style="border: 1px solid #e2e8f0; padding: 8px 12px; background-color: #f8fafc; font-weight: 600; text-align: left;">${header}</th>`
-          })
-          tableHtml += "</tr></thead>"
-
-          // Rows
-          tableHtml += "<tbody>"
-          rows.forEach((row: string[]) => {
-            tableHtml += "<tr>"
-            row.forEach((cell: string) => {
-              tableHtml += `<td style="border: 1px solid #e2e8f0; padding: 8px 12px;">${cell}</td>`
-            })
-            tableHtml += "</tr>"
-          })
-          tableHtml += "</tbody></table>"
-
-          if (summary) {
-            tableHtml += `<p style="margin-top: 12px; font-style: italic; color: #64748b;">${summary}</p>`
-          }
-
-          tableHtml += "</div>"
-          return tableHtml
+      for (const line of lines) {
+        if (line.includes("|") && (line.includes("---") || inTable)) {
+          inTable = true
+          tableLines.push(line)
+        } else if (inTable && line.trim() === "") {
+          inTable = false
+          otherLines.push(line)
+        } else if (!inTable) {
+          otherLines.push(line)
+        } else {
+          tableLines.push(line)
         }
-      } catch (e) {
-        console.error("Error parsing JSON table:", e)
       }
-      return match
-    })
 
-    // Then process other markdown
-    return processedText
-      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-      .replace(/\*(.*?)\*/g, "<em>$1</em>")
-      .replace(
-        /`(.*?)`/g,
-        '<code style="background-color: #f1f5f9; padding: 2px 4px; border-radius: 3px; font-family: monospace;">$1</code>',
-      )
-      .replace(/\n\n/g, "</p><p>")
-      .replace(/\n/g, "<br>")
-      .replace(/^(.*)$/, "<p>$1</p>")
+      if (tableLines.length > 0) {
+        const headers = tableLines[0]
+          .split("|")
+          .map((h) => h.trim())
+          .filter((h) => h)
+        const rows = tableLines.slice(2).map((row) =>
+          row
+            .split("|")
+            .map((cell) => cell.trim())
+            .filter((cell) => cell),
+        )
+
+        return (
+          <div className="space-y-4">
+            {otherLines.length > 0 && <div className="whitespace-pre-wrap">{otherLines.join("\n")}</div>}
+            <div className="overflow-x-auto">
+              <table className="min-w-full border border-gray-200 rounded-lg">
+                <thead className="bg-gray-50">
+                  <tr>
+                    {headers.map((header, index) => (
+                      <th key={index} className="px-4 py-2 text-left text-sm font-medium text-gray-900 border-b">
+                        {header}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, rowIndex) => (
+                    <tr key={rowIndex} className={rowIndex % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                      {row.map((cell, cellIndex) => (
+                        <td key={cellIndex} className="px-4 py-2 text-sm text-gray-700 border-b">
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      }
+    }
+
+    return <div className="whitespace-pre-wrap">{content}</div>
   }
 
   return (
-    <div className="flex flex-col h-full bg-background rounded-lg border">
-      <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
-        <div className="space-y-4">
-          {messages.map((message) => (
-            <div key={message.id} className={`flex ${message.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] rounded-lg px-3 py-2 ${
-                  message.sender === "user" ? "bg-green-500 text-white" : "bg-muted text-foreground"
-                }`}
-              >
-                <div
-                  className="text-sm whitespace-pre-wrap"
-                  dangerouslySetInnerHTML={{ __html: parseMarkdown(message.text) }}
-                />
+    <Card className="h-full flex flex-col">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex-1 flex flex-col p-0">
+        <ScrollArea className="flex-1 px-4" ref={scrollAreaRef}>
+          <div className="space-y-4 pb-4">
+            {messages.length === 0 && (
+              <div className="text-center text-gray-500 py-8">
+                <Bot className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                <p>Start a conversation by typing a message below.</p>
               </div>
-            </div>
-          ))}
-          {isLoading && (
-            <div className="flex justify-start">
-              <div className="bg-muted text-foreground rounded-lg px-3 py-2">
-                <div className="flex items-center space-x-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-sm">Thinking...</span>
+            )}
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
+              >
+                {message.role === "assistant" && (
+                  <div className="flex-shrink-0">
+                    <Bot className="h-6 w-6 text-blue-600" />
+                  </div>
+                )}
+                <div
+                  className={`max-w-[80%] rounded-lg px-4 py-2 ${
+                    message.role === "user" ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-900"
+                  }`}
+                >
+                  {renderMessageContent(message.content)}
+                  <div className={`text-xs mt-1 ${message.role === "user" ? "text-blue-100" : "text-gray-500"}`}>
+                    {message.timestamp.toLocaleTimeString()}
+                  </div>
+                </div>
+                {message.role === "user" && (
+                  <div className="flex-shrink-0">
+                    <User className="h-6 w-6 text-gray-600" />
+                  </div>
+                )}
+              </div>
+            ))}
+            {isLoading && (
+              <div className="flex gap-3 justify-start">
+                <div className="flex-shrink-0">
+                  <Bot className="h-6 w-6 text-blue-600" />
+                </div>
+                <div className="bg-gray-100 rounded-lg px-4 py-2">
+                  <div className="flex space-x-1">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                    <div
+                      className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+                      style={{ animationDelay: "0.1s" }}
+                    ></div>
+                    <div
+                      className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+                      style={{ animationDelay: "0.2s" }}
+                    ></div>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-          <div ref={messagesEndRef} />
+            )}
+          </div>
+        </ScrollArea>
+        <div className="border-t p-4">
+          <form onSubmit={handleSubmit} className="flex gap-2">
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={placeholder}
+              disabled={isLoading}
+              className="flex-1"
+            />
+            <Button type="submit" disabled={isLoading || !input.trim()}>
+              <Send className="h-4 w-4" />
+            </Button>
+          </form>
         </div>
-      </ScrollArea>
-
-      <form onSubmit={handleSubmit} className="p-4 border-t">
-        <div className="flex space-x-2">
-          <Input
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={placeholder}
-            disabled={isLoading}
-            className="flex-1"
-          />
-          <Button type="submit" disabled={isLoading || !inputValue.trim()}>
-            <Send className="h-4 w-4" />
-            <span className="sr-only">Send message</span>
-          </Button>
-        </div>
-      </form>
-    </div>
+      </CardContent>
+    </Card>
   )
 }
