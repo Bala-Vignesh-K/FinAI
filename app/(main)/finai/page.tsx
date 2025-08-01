@@ -16,12 +16,12 @@ interface ChatMessage {
 const chatTypes = [
   {
     id: "general",
-    name: "General FinAI",
+    name: "MoneyPal",
     icon: <Bot className="h-5 w-5" />,
     description: "General financial guidance",
   },
-  { id: "goals", name: "Goals AI", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
-  { id: "insights", name: "Insights AI", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
+  { id: "goals", name: "GoalsPal", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
+  { id: "insights", name: "InsightsPal", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
 ]
 
 export default function FinAIPage() {
@@ -252,7 +252,7 @@ export default function FinAIPage() {
       case "insights":
         return "Get deeper insights into your spending..."
       default:
-        return "Ask FinAI anything about your finances..."
+        return "Ask MoneyPal anything about your finances..."
     }
   }
 
@@ -277,7 +277,7 @@ export default function FinAIPage() {
                     <Bot className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold cred-heading">FinAI Assistant</h2>
+                    <h2 className="text-lg font-bold cred-heading">MoneyPal Assistant</h2>
                     <p className="text-xs text-muted-foreground">Your AI companion</p>
                   </div>
                 </div>
@@ -321,7 +321,7 @@ export default function FinAIPage() {
                     <div className="text-xs text-yellow-700 dark:text-yellow-300">
                       <p className="font-medium mb-1">Important Disclaimer</p>
                       <p>
-                        FinAI provides general financial education and guidance only. This is not personalized
+                        MoneyPal provides general financial education and guidance only. This is not personalized
                         investment advice, tax advice, or professional financial planning. Always consult with qualified
                         financial advisors for investment decisions and major financial planning.
                       </p>
