@@ -287,10 +287,13 @@ export default function EmailOTPPage() {
           </div>
         )}
 
-        <div className="flex items-center justify-center space-x-4 text-xs text-muted-foreground">
-          <span>🔒 Secure & Encrypted</span>
-          <span>📧 No Spam</span>
-          <span>⚡ Instant Verification</span>
+        <div className="text-center">
+          <Link
+            href="/onboarding/step-2-login"
+            className="text-sm text-money-green-600 hover:text-money-green-700 dark:text-money-green-400 dark:hover:text-money-green-300"
+          >
+            Already Existing User? Login here!
+          </Link>
         </div>
 
         <OnboardingStepper currentStep={2} totalSteps={5} />
