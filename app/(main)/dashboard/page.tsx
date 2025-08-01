@@ -494,7 +494,24 @@ export default function DashboardPage() {
             </div>
           ) : (
             <Card className="cred-card">
-              <CardContent className="p-4 text-center text-muted-foreground">No bank accounts linked yet.</CardContent>
+              <CardContent className="p-4">
+                <div className="text-center py-8">
+                  <div className="flex justify-center mb-4">
+                    <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+                      <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+                    </div>
+                  </div>
+                  <h3 className="text-lg font-semibold mb-2">Processing Your Account Details</h3>
+                  <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                    We're analyzing your emails to extract your account details. This process may take a couple of hours
+                    to complete.
+                  </p>
+                  <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
+                    <Mail className="h-4 w-4" />
+                    <span>Email analysis in progress</span>
+                  </div>
+                </div>
+              </CardContent>
             </Card>
           )}
         </div>
