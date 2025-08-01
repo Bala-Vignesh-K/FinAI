@@ -85,6 +85,14 @@ export default function LoginPage() {
     setError("")
 
     try {
+      // For fixed emails, skip sending actual OTP
+      if (FIXED_OTP_EMAILS.includes(email)) {
+        console.log("Skipping OTP send for fixed email:", email)
+        setOtpSent(true)
+        setLoading(false)
+        return
+      }
+
       const supabase = createClient()
 
       console.log("Attempting to send OTP to:", email)
@@ -128,23 +136,14 @@ export default function LoginPage() {
 
       console.log("Attempting to verify OTP for:", email)
 
-      // Bypass OTP verification for fixed emails and OTP
+      // Handle fixed emails with fixed OTP - directly redirect to dashboard
       if (FIXED_OTP_EMAILS.includes(email) && otp === "123456") {
-        console.log("Bypassing OTP verification for fixed email")
-
-        // Check if user has Gmail integration
-        const gmailCheck = await checkUserGmailIntegration()
-
-        if (gmailCheck.hasGmail) {
-          // Existing user with Gmail - go to dashboard
-          router.push("/dashboard")
-        } else {
-          // Existing user without Gmail - continue to Gmail integration
-          router.push("/onboarding/step-3")
-        }
+        console.log("Bypassing OTP verification for fixed email - redirecting to dashboard")
+        router.push("/dashboard")
         return
       }
 
+      // Regular OTP verification for other users
       const { data, error } = await supabase.auth.verifyOtp({
         email,
         token: otp,
