@@ -56,14 +56,16 @@ export default function WelcomePage() {
           <OnboardingStepper currentStep={1} totalSteps={5} />
         </div>
       </CardContent>
-      <CardFooter className="pt-1 sm:pt-2 space-y-3">
-        <Button onClick={handleGetStarted} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
-          Get Started
-        </Button>
-        <div className="w-full text-center">
-          <Link href="/privacy-policy" className="text-xs text-muted-foreground hover:text-foreground underline">
-            Privacy Policy
-          </Link>
+      <CardFooter className="pt-1 sm:pt-2">
+        <div className="w-full space-y-3">
+          <Button onClick={handleGetStarted} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
+            Get Started
+          </Button>
+          <div className="text-center">
+            <Link href="/privacy-policy" className="text-xs text-muted-foreground hover:text-foreground underline">
+              Privacy Policy
+            </Link>
+          </div>
         </div>
       </CardFooter>
     </Card>

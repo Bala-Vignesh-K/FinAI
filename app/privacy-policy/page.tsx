@@ -1,5 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
@@ -10,7 +10,7 @@ export default function PrivacyPolicyPage() {
         <div className="mb-6">
           <Link href="/onboarding/step-1">
             <Button variant="ghost" className="mb-4">
-              <ArrowLeft className="w-4 h-4 mr-2" />
+              <ArrowLeft className="mr-2 h-4 w-4" />
               Back to Onboarding
             </Button>
           </Link>
@@ -41,22 +41,22 @@ export default function PrivacyPolicyPage() {
               <p className="text-sm leading-relaxed mb-2">
                 We collect the following personal information when you register for our Service:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1 mb-4">
                 <li>Full name</li>
                 <li>Email address</li>
                 <li>Phone number (optional, for WhatsApp notifications)</li>
               </ul>
 
-              <h3 className="text-lg font-medium mb-2 mt-4">2.2 Financial Data</h3>
+              <h3 className="text-lg font-medium mb-2">2.2 Financial Data</h3>
               <p className="text-sm leading-relaxed mb-2">With your explicit consent, we access and process:</p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1 mb-4">
                 <li>Transaction emails from your email account (read-only access)</li>
                 <li>Bank statements and UPI transaction notifications</li>
                 <li>Shopping receipts and payment confirmations</li>
                 <li>Financial goals and budget preferences you set in the app</li>
               </ul>
 
-              <h3 className="text-lg font-medium mb-2 mt-4">2.3 Usage Data</h3>
+              <h3 className="text-lg font-medium mb-2">2.3 Usage Data</h3>
               <p className="text-sm leading-relaxed">
                 We automatically collect information about how you use our Service, including app interactions, feature
                 usage, and technical data such as device information and IP address.
@@ -66,7 +66,7 @@ export default function PrivacyPolicyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3">3. How We Use Your Information</h2>
               <p className="text-sm leading-relaxed mb-2">We use your information to:</p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1">
                 <li>Provide and maintain our financial management services</li>
                 <li>Analyze your spending patterns and categorize transactions</li>
                 <li>Send you budget alerts and goal progress notifications</li>
@@ -81,7 +81,7 @@ export default function PrivacyPolicyPage() {
               <p className="text-sm leading-relaxed mb-2">
                 We implement industry-standard security measures to protect your information:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1">
                 <li>
                   <strong>Encryption:</strong> All data is encrypted using AES-256 encryption in transit and at rest
                 </li>
@@ -109,7 +109,7 @@ export default function PrivacyPolicyPage() {
               <p className="text-sm leading-relaxed mb-2">
                 We may share your information only in the following limited circumstances:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1">
                 <li>With your explicit consent</li>
                 <li>To comply with legal obligations or court orders</li>
                 <li>To protect our rights, property, or safety, or that of our users</li>
@@ -124,12 +124,12 @@ export default function PrivacyPolicyPage() {
               <h2 className="text-xl font-semibold mb-3">6. Data Retention and Location</h2>
 
               <h3 className="text-lg font-medium mb-2">6.1 Data Retention</h3>
-              <p className="text-sm leading-relaxed">
+              <p className="text-sm leading-relaxed mb-4">
                 We retain your personal information only as long as necessary to provide our services and comply with
                 legal obligations. You can request deletion of your data at any time.
               </p>
 
-              <h3 className="text-lg font-medium mb-2 mt-4">6.2 Data Location</h3>
+              <h3 className="text-lg font-medium mb-2">6.2 Data Location</h3>
               <p className="text-sm leading-relaxed">
                 Your data is stored on secure servers located in India, in compliance with Indian data protection laws.
               </p>
@@ -138,7 +138,7 @@ export default function PrivacyPolicyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3">7. Your Rights</h2>
               <p className="text-sm leading-relaxed mb-2">Under Indian data protection laws, you have the right to:</p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1">
                 <li>
                   <strong>Access:</strong> Request a copy of the personal data we hold about you
                 </li>
@@ -166,7 +166,7 @@ export default function PrivacyPolicyPage() {
                 Our Service requires read-only access to your email to identify financial transactions. Here's what you
                 should know:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1">
                 <li>We only scan for transaction-related emails (bank statements, UPI notifications, receipts)</li>
                 <li>We do not read personal emails, drafts, or non-financial content</li>
                 <li>You can revoke email access at any time through your account settings</li>
@@ -179,7 +179,7 @@ export default function PrivacyPolicyPage() {
               <p className="text-sm leading-relaxed mb-2">
                 We use cookies and similar technologies to improve your experience:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1 mb-2">
                 <li>Essential cookies for app functionality</li>
                 <li>Analytics cookies to understand usage patterns</li>
                 <li>Preference cookies to remember your settings</li>
@@ -195,7 +195,7 @@ export default function PrivacyPolicyPage() {
                 Our Service may integrate with third-party services for enhanced functionality. These integrations are
                 subject to their respective privacy policies:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1">
                 <li>Email providers (Gmail, Outlook) for transaction data access</li>
                 <li>Cloud infrastructure providers for secure data storage</li>
                 <li>Analytics services for app improvement</li>
@@ -216,7 +216,7 @@ export default function PrivacyPolicyPage() {
               <p className="text-sm leading-relaxed mb-2">
                 We may update this Privacy Policy from time to time. We will notify you of any changes by:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1 mb-2">
                 <li>Posting the new Privacy Policy on this page</li>
                 <li>Sending you an email notification</li>
                 <li>Providing an in-app notification</li>
@@ -231,7 +231,7 @@ export default function PrivacyPolicyPage() {
               <p className="text-sm leading-relaxed mb-2">
                 MoneyPal complies with applicable Indian data protection laws, including:
               </p>
-              <ul className="list-disc list-inside text-sm space-y-1 ml-4">
+              <ul className="list-disc list-inside text-sm space-y-1">
                 <li>Digital Personal Data Protection Act, 2023 (DPDP Act)</li>
                 <li>Information Technology Act, 2000</li>
                 <li>Reserve Bank of India guidelines for financial data handling</li>
@@ -247,15 +247,9 @@ export default function PrivacyPolicyPage() {
                 <p>
                   <strong>MoneyPal Privacy Team</strong>
                 </p>
-                <p>
-                  <strong>Email:</strong> contactbalavicky@gmail.com
-                </p>
-                <p>
-                  <strong>Phone:</strong> +91 8973810362
-                </p>
-                <p>
-                  <strong>Address:</strong> MoneyPal, Bengaluru, Karnataka, India
-                </p>
+                <p>Email: contactbalavicky@gmail.com</p>
+                <p>Phone: +91 8973810362</p>
+                <p>Address: MoneyPal, Bengaluru, Karnataka, India</p>
                 <p>
                   <strong>Data Protection Officer:</strong> For grievances related to data processing, contact our DPO
                   at contactbalavicky@gmail.com
