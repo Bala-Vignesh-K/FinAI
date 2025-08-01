@@ -16,12 +16,12 @@ interface ChatMessage {
 const chatTypes = [
   {
     id: "general",
-    name: "General FinAI",
+    name: "MoneyPal",
     icon: <Bot className="h-5 w-5" />,
     description: "General financial guidance",
   },
-  { id: "goals", name: "Goals AI", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
-  { id: "insights", name: "Insights AI", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
+  { id: "goals", name: "GoalsPal", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
+  { id: "insights", name: "InsightsPal", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
 ]
 
 export default function FinAIPage() {
@@ -35,12 +35,16 @@ export default function FinAIPage() {
     },
   ])
   const [goalsMessages, setGoalsMessages] = useState<ChatMessage[]>([
-    { id: "initial-goals", text: "Welcome to Goals AI! How can I help you plan your financial future?", sender: "ai" },
+    {
+      id: "initial-goals",
+      text: "This is your GoalsPal! How can I help you plan your financial future?",
+      sender: "ai",
+    },
   ])
   const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
     {
       id: "initial-insights",
-      text: "Insights AI here. What would you like to analyze about your spending patterns?",
+      text: "InsightsPal here. What would you like to analyze about your spending patterns?",
       sender: "ai",
     },
   ])
@@ -252,7 +256,7 @@ export default function FinAIPage() {
       case "insights":
         return "Get deeper insights into your spending..."
       default:
-        return "Ask FinAI anything about your finances..."
+        return "Ask MoneyPal anything about your finances..."
     }
   }
 
@@ -277,7 +281,7 @@ export default function FinAIPage() {
                     <Bot className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold cred-heading">FinAI Assistant</h2>
+                    <h2 className="text-lg font-bold cred-heading">MoneyPal</h2>
                     <p className="text-xs text-muted-foreground">Your AI companion</p>
                   </div>
                 </div>

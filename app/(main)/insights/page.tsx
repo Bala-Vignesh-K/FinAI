@@ -551,7 +551,7 @@ export default function InsightsPage() {
             {!isChatOpen ? (
               <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
                 <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
-                  Insights AI
+                  InsightsPal
                 </span>
                 <Button
                   size="icon"

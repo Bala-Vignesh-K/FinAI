@@ -8,6 +8,13 @@ import Link from "next/link"
 import { NotificationPopup } from "./notification-popup"
 import { createClient } from "@/lib/supabase/client"
 
+const getTimeBasedGreeting = () => {
+  const hour = new Date().getHours()
+  if (hour < 12) return "Good Morning!"
+  if (hour < 17) return "Good Afternoon!"
+  return "Good Evening!"
+}
+
 export function DashboardHeader() {
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
@@ -61,7 +68,7 @@ export function DashboardHeader() {
 
         <div className="text-center">
           <h1 className="text-xl font-bold cred-heading">MoneyPal</h1>
-          <p className="text-xs text-muted-foreground">Good Morning!</p>
+          <p className="text-xs text-muted-foreground">{getTimeBasedGreeting()}</p>
         </div>
 
         <Button
