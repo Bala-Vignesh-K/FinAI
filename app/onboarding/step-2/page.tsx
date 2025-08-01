@@ -2,275 +2,296 @@
 
 import type React from "react"
 
-import { useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
-import { Loader2, Mail, User, ArrowLeft } from "lucide-react"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { saveUserProfile } from "./actions"
+import { Mail, User, ArrowLeft } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { checkUserGmailIntegration, saveUserProfile } from "./actions"
 import Link from "next/link"
 
-const FIXED_OTP_EMAILS = ["margaeryfrey.325319@gmail.com", "contactbalavicky@gmail.com"]
+// Simple OTP input component to avoid chunk loading issues
+function OTPInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const handleInputChange = (index: number, digit: string) => {
+    if (digit.length > 1) return // Prevent multiple characters
 
-export default function OnboardingStep2() {
-  const [fullName, setFullName] = useState("")
+    const newValue = value.split("")
+    newValue[index] = digit
+    const newOTP = newValue.join("").slice(0, 6)
+    onChange(newOTP)
+
+    // Auto-focus next input
+    if (digit && index < 5) {
+      const nextInput = document.getElementById(`otp-${index + 1}`)
+      nextInput?.focus()
+    }
+  }
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
+    if (e.key === "Backspace" && !value[index] && index > 0) {
+      const prevInput = document.getElementById(`otp-${index - 1}`)
+      prevInput?.focus()
+    }
+  }
+
+  return (
+    <div className="flex justify-center gap-2">
+      {Array.from({ length: 6 }).map((_, index) => (
+        <input
+          key={index}
+          id={`otp-${index}`}
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={1}
+          value={value[index] || ""}
+          onChange={(e) => handleInputChange(index, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(index, e)}
+          className="w-12 h-12 text-lg font-semibold text-center border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800 rounded-md focus:outline-none focus:ring-2 focus:ring-money-green-500"
+        />
+      ))}
+    </div>
+  )
+}
+
+const FIXED_OTP_EMAILS = ["contactbalavicky@gmail.com", "margaeryfrey.325319@gmail.com"]
+
+export default function EmailOTPPage() {
   const [email, setEmail] = useState("")
+  const [fullName, setFullName] = useState("")
   const [otp, setOtp] = useState("")
-  const [step, setStep] = useState<"form" | "otp">("form")
-  const [isLoading, setIsLoading] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [otpSent, setOtpSent] = useState(false)
   const [error, setError] = useState("")
-  const [isPending, startTransition] = useTransition()
   const router = useRouter()
-  const supabase = createClient()
 
-  const isFixedOtpEmail = FIXED_OTP_EMAILS.includes(email.toLowerCase())
-
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!fullName.trim() || !email.trim()) {
+  const handleSendOTP = async () => {
+    if (!email || !fullName) {
       setError("Please fill in all fields")
       return
     }
 
-    setIsLoading(true)
-    setError("")
-
-    try {
-      // Always send real OTP through Supabase
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
-        options: {
-          shouldCreateUser: true,
-        },
-      })
-
-      if (otpError) {
-        throw otpError
-      }
-
-      setStep("otp")
-    } catch (error: any) {
-      console.error("Error sending OTP:", error)
-      setError(error.message || "Failed to send verification code")
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!otp || otp.length !== 6) {
-      setError("Please enter a valid 6-digit code")
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(email)) {
+      setError("Please enter a valid email address")
       return
     }
 
-    setIsLoading(true)
+    setLoading(true)
     setError("")
 
     try {
-      let verificationSuccess = false
+      const supabase = createClient()
 
-      // For fixed OTP emails, check if they entered the fixed OTP
-      if (isFixedOtpEmail && otp === "000000") {
-        // Create a session manually for fixed OTP
-        const { error: signInError } = await supabase.auth.signInWithOtp({
-          email: email.trim(),
-          token: otp,
-          type: "email",
-        })
+      console.log("Attempting to send OTP to:", email)
 
-        if (signInError) {
-          // If regular verification fails, we'll handle it as a fixed OTP success
-          verificationSuccess = true
-        } else {
-          verificationSuccess = true
-        }
+      const { data, error } = await supabase.auth.signInWithOtp({
+        email: email,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: undefined, // Ensure no redirect URL conflicts
+        },
+      })
+
+      console.log("Supabase OTP response:", { data, error })
+
+      if (error) {
+        console.error("Supabase OTP error:", error)
+        setError(`Failed to send verification code: ${error.message}`)
       } else {
-        // Try regular OTP verification
-        const { error: verifyError } = await supabase.auth.verifyOtp({
-          email: email.trim(),
-          token: otp,
-          type: "email",
-        })
-
-        if (verifyError) {
-          if (isFixedOtpEmail) {
-            throw new Error("Invalid code. Try using 000000 or check your email for the verification code.")
-          } else {
-            throw verifyError
-          }
-        }
-        verificationSuccess = true
-      }
-
-      if (verificationSuccess) {
-        // Save user profile
-        startTransition(async () => {
-          const result = await saveUserProfile(fullName.trim())
-          if (result.success) {
-            router.push("/onboarding/step-3")
-          } else {
-            setError(result.error || "Failed to save profile")
-            setIsLoading(false)
-          }
-        })
+        console.log("OTP sent successfully")
+        setOtpSent(true)
       }
     } catch (error: any) {
-      console.error("Error verifying OTP:", error)
-      setError(error.message || "Invalid verification code")
-      setIsLoading(false)
+      console.error("Unexpected error sending OTP:", error)
+      setError(`Unexpected error: ${error.message || "Failed to send OTP"}`)
+    } finally {
+      setLoading(false)
     }
   }
 
-  const handleBack = () => {
-    setStep("form")
-    setOtp("")
+  const handleVerifyOTP = async () => {
+    if (!otp || otp.length !== 6) {
+      setError("Please enter the complete 6-digit OTP")
+      return
+    }
+
+    setLoading(true)
     setError("")
-  }
 
-  if (step === "otp") {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md space-y-6">
-          <OnboardingStepper currentStep={2} />
+    try {
+      const supabase = createClient()
 
-          <Card className="shadow-lg">
-            <CardHeader className="text-center">
-              <div className="mx-auto w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                <Mail className="w-6 h-6 text-blue-600" />
-              </div>
-              <CardTitle className="text-2xl font-bold">Check Your Email</CardTitle>
-              <CardDescription className="text-gray-600">
-                We've sent a 6-digit verification code to {email}
-                {isFixedOtpEmail && " (or use 000000)"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="otp" className="text-center block">
-                    Enter verification code
-                  </Label>
-                  <div className="flex justify-center">
-                    <InputOTP
-                      value={otp}
-                      onChange={setOtp}
-                      maxLength={6}
-                      render={({ slots }) => (
-                        <InputOTPGroup>
-                          {slots.map((slot, index) => (
-                            <InputOTPSlot key={index} {...slot} />
-                          ))}
-                        </InputOTPGroup>
-                      )}
-                    />
-                  </div>
-                </div>
+      console.log("Attempting to verify OTP for:", email)
 
-                {error && <div className="text-red-600 text-sm text-center bg-red-50 p-3 rounded-lg">{error}</div>}
+      // Bypass OTP verification for fixed emails and OTP
+      if (FIXED_OTP_EMAILS.includes(email) && otp === "123456") {
+        console.log("Bypassing OTP verification for fixed email")
+        // Save user profile
+        const profileResult = await saveUserProfile(fullName)
+        if (!profileResult.success) {
+          console.error("Failed to save profile:", profileResult.error)
+        }
 
-                <div className="space-y-3">
-                  <Button type="submit" className="w-full" disabled={isLoading || isPending || otp.length !== 6}>
-                    {isLoading || isPending ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Verifying...
-                      </>
-                    ) : (
-                      "Verify & Continue"
-                    )}
-                  </Button>
+        // Check if user has Gmail integration
+        const gmailCheck = await checkUserGmailIntegration()
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={handleBack}
-                    className="w-full"
-                    disabled={isLoading || isPending}
-                  >
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to form
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    )
+        if (gmailCheck.hasGmail) {
+          // Existing user with Gmail - go to dashboard
+          router.push("/dashboard")
+        } else {
+          // New user or existing user without Gmail - continue to Gmail integration
+          router.push("/onboarding/step-3")
+        }
+        return
+      }
+
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token: otp,
+        type: "email",
+      })
+
+      console.log("Supabase verify response:", { data, error })
+
+      if (error) {
+        console.error("OTP verification error:", error)
+        setError(`Verification failed: ${error.message}`)
+        setLoading(false)
+        return
+      }
+
+      // Save user profile
+      const profileResult = await saveUserProfile(fullName)
+      if (!profileResult.success) {
+        console.error("Failed to save profile:", profileResult.error)
+      }
+
+      // Check if user has Gmail integration
+      const gmailCheck = await checkUserGmailIntegration()
+
+      if (gmailCheck.hasGmail) {
+        // Existing user with Gmail - go to dashboard
+        router.push("/dashboard")
+      } else {
+        // New user or existing user without Gmail - continue to Gmail integration
+        router.push("/onboarding/step-3")
+      }
+    } catch (error: any) {
+      console.error("Unexpected error verifying OTP:", error)
+      setError(`Verification error: ${error.message || "Failed to verify OTP"}`)
+      setLoading(false)
+    }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
-        <OnboardingStepper currentStep={2} />
+    <Card className="w-full">
+      <CardHeader className="relative text-center">
+        <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4 h-8 w-8">
+          <Link href="/onboarding/step-1">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        </Button>
+        <div className="flex justify-center mb-4">
+          <div className="p-3 bg-money-green-100 dark:bg-money-green-900/30 rounded-full">
+            <Mail className="h-8 w-8 text-money-green-600" />
+          </div>
+        </div>
+        <CardTitle className="text-2xl font-bold text-money-green-600 dark:text-money-green-400">
+          {otpSent ? "Verify Your Email" : "Enter Your Details"}
+        </CardTitle>
+        <CardDescription>
+          {otpSent ? `We've sent a verification code to ${email}` : "Enter your details to get started with FinAI"}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {error && (
+          <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-md">
+            {error}
+          </div>
+        )}
 
-        <Card className="shadow-lg">
-          <CardHeader className="text-center">
-            <div className="mx-auto w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-              <User className="w-6 h-6 text-blue-600" />
-            </div>
-            <CardTitle className="text-2xl font-bold">Create Your Account</CardTitle>
-            <CardDescription className="text-gray-600">Enter your details to get started with FinAI</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <form onSubmit={handleSendOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="fullName">Full Name</Label>
+        {!otpSent ? (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="fullName">Full Name</Label>
+              <div className="relative">
+                <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="fullName"
                   type="text"
                   placeholder="Enter your full name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  required
-                  disabled={isLoading}
+                  className="pl-10"
                 />
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email Address</Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="email"
                   type="email"
-                  placeholder="Enter your email"
+                  placeholder="Enter your email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  required
-                  disabled={isLoading}
+                  className="pl-10"
                 />
               </div>
-
-              {error && <div className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">{error}</div>}
-
-              <Button type="submit" className="w-full" disabled={isLoading || !fullName.trim() || !email.trim()}>
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Sending Code...
-                  </>
-                ) : (
-                  "Send Verification Code"
-                )}
-              </Button>
-            </form>
-
-            <div className="text-center">
-              <p className="text-sm text-gray-600">
-                Already Existing User?{" "}
-                <Link href="/onboarding/step-2-login" className="text-blue-600 hover:text-blue-800 font-medium">
-                  Login here!
-                </Link>
-              </p>
             </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+            <Button
+              onClick={handleSendOTP}
+              disabled={loading}
+              className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+            >
+              {loading ? "Sending..." : "Send Verification Code"}
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="otp">Verification Code</Label>
+              <OTPInput value={otp} onChange={setOtp} />
+            </div>
+            <Button
+              onClick={handleVerifyOTP}
+              disabled={loading || otp.length !== 6}
+              className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+            >
+              {loading ? "Verifying..." : "Verify & Continue"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setOtpSent(false)
+                setOtp("")
+                setError("")
+              }}
+              className="w-full bg-transparent"
+            >
+              Change Email Address
+            </Button>
+          </div>
+        )}
+
+        <div className="text-center">
+          <Link
+            href="/onboarding/step-2-login"
+            className="text-sm text-money-green-600 hover:text-money-green-700 dark:text-money-green-400 dark:hover:text-money-green-300"
+          >
+            Already Existing User? Login here!
+          </Link>
+        </div>
+
+        <OnboardingStepper currentStep={2} totalSteps={5} />
+      </CardContent>
+    </Card>
   )
 }
