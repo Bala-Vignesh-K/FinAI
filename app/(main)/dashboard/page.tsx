@@ -355,96 +355,120 @@ export default function DashboardPage() {
           ) : bankAccounts.length > 0 ? (
             <div className="space-y-6">
               <div
-                className="relative cursor-pointer overflow-hidden"
+                className="relative cursor-pointer"
                 onTouchStart={handleTouchStart}
-                style={{ height: "200px" }}
+                style={{ height: "200px", minHeight: "200px" }}
               >
-                {bankAccounts.map((account, idx) => {
-                  const cardStyles = [
-                    "from-slate-900 via-slate-800 to-slate-900",
-                    "from-blue-900 via-blue-800 to-blue-900",
-                    "from-purple-900 via-purple-800 to-purple-900",
-                    "from-emerald-900 via-emerald-800 to-emerald-900",
-                    "from-orange-900 via-orange-800 to-orange-900",
-                  ]
-                  const cardStyle = cardStyles[idx % cardStyles.length]
-                  const isActive = idx === activeCardIndex
+                <div className="relative w-full h-full">
+                  {bankAccounts.map((account, idx) => {
+                    const cardStyles = [
+                      "from-slate-900 via-slate-800 to-slate-900",
+                      "from-blue-900 via-blue-800 to-blue-900",
+                      "from-purple-900 via-purple-800 to-purple-900",
+                      "from-emerald-900 via-emerald-800 to-emerald-900",
+                      "from-orange-900 via-orange-800 to-orange-900",
+                    ]
+                    const cardStyle = cardStyles[idx % cardStyles.length]
+                    const isActive = idx === activeCardIndex
 
-                  // Horizontal stacking layout with increased width
-                  let translateX = 0
-                  let translateY = 0
-                  let scale = 1
-                  let zIndex = bankAccounts.length
-                  let opacity = 1
-                  let width = "100%"
+                    // Improved stacking layout that works on both desktop and mobile
+                    let translateX = 0
+                    let translateY = 0
+                    let scale = 1
+                    let zIndex = bankAccounts.length
+                    let opacity = 1
+                    let width = "100%"
 
-                  if (isActive) {
-                    // Active card - positioned on the left, increased width
-                    translateX = 0
-                    translateY = 0
-                    scale = 1
-                    zIndex = bankAccounts.length + 10
-                    width = bankAccounts.length > 1 ? "85%" : "100%"
-                  } else {
-                    // Background cards - stacked to the right with visible edges, increased width
-                    const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
-                    if (position === 0) {
-                      // This is the active card case, handled above
+                    if (bankAccounts.length === 1) {
+                      // Single card - full width
+                      translateX = 0
+                      translateY = 0
+                      scale = 1
+                      zIndex = 1
+                      width = "100%"
+                    } else if (isActive) {
+                      // Active card - positioned on the left
+                      translateX = 0
+                      translateY = 0
+                      scale = 1
+                      zIndex = bankAccounts.length + 10
+                      width = "75%" // Reduced width to show stacked cards
                     } else {
-                      // Stack cards to the right with visible left edges, increased horizontal offset
-                      translateX = 70 + (position - 1) * 20 // Increased horizontal offset
-                      translateY = (position - 1) * 5 // Slight vertical offset
-                      scale = 0.9 - (position - 1) * 0.05
-                      zIndex = bankAccounts.length - position
-                      width = "80%" // Increased width for background cards
-                      opacity = 0.8 - (position - 1) * 0.1
+                      // Background cards - stacked to the right with visible edges
+                      const position = (idx - activeCardIndex + bankAccounts.length) % bankAccounts.length
+                      if (position > 0) {
+                        // Stack cards to the right with visible left edges
+                        translateX = 60 + (position - 1) * 15 // Horizontal offset
+                        translateY = (position - 1) * 3 // Slight vertical offset
+                        scale = 0.95 - (position - 1) * 0.03 // Slight scale reduction
+                        zIndex = bankAccounts.length - position
+                        width = "70%" // Width for background cards
+                        opacity = 0.9 - (position - 1) * 0.1
+                      }
                     }
-                  }
 
-                  return (
-                    <div
-                      key={account.id}
-                      className={`absolute h-44 rounded-2xl text-white shadow-2xl transition-all duration-700 ease-out bg-gradient-to-br ${cardStyle} border border-white/20`}
-                      style={{
-                        transform: `translateX(${translateX}px) translateY(${translateY}px) scale(${scale})`,
-                        zIndex,
-                        opacity,
-                        width,
-                        transformOrigin: "left center",
-                      }}
-                      onClick={() => handleCardClick(idx)}
-                    >
-                      <div className="relative h-full p-6 overflow-hidden">
-                        {/* Background pattern */}
-                        <div className="absolute inset-0 opacity-10">
-                          <div className="absolute top-4 right-4 w-32 h-32 rounded-full border border-white/20"></div>
-                          <div className="absolute bottom-4 left-4 w-24 h-24 rounded-full border border-white/10"></div>
-                        </div>
-
-                        <div className="relative flex flex-col justify-between h-full">
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <p className="font-bold text-base tracking-wide">{account.bank_name}</p>
-                              <p className="text-xs opacity-80 mt-1 font-medium">
-                                {account.account_type === "credit_card"
-                                  ? "Credit Card"
-                                  : account.account_type === "debit_card"
-                                    ? "Debit Card"
-                                    : "Savings Account"}
-                              </p>
-                            </div>
-                            {isActive && (
-                              <div className="p-2 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
-                                <Banknote className="w-5 h-5" />
-                              </div>
-                            )}
+                    return (
+                      <div
+                        key={account.id}
+                        className={`absolute h-44 rounded-2xl text-white shadow-2xl transition-all duration-700 ease-out bg-gradient-to-br ${cardStyle} border border-white/20 cursor-pointer hover:shadow-3xl`}
+                        style={{
+                          transform: `translateX(${translateX}px) translateY(${translateY}px) scale(${scale})`,
+                          zIndex,
+                          opacity,
+                          width,
+                          transformOrigin: "left center",
+                          left: 0,
+                          top: 0,
+                        }}
+                        onClick={() => handleCardClick(idx)}
+                      >
+                        <div className="relative h-full p-6 overflow-hidden">
+                          {/* Background pattern */}
+                          <div className="absolute inset-0 opacity-10">
+                            <div className="absolute top-4 right-4 w-32 h-32 rounded-full border border-white/20"></div>
+                            <div className="absolute bottom-4 left-4 w-24 h-24 rounded-full border border-white/10"></div>
                           </div>
 
-                          {isActive && (
-                            <div className="space-y-2">
-                              <p className="text-lg font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
-                              <div className="flex justify-between items-center">
-                                <p className="text-xs font-mono tracking-widest opacity-90 font-semibold">
+                          <div className="relative flex flex-col justify-between h-full">
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <p className="font-bold text-base tracking-wide">{account.bank_name}</p>
+                                <p className="text-xs opacity-80 mt-1 font-medium">
+                                  {account.account_type === "credit_card"
+                                    ? "Credit Card"
+                                    : account.account_type === "debit_card"
+                                      ? "Debit Card"
+                                      : "Savings Account"}
+                                </p>
+                              </div>
+                              {isActive && (
+                                <div className="p-2 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20">
+                                  <Banknote className="w-5 h-5" />
+                                </div>
+                              )}
+                            </div>
+
+                            {isActive && (
+                              <div className="space-y-2">
+                                <p className="text-lg font-bold tracking-wide leading-tight">
+                                  {formatBalance(account)}
+                                </p>
+                                <div className="flex justify-between items-center">
+                                  <p className="text-xs font-mono tracking-widest opacity-90 font-semibold">
+                                    ••••{" "}
+                                    {account.account_type === "credit_card"
+                                      ? account.credit_card_last4
+                                      : account.account_type === "debit_card"
+                                        ? account.debit_card_last4
+                                        : account.account_number_last4}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {!isActive && (
+                              <div className="space-y-2">
+                                <p className="text-sm font-mono tracking-widest opacity-90 font-semibold">
                                   ••••{" "}
                                   {account.account_type === "credit_card"
                                     ? account.credit_card_last4
@@ -453,26 +477,13 @@ export default function DashboardPage() {
                                       : account.account_number_last4}
                                 </p>
                               </div>
-                            </div>
-                          )}
-
-                          {!isActive && (
-                            <div className="space-y-2">
-                              <p className="text-sm font-mono tracking-widest opacity-90 font-semibold">
-                                ••••{" "}
-                                {account.account_type === "credit_card"
-                                  ? account.credit_card_last4
-                                  : account.account_type === "debit_card"
-                                    ? account.debit_card_last4
-                                    : account.account_number_last4}
-                              </p>
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </div>
 
               {/* Enhanced card indicators with proper spacing */}
