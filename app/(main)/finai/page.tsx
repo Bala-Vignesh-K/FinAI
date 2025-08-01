@@ -277,7 +277,7 @@ export default function FinAIPage() {
                     <Bot className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold cred-heading">FinAI Assistant</h2>
+                    <h2 className="text-lg font-bold cred-heading">MoneyPal Assistant</h2>
                     <p className="text-xs text-muted-foreground">Your AI companion</p>
                   </div>
                 </div>
