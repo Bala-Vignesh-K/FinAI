@@ -14,6 +14,9 @@ import { createClient } from "@/lib/supabase/client"
 import { checkUserGmailIntegration } from "../step-2/actions"
 import Link from "next/link"
 
+// Fixed OTP emails
+const FIXED_OTP_EMAILS = ["margaeryfrey.325319@gmail.com", "contactbalavicky@gmail.com"]
+
 // Simple OTP input component to avoid chunk loading issues
 function OTPInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const handleInputChange = (index: number, digit: string) => {
@@ -66,6 +69,8 @@ export default function LoginPage() {
   const [error, setError] = useState("")
   const router = useRouter()
 
+  const isFixedOtpEmail = FIXED_OTP_EMAILS.includes(email.toLowerCase())
+
   const handleSendOTP = async () => {
     if (!email) {
       setError("Please enter your email address")
@@ -83,6 +88,14 @@ export default function LoginPage() {
     setError("")
 
     try {
+      // For fixed OTP emails, just set OTP sent to true without calling Supabase
+      if (isFixedOtpEmail) {
+        console.log("Using fixed OTP for:", email)
+        setOtpSent(true)
+        setLoading(false)
+        return
+      }
+
       const supabase = createClient()
 
       console.log("Attempting to send OTP to:", email)
@@ -122,6 +135,48 @@ export default function LoginPage() {
     setError("")
 
     try {
+      // Handle fixed OTP emails
+      if (isFixedOtpEmail) {
+        if (otp !== "000000") {
+          setError("Invalid verification code")
+          setLoading(false)
+          return
+        }
+
+        // For fixed OTP emails, we need to sign in the user manually
+        const supabase = createClient()
+
+        // Try to sign in with OTP (this should work for existing users)
+        const { data, error } = await supabase.auth.signInWithOtp({
+          email: email,
+          options: {
+            shouldCreateUser: false, // Don't create new users on login
+            emailRedirectTo: undefined,
+          },
+        })
+
+        if (error) {
+          console.error("Failed to sign in user:", error)
+          setError("User not found. Please sign up first.")
+          setLoading(false)
+          return
+        }
+
+        // Wait a moment for the authentication to process
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+
+        // Check if user has Gmail integration
+        const gmailCheck = await checkUserGmailIntegration()
+
+        if (gmailCheck.hasGmail) {
+          router.push("/dashboard")
+        } else {
+          router.push("/onboarding/step-3")
+        }
+        return
+      }
+
+      // Regular OTP verification for other emails
       const supabase = createClient()
 
       console.log("Attempting to verify OTP for:", email)
@@ -175,7 +230,11 @@ export default function LoginPage() {
           {otpSent ? "Verify Your Email" : "Welcome Back"}
         </CardTitle>
         <CardDescription>
-          {otpSent ? `We've sent a verification code to ${email}` : "Enter your email to login to FinAI"}
+          {otpSent
+            ? isFixedOtpEmail
+              ? `Enter the verification code for ${email}`
+              : `We've sent a verification code to ${email}`
+            : "Enter your email to login to FinAI"}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

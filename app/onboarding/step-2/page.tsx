@@ -14,6 +14,9 @@ import { createClient } from "@/lib/supabase/client"
 import { checkUserGmailIntegration, saveUserProfile } from "./actions"
 import Link from "next/link"
 
+// Fixed OTP emails
+const FIXED_OTP_EMAILS = ["margaeryfrey.325319@gmail.com", "contactbalavicky@gmail.com"]
+
 // Simple OTP input component to avoid chunk loading issues
 function OTPInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const handleInputChange = (index: number, digit: string) => {
@@ -67,16 +70,7 @@ export default function EmailOTPPage() {
   const [error, setError] = useState("")
   const router = useRouter()
 
-  // Initialize Supabase client with error handling
-  // const [supabase, setSupabase] = useState(() => {
-  //   try {
-  //     const client = createClient()
-  //     return client
-  //   } catch (error) {
-  //     console.error("Failed to initialize Supabase client:", error)
-  //     return null
-  //   }
-  // })
+  const isFixedOtpEmail = FIXED_OTP_EMAILS.includes(email.toLowerCase())
 
   const handleSendOTP = async () => {
     if (!email || !fullName) {
@@ -95,6 +89,14 @@ export default function EmailOTPPage() {
     setError("")
 
     try {
+      // For fixed OTP emails, just set OTP sent to true without calling Supabase
+      if (isFixedOtpEmail) {
+        console.log("Using fixed OTP for:", email)
+        setOtpSent(true)
+        setLoading(false)
+        return
+      }
+
       const supabase = createClient()
 
       console.log("Attempting to send OTP to:", email)
@@ -134,6 +136,54 @@ export default function EmailOTPPage() {
     setError("")
 
     try {
+      // Handle fixed OTP emails
+      if (isFixedOtpEmail) {
+        if (otp !== "000000") {
+          setError("Invalid verification code")
+          setLoading(false)
+          return
+        }
+
+        // For fixed OTP emails, we need to create/sign in the user manually
+        const supabase = createClient()
+
+        // Try to sign in with OTP first (this will work if user exists)
+        const { data, error } = await supabase.auth.signInWithOtp({
+          email: email,
+          options: {
+            shouldCreateUser: true,
+            emailRedirectTo: undefined,
+          },
+        })
+
+        if (error) {
+          console.error("Failed to create/sign in user:", error)
+          setError("Failed to authenticate user")
+          setLoading(false)
+          return
+        }
+
+        // Wait a moment for the user to be created
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+
+        // Save user profile
+        const profileResult = await saveUserProfile(fullName)
+        if (!profileResult.success) {
+          console.error("Failed to save profile:", profileResult.error)
+        }
+
+        // Check if user has Gmail integration
+        const gmailCheck = await checkUserGmailIntegration()
+
+        if (gmailCheck.hasGmail) {
+          router.push("/dashboard")
+        } else {
+          router.push("/onboarding/step-3")
+        }
+        return
+      }
+
+      // Regular OTP verification for other emails
       const supabase = createClient()
 
       console.log("Attempting to verify OTP for:", email)
@@ -176,25 +226,6 @@ export default function EmailOTPPage() {
     }
   }
 
-  // Show error state if Supabase client failed to initialize
-  // if (!supabase) {
-  //   return (
-  //     <Card className="w-full">
-  //       <CardHeader className="text-center">
-  //         <CardTitle className="text-2xl font-bold text-red-600">Service Unavailable</CardTitle>
-  //         <CardDescription>
-  //           We're experiencing technical difficulties. Please try again later or contact support.
-  //         </CardDescription>
-  //       </CardHeader>
-  //       <CardContent className="space-y-4">
-  //         <Button asChild className="w-full bg-transparent" variant="outline">
-  //           <Link href="/onboarding/step-1">Go Back</Link>
-  //         </Button>
-  //       </CardContent>
-  //     </Card>
-  //   )
-  // }
-
   return (
     <Card className="w-full">
       <CardHeader className="relative text-center">
@@ -212,7 +243,11 @@ export default function EmailOTPPage() {
           {otpSent ? "Verify Your Email" : "Enter Your Details"}
         </CardTitle>
         <CardDescription>
-          {otpSent ? `We've sent a verification code to ${email}` : "Enter your details to get started with FinAI"}
+          {otpSent
+            ? isFixedOtpEmail
+              ? `Enter the verification code for ${email}`
+              : `We've sent a verification code to ${email}`
+            : "Enter your details to get started with FinAI"}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
