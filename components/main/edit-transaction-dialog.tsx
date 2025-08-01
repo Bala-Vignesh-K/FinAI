@@ -24,6 +24,7 @@ const VALID_CATEGORIES = [
   "Investments",
   "Gifts & Donations",
   "Income",
+  "Transfer",
   "Others",
 ] as const
 
