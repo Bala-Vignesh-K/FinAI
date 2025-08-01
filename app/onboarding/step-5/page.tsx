@@ -53,7 +53,7 @@ export default function AllSetPage() {
         <CardTitle className="text-center text-2xl font-bold text-money-green-600 dark:text-money-green-400">
           You're All Set!
         </CardTitle>
-        <CardDescription className="text-center">Your FinAI account is ready to use</CardDescription>
+        <CardDescription className="text-center">Your MoneyPal account is ready to use</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex justify-center">
@@ -66,7 +66,7 @@ export default function AllSetPage() {
           <div className="space-y-2">
             <h3 className="font-semibold text-center">Your account is ready</h3>
             <p className="text-sm text-center text-muted-foreground">
-              You've successfully set up your FinAI account. You can now start tracking your finances and get AI-powered
+              You've successfully set up your MoneyPal account. You can now start tracking your finances and get AI-powered
               insights.
             </p>
           </div>
