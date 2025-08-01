@@ -252,7 +252,7 @@ export default function FinAIPage() {
       case "insights":
         return "Get deeper insights into your spending..."
       default:
-        return "Ask FinAI anything about your finances..."
+        return "Ask MoneyPal anything about your finances..."
     }
   }
 
