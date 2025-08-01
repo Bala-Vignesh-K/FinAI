@@ -16,12 +16,12 @@ interface ChatMessage {
 const chatTypes = [
   {
     id: "general",
-    name: "General MoneyPal",
+    name: "MoneyPal",
     icon: <Bot className="h-5 w-5" />,
     description: "General financial guidance",
   },
-  { id: "goals", name: "Goals AI", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
-  { id: "insights", name: "Insights AI", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
+  { id: "goals", name: "GoalsPal", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
+  { id: "insights", name: "InsightsPal", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
 ]
 
 export default function FinAIPage() {
