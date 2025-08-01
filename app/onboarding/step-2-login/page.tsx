@@ -149,8 +149,25 @@ export default function LoginPage() {
           return
         }
 
-        console.log("Fixed user authenticated successfully, redirecting to dashboard")
-        router.push("/dashboard")
+        console.log("Fixed user authenticated successfully with user ID:", authResult.userId)
+
+        // Set the session in the client-side Supabase instance
+        if (authResult.sessionData) {
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: authResult.sessionData.access_token,
+            refresh_token: authResult.sessionData.refresh_token,
+          })
+
+          if (sessionError) {
+            console.error("Error setting session:", sessionError)
+            setError(`Session error: ${sessionError.message}`)
+            setLoading(false)
+            return
+          }
+        }
+
+        // Force a page refresh to ensure the session is properly loaded
+        window.location.href = "/dashboard"
         return
       }
 

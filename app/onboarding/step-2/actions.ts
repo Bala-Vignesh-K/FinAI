@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { cookies } from "next/headers"
 
 export async function checkUserGmailIntegration() {
   try {
@@ -108,8 +109,6 @@ export async function saveUserProfile(fullName: string) {
 
 export async function authenticateFixedUser(email: string) {
   try {
-    const supabase = createClient()
-
     // Map of fixed emails to their user IDs
     const FIXED_EMAIL_USER_MAP = {
       "contactbalavicky@gmail.com": "e987df59-759e-47e4-a43b-bc0d18b82742",
@@ -122,9 +121,52 @@ export async function authenticateFixedUser(email: string) {
       return { success: false, error: "User not found" }
     }
 
-    // For fixed users, we'll just return success with the user ID
-    // The actual authentication will be handled by the client-side redirect
-    return { success: true, userId }
+    // Create admin client using service role key
+    const supabaseAdmin = createClient()
+
+    // Generate access token for the specific user
+    const { data: tokenData, error: tokenError } = await supabaseAdmin.auth.admin.generateAccessToken(userId)
+
+    if (tokenError) {
+      console.error("Error generating access token:", tokenError)
+      return { success: false, error: tokenError.message }
+    }
+
+    // Set the session cookie manually
+    const cookieStore = await cookies()
+
+    // Create session data
+    const sessionData = {
+      access_token: tokenData.access_token,
+      refresh_token: tokenData.refresh_token || "",
+      expires_in: tokenData.expires_in || 3600,
+      token_type: "bearer",
+      user: {
+        id: userId,
+        email: email,
+        aud: "authenticated",
+        role: "authenticated",
+      },
+    }
+
+    // Set auth cookies
+    cookieStore.set("sb-access-token", tokenData.access_token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      maxAge: tokenData.expires_in || 3600,
+    })
+
+    if (tokenData.refresh_token) {
+      cookieStore.set("sb-refresh-token", tokenData.refresh_token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24 * 7, // 7 days
+      })
+    }
+
+    return { success: true, userId, sessionData }
   } catch (error: any) {
     console.error("Unexpected error in authenticateFixedUser:", error)
     return { success: false, error: error.message }
