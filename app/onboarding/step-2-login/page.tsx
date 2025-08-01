@@ -11,7 +11,7 @@ import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { Mail, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { checkUserGmailIntegration } from "../step-2/actions"
+import { checkUserGmailIntegration, authenticateFixedUser } from "../step-2/actions"
 import Link from "next/link"
 
 // Simple OTP input component to avoid chunk loading issues
@@ -136,9 +136,20 @@ export default function LoginPage() {
 
       console.log("Attempting to verify OTP for:", email)
 
-      // Handle fixed emails with fixed OTP - directly redirect to dashboard
+      // Handle fixed emails with fixed OTP
       if (FIXED_OTP_EMAILS.includes(email) && otp === "123456") {
-        console.log("Bypassing OTP verification for fixed email - redirecting to dashboard")
+        console.log("Processing fixed email authentication:", email)
+
+        // Authenticate the fixed user with their specific user ID
+        const authResult = await authenticateFixedUser(email)
+
+        if (!authResult.success) {
+          setError(`Authentication failed: ${authResult.error}`)
+          setLoading(false)
+          return
+        }
+
+        console.log("Fixed user authenticated successfully, redirecting to dashboard")
         router.push("/dashboard")
         return
       }
