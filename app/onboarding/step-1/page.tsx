@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { useRouter } from "next/navigation"
 import { HeroIllustration } from "@/components/onboarding/hero-illustration"
+import Link from "next/link"
 
 export default function WelcomePage() {
   const router = useRouter()
@@ -55,10 +56,15 @@ export default function WelcomePage() {
           <OnboardingStepper currentStep={1} totalSteps={5} />
         </div>
       </CardContent>
-      <CardFooter className="pt-1 sm:pt-2">
+      <CardFooter className="pt-1 sm:pt-2 space-y-3">
         <Button onClick={handleGetStarted} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
           Get Started
         </Button>
+        <div className="w-full text-center">
+          <Link href="/privacy-policy" className="text-xs text-muted-foreground hover:text-foreground underline">
+            Privacy Policy
+          </Link>
+        </div>
       </CardFooter>
     </Card>
   )
