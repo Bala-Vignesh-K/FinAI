@@ -88,18 +88,11 @@ export default function LoginPage() {
     setError("")
 
     try {
-      // For fixed OTP emails, just set OTP sent to true without calling Supabase
-      if (isFixedOtpEmail) {
-        console.log("Using fixed OTP for:", email)
-        setOtpSent(true)
-        setLoading(false)
-        return
-      }
-
       const supabase = createClient()
 
       console.log("Attempting to send OTP to:", email)
 
+      // Always send Supabase OTP, but for fixed emails we'll also accept 000000
       const { data, error } = await supabase.auth.signInWithOtp({
         email: email,
         options: {
@@ -135,34 +128,30 @@ export default function LoginPage() {
     setError("")
 
     try {
-      // Handle fixed OTP emails
-      if (isFixedOtpEmail) {
-        if (otp !== "000000") {
-          setError("Invalid verification code")
-          setLoading(false)
-          return
-        }
+      const supabase = createClient()
 
-        // For fixed OTP emails, we need to sign in the user manually
-        const supabase = createClient()
+      // For fixed OTP emails, try 000000 first
+      if (isFixedOtpEmail && otp === "000000") {
+        console.log("Using fixed OTP for login:", email)
 
-        // Try to sign in with OTP (this should work for existing users)
-        const { data, error } = await supabase.auth.signInWithOtp({
+        // For login, we need to ensure the user exists first
+        // Try to send an OTP to verify the user exists
+        const { error: otpError } = await supabase.auth.signInWithOtp({
           email: email,
           options: {
-            shouldCreateUser: false, // Don't create new users on login
+            shouldCreateUser: false,
             emailRedirectTo: undefined,
           },
         })
 
-        if (error) {
-          console.error("Failed to sign in user:", error)
+        if (otpError) {
+          console.error("User not found:", otpError)
           setError("User not found. Please sign up first.")
           setLoading(false)
           return
         }
 
-        // Wait a moment for the authentication to process
+        // Wait a moment for the process
         await new Promise((resolve) => setTimeout(resolve, 1000))
 
         // Check if user has Gmail integration
@@ -176,9 +165,7 @@ export default function LoginPage() {
         return
       }
 
-      // Regular OTP verification for other emails
-      const supabase = createClient()
-
+      // Regular OTP verification for all emails (including fixed ones with real OTPs)
       console.log("Attempting to verify OTP for:", email)
 
       const { data, error } = await supabase.auth.verifyOtp({
@@ -191,7 +178,12 @@ export default function LoginPage() {
 
       if (error) {
         console.error("OTP verification error:", error)
-        setError(`Verification failed: ${error.message}`)
+        // For fixed OTP emails, provide a more helpful error message
+        if (isFixedOtpEmail) {
+          setError(`Verification failed. Try using 000000 or the code sent to your email.`)
+        } else {
+          setError(`Verification failed: ${error.message}`)
+        }
         setLoading(false)
         return
       }
@@ -231,9 +223,7 @@ export default function LoginPage() {
         </CardTitle>
         <CardDescription>
           {otpSent
-            ? isFixedOtpEmail
-              ? `Enter the verification code for ${email}`
-              : `We've sent a verification code to ${email}`
+            ? `We've sent a verification code to ${email}${isFixedOtpEmail ? " (or use 000000)" : ""}`
             : "Enter your email to login to FinAI"}
         </CardDescription>
       </CardHeader>
