@@ -67,17 +67,6 @@ export default function EmailOTPPage() {
   const [error, setError] = useState("")
   const router = useRouter()
 
-  // Initialize Supabase client with error handling
-  // const [supabase, setSupabase] = useState(() => {
-  //   try {
-  //     const client = createClient()
-  //     return client
-  //   } catch (error) {
-  //     console.error("Failed to initialize Supabase client:", error)
-  //     return null
-  //   }
-  // })
-
   const handleSendOTP = async () => {
     if (!email || !fullName) {
       setError("Please fill in all fields")
@@ -176,25 +165,6 @@ export default function EmailOTPPage() {
     }
   }
 
-  // Show error state if Supabase client failed to initialize
-  // if (!supabase) {
-  //   return (
-  //     <Card className="w-full">
-  //       <CardHeader className="text-center">
-  //         <CardTitle className="text-2xl font-bold text-red-600">Service Unavailable</CardTitle>
-  //         <CardDescription>
-  //           We're experiencing technical difficulties. Please try again later or contact support.
-  //         </CardDescription>
-  //       </CardHeader>
-  //       <CardContent className="space-y-4">
-  //         <Button asChild className="w-full bg-transparent" variant="outline">
-  //           <Link href="/onboarding/step-1">Go Back</Link>
-  //         </Button>
-  //       </CardContent>
-  //     </Card>
-  //   )
-  // }
-
   return (
     <Card className="w-full">
       <CardHeader className="relative text-center">
@@ -212,7 +182,7 @@ export default function EmailOTPPage() {
           {otpSent ? "Verify Your Email" : "Enter Your Details"}
         </CardTitle>
         <CardDescription>
-          {otpSent ? `We've sent a verification code to ${email}` : "Enter your details to get started with FinAI"}
+          {otpSent ? `We've sent a verification code to ${email}` : "Enter your details to get started with MoneyPal"}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -259,6 +229,16 @@ export default function EmailOTPPage() {
             >
               {loading ? "Sending..." : "Send Verification Code"}
             </Button>
+
+            {/* Added link for existing users */}
+            <div className="text-center">
+              <p className="text-sm text-muted-foreground">
+                Already a user?{" "}
+                <Link href="/login" className="text-money-green-600 hover:text-money-green-700 font-medium">
+                  Login here
+                </Link>
+              </p>
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -286,12 +266,6 @@ export default function EmailOTPPage() {
             </Button>
           </div>
         )}
-
-        <div className="flex items-center justify-center space-x-4 text-xs text-muted-foreground">
-          <span>🔒 Secure & Encrypted</span>
-          <span>📧 No Spam</span>
-          <span>⚡ Instant Verification</span>
-        </div>
 
         <OnboardingStepper currentStep={2} totalSteps={5} />
       </CardContent>

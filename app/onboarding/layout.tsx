@@ -7,7 +7,7 @@ export default function OnboardingLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 relative">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 relative px-0 gap-2">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
