@@ -7,11 +7,15 @@ import { CheckCircle, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
+import { useState } from "react"
 
 export default function AllSetPage() {
   const router = useRouter()
+  const [isNavigating, setIsNavigating] = useState(false)
 
   const handleGoToDashboard = async () => {
+    setIsNavigating(true) // Add this line at the very beginning
+
     try {
       const supabase = createClient()
 
@@ -66,8 +70,8 @@ export default function AllSetPage() {
           <div className="space-y-2">
             <h3 className="font-semibold text-center">Your account is ready</h3>
             <p className="text-sm text-center text-muted-foreground">
-              You've successfully set up your MoneyPal account. You can now start tracking your finances and get AI-powered
-              insights.
+              You've successfully set up your MoneyPal account. You can now start tracking your finances and get
+              AI-powered insights.
             </p>
           </div>
         </div>
@@ -75,8 +79,12 @@ export default function AllSetPage() {
         <OnboardingStepper currentStep={4} totalSteps={4} />
       </CardContent>
       <CardFooter>
-        <Button onClick={handleGoToDashboard} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">
-          Go to Dashboard
+        <Button
+          onClick={handleGoToDashboard}
+          disabled={isNavigating}
+          className="w-full bg-money-green-500 hover:bg-money-green-600 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isNavigating ? "Loading..." : "Go to Dashboard"}
         </Button>
       </CardFooter>
     </Card>
