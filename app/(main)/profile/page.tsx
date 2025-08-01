@@ -199,7 +199,7 @@ export default function ProfilePage() {
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium">Sign Out</p>
-              <p className="text-sm text-muted-foreground">Sign out of your FinAI account on this device.</p>
+              <p className="text-sm text-muted-foreground">Sign out of your MoneyPal account on this device.</p>
             </div>
             <Button variant="outline" size="sm" onClick={handleSignOut}>
               Sign Out
