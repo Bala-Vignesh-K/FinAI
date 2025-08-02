@@ -11,7 +11,7 @@ import { Suspense } from "react"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "FinAI - Your Personal Finance Assistant",
+  title: "MoneyPal - Your Personal Finance Assistant",
   description: "Manage your finances with AI-powered insights and recommendations",
     generator: 'v0.dev'
 }
