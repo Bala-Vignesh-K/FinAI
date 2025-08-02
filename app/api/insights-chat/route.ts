@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { AbortController } from "node-fetch"
 
 export async function POST(request: NextRequest) {
   try {
@@ -9,6 +10,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing user_id or message" }, { status: 400 })
     }
 
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 60000) // 60 second timeout
+
     const response = await fetch("https://finapp-j49d.onrender.com/insights_chat", {
       method: "POST",
       headers: {
@@ -16,7 +20,10 @@ export async function POST(request: NextRequest) {
         Accept: "application/json",
       },
       body: JSON.stringify({ user_id, message }),
+      signal: controller.signal,
     })
+
+    clearTimeout(timeoutId)
 
     if (!response.ok) {
       const errorText = await response.text()

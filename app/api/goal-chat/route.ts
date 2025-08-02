@@ -22,9 +22,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Create an AbortController for timeout handling - increased to 30 seconds
+    // Create an AbortController for timeout handling - increased to 60 seconds
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 60000) // 60 second timeout
 
     try {
       const response = await fetch("https://finapp-j49d.onrender.com/goal_chat", {
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
 
       // Handle specific fetch errors
       if (fetchError.name === "AbortError") {
-        console.error("Request timed out after 30 seconds")
+        console.error("Request timed out after 60 seconds")
         return NextResponse.json(
           {
             reply:
