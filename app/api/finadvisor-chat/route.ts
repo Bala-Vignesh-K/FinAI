@@ -1,5 +1,4 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { AbortController } from "node-fetch"
 
 export async function POST(request: NextRequest) {
   try {
