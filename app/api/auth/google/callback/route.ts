@@ -57,18 +57,23 @@ export async function GET(request: NextRequest) {
       // We'll still store the access token but it will expire
     }
 
-    // Get user info from Google
-    const userInfoResponse = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+    // Get user email from Gmail API instead of userinfo
+    const gmailProfileResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", {
       headers: {
         Authorization: `Bearer ${tokens.access_token}`,
       },
     })
 
-    const userInfo = await userInfoResponse.json()
+    const gmailProfile = await gmailProfileResponse.json()
 
-    if (!userInfoResponse.ok) {
-      console.error("Failed to get user info:", userInfo)
-      throw new Error("Failed to get user information from Google")
+    if (!gmailProfileResponse.ok) {
+      console.error("Failed to get Gmail profile:", gmailProfile)
+      throw new Error("Failed to get user information from Gmail API")
+    }
+
+    // Create userInfo object with email from Gmail API
+    const userInfo = {
+      email: gmailProfile.emailAddress,
     }
 
     // Get current user from Supabase
@@ -93,8 +98,7 @@ export async function GET(request: NextRequest) {
       refresh_token: tokens.refresh_token || null,
       token_type: tokens.token_type || "Bearer",
       expires_at: expiresAt.toISOString(),
-      scope:
-        tokens.scope || "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email",
+      scope: tokens.scope || "https://www.googleapis.com/auth/gmail.readonly",
       email: userInfo.email,
       // Add metadata for better tracking
       last_refreshed: new Date().toISOString(),
