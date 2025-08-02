@@ -9,7 +9,12 @@ export async function GET(request: NextRequest) {
     }
 
     const redirectUri = `${request.nextUrl.origin}/api/auth/google/callback`
-    const scope = ["https://www.googleapis.com/auth/gmail.readonly"].join(" ")
+    
+    const scope = [
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/userinfo.email",
+    ].join(" ")
+
 
     const params = new URLSearchParams({
       client_id: clientId,

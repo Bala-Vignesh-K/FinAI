@@ -2,99 +2,126 @@ import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url)
+  const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
+  const error = searchParams.get("error")
   const state = searchParams.get("state")
+
+  if (error) {
+    console.error("OAuth error:", error)
+    return NextResponse.redirect(new URL("/onboarding/step-3?error=access_denied", request.url))
+  }
 
   if (!code) {
     console.error("No authorization code received")
-    return NextResponse.redirect(`${origin}/onboarding/step-3?error=no_code`)
+    return NextResponse.redirect(new URL("/onboarding/step-3?error=no_code", request.url))
   }
 
+  const supabase = createClient()
+
   try {
-    // Exchange authorization code for access token
+    // Get Google OAuth credentials
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET
+
+    if (!clientId || !clientSecret) {
+      throw new Error("Google OAuth credentials not configured")
+    }
+
+    // Exchange authorization code for tokens
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: new URLSearchParams({
-        client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+        client_id: clientId,
+        client_secret: clientSecret,
         code,
         grant_type: "authorization_code",
-        redirect_uri: `${origin}/api/auth/google/callback`,
+        redirect_uri: `${new URL(request.url).origin}/api/auth/google/callback`,
       }),
     })
 
+    const tokens = await tokenResponse.json()
+
     if (!tokenResponse.ok) {
-      const errorText = await tokenResponse.text()
-      console.error("Token exchange failed:", errorText)
-      return NextResponse.redirect(`${origin}/onboarding/step-3?error=token_exchange_failed`)
+      console.error("Token exchange failed:", tokens)
+      throw new Error(tokens.error_description || "Failed to exchange code for tokens")
     }
 
-    const tokenData = await tokenResponse.json()
-    const { access_token, refresh_token, expires_in } = tokenData
-
-    if (!access_token) {
-      console.error("No access token received")
-      return NextResponse.redirect(`${origin}/onboarding/step-3?error=no_access_token`)
+    // IMPORTANT: Check if we received a refresh token
+    if (!tokens.refresh_token) {
+      console.warn("No refresh token received. User may need to re-authorize.")
+      // This can happen if user has already authorized the app before
+      // We'll still store the access token but it will expire
     }
 
-    // Get user info from Gmail API instead of userinfo
-    const gmailProfileResponse = await fetch("https://gmail.googleapis.com/gmail/v1/profile/me", {
+    // Get user info from Google
+    const userInfoResponse = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: {
-        Authorization: `Bearer ${access_token}`,
+        Authorization: `Bearer ${tokens.access_token}`,
       },
     })
 
-    if (!gmailProfileResponse.ok) {
-      const errorText = await gmailProfileResponse.text()
-      console.error("Failed to fetch Gmail profile:", errorText)
-      return NextResponse.redirect(`${origin}/onboarding/step-3?error=profile_fetch_failed`)
+    const userInfo = await userInfoResponse.json()
+
+    if (!userInfoResponse.ok) {
+      console.error("Failed to get user info:", userInfo)
+      throw new Error("Failed to get user information from Google")
     }
 
-    const gmailProfile = await gmailProfileResponse.json()
+    // Get current user from Supabase
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
 
-    if (!gmailProfile.emailAddress) {
-      console.error("No email address in Gmail profile")
-      return NextResponse.redirect(`${origin}/onboarding/step-3?error=no_email`)
+    if (userError || !user) {
+      console.error("Failed to get current user:", userError)
+      return NextResponse.redirect(new URL("/onboarding/step-2?error=not_authenticated", request.url))
     }
 
-    const userInfo = {
-      email: gmailProfile.emailAddress,
+    // Calculate token expiration time (usually 1 hour from now)
+    const expiresAt = new Date(Date.now() + (tokens.expires_in || 3600) * 1000)
+
+    // Store credentials in Supabase with enhanced data
+    const credentialData = {
+      user_id: user.id,
+      provider: "gmail",
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token || null,
+      token_type: tokens.token_type || "Bearer",
+      expires_at: expiresAt.toISOString(),
+      scope:
+        tokens.scope || "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email",
+      email: userInfo.email,
+      // Add metadata for better tracking
+      last_refreshed: new Date().toISOString(),
+      is_offline_access: !!tokens.refresh_token, // Track if we have offline access
     }
 
-    // Store credentials in Supabase
-    const supabase = createClient()
-
-    const { error: insertError } = await supabase.from("user_credentials").upsert(
-      {
-        email: userInfo.email,
-        access_token,
-        refresh_token,
-        expires_at: new Date(Date.now() + expires_in * 1000).toISOString(),
-        scope: "https://www.googleapis.com/auth/gmail.readonly",
-        token_type: "Bearer",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      {
-        onConflict: "email",
-      },
-    )
+    const { error: insertError } = await supabase.from("user_credentials").upsert(credentialData, {
+      onConflict: "user_id,provider",
+    })
 
     if (insertError) {
       console.error("Failed to store credentials:", insertError)
-      return NextResponse.redirect(`${origin}/onboarding/step-3?error=storage_failed`)
+      throw new Error("Failed to store Gmail credentials")
     }
 
-    console.log("Gmail credentials stored successfully for:", userInfo.email)
+    console.log("Gmail credentials stored successfully for user:", user.id)
+    console.log("Offline access granted:", !!tokens.refresh_token)
 
-    // Redirect back to step 3 with success
-    return NextResponse.redirect(`${origin}/onboarding/step-3?success=true&email=${encodeURIComponent(userInfo.email)}`)
-  } catch (error) {
+    // Redirect with success
+    return NextResponse.redirect(new URL("/onboarding/step-3?success=connected", request.url))
+  } catch (error: any) {
     console.error("OAuth callback error:", error)
-    return NextResponse.redirect(`${origin}/onboarding/step-3?error=callback_failed`)
+    return NextResponse.redirect(
+      new URL(
+        `/onboarding/step-3?error=token_exchange_failed&message=${encodeURIComponent(error.message)}`,
+        request.url,
+      ),
+    )
   }
 }
