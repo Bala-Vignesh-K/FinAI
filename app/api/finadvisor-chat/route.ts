@@ -2,48 +2,45 @@ import { type NextRequest, NextResponse } from "next/server"
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { user_id, message } = body
+    const { user_id, message } = await request.json()
 
     if (!user_id || !message) {
       return NextResponse.json({ error: "Missing user_id or message" }, { status: 400 })
     }
 
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 60000) // 60 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
 
-    const response = await fetch("https://finapp-j49d.onrender.com/finadvisor_chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ user_id, message }),
-      signal: controller.signal,
-    })
-
-    clearTimeout(timeoutId)
-
-    if (!response.ok) {
-      const errorText = await response.text()
-      console.error("Backend API error (finadvisor_chat):", errorText)
-      return NextResponse.json(
-        {
-          reply: "I'm currently experiencing some technical difficulties. Please try again.",
+    try {
+      const response = await fetch(`${process.env.BACKEND_URL}/finadvisor-chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-        { status: 200 },
-      )
-    }
+        body: JSON.stringify({
+          user_id,
+          message,
+        }),
+        signal: controller.signal,
+      })
 
-    const data = await response.json()
-    return NextResponse.json(data)
+      clearTimeout(timeoutId)
+
+      if (!response.ok) {
+        throw new Error(`Backend responded with status: ${response.status}`)
+      }
+
+      const data = await response.json()
+      return NextResponse.json({ reply: data.reply })
+    } catch (error: any) {
+      clearTimeout(timeoutId)
+      if (error.name === "AbortError") {
+        return NextResponse.json({ error: "Request timeout" }, { status: 408 })
+      }
+      throw error
+    }
   } catch (error) {
-    console.error("Error in finadvisor-chat API:", error)
-    return NextResponse.json(
-      {
-        reply: "I'm having trouble processing your request right now.",
-      },
-      { status: 200 },
-    )
+    console.error("Error in finadvisor chat:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
