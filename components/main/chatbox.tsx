@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { Paperclip, Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { ChatTable } from "@/components/ui/chat-table"
 
 interface ChatMessage {
   id: string
@@ -29,6 +30,24 @@ const parseMarkdown = (text: string) => {
 
   // First, escape any HTML to prevent XSS
   let processedText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+  // Handle JSON table objects - must be done before other processing
+  processedText = processedText.replace(/\{\s*"table"\s*:\s*\{[\s\S]*?\}\s*\}/g, (match) => {
+    try {
+      const tableData = JSON.parse(match)
+      if (tableData.table && tableData.table.title && tableData.table.headers && tableData.table.rows) {
+        // Create a unique placeholder that won't be affected by other processing
+        const placeholder = `__TABLE_PLACEHOLDER_${Math.random().toString(36).substr(2, 9)}__`
+        // Store the table data as base64 to avoid quote issues
+        const tableDataString = btoa(JSON.stringify(tableData.table))
+        const tableHtml = `<div data-table-b64='${tableDataString}'></div>`
+        return placeholder + tableHtml + placeholder
+      }
+    } catch (e) {
+      console.error("Error parsing table JSON:", e)
+    }
+    return match
+  })
 
   // Handle LaTeX math expressions (block math with \[ ... \])
   processedText = processedText.replace(/\\\[(.*?)\\\]/gs, (match, formula) => {
@@ -220,6 +239,40 @@ const parseMarkdown = (text: string) => {
   return processedText
 }
 
+// Custom component to render parsed content with table support
+const ParsedContent = ({ content }: { content: string }) => {
+  // Check if content contains table placeholders
+  const tableRegex =
+    /__TABLE_PLACEHOLDER_[a-z0-9]+__<div data-table-b64='([^']+)'><\/div>__TABLE_PLACEHOLDER_[a-z0-9]+__/g
+  const parts = content.split(tableRegex)
+
+  const elements = []
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 0) {
+      // Regular content
+      if (parts[i].trim()) {
+        elements.push(
+          <div
+            key={i}
+            dangerouslySetInnerHTML={{ __html: parts[i] }}
+            className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
+          />,
+        )
+      }
+    } else {
+      // Table data (base64 encoded)
+      try {
+        const tableData = JSON.parse(atob(parts[i]))
+        elements.push(<ChatTable key={i} table={tableData} />)
+      } catch (e) {
+        console.error("Error parsing table data:", e)
+      }
+    }
+  }
+
+  return <>{elements}</>
+}
+
 export function Chatbox({
   messages: controlledMessages,
   onSendMessage,
@@ -302,10 +355,7 @@ export function Chatbox({
                   }`}
                 >
                   {msg.sender === "ai" ? (
-                    <div
-                      dangerouslySetInnerHTML={{ __html: parseMarkdown(msg.text) }}
-                      className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
-                    />
+                    <ParsedContent content={parseMarkdown(msg.text)} />
                   ) : (
                     <div className="leading-relaxed text-base">{msg.text}</div>
                   )}

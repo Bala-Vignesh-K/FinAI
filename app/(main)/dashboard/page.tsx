@@ -4,7 +4,17 @@ import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Banknote, Target, ArrowDownCircle, ArrowUpCircle, Bot, Clock, Mail } from "lucide-react"
+import {
+  Banknote,
+  Target,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Bot,
+  Clock,
+  Mail,
+  TrendingUp,
+  TrendingDown,
+} from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
@@ -51,6 +61,8 @@ export default function DashboardPage() {
   const [loadingAccounts, setLoadingAccounts] = useState(true)
   const [activeCardIndex, setActiveCardIndex] = useState(0)
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(true)
+  const [totalDebit, setTotalDebit] = useState(0)
+  const [totalCredit, setTotalCredit] = useState(0)
   const supabase = createClient()
   const router = useRouter()
 
@@ -69,6 +81,39 @@ export default function DashboardPage() {
 
     if (data) {
       setRecentExpenses(data)
+    }
+  }
+
+  const fetchWeeklyTransactions = async (currentUserId: string) => {
+    const sevenDaysAgo = new Date()
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    const sevenDaysAgoString = sevenDaysAgo.toISOString().split("T")[0]
+
+    const { data, error } = await supabase
+      .from("expenses")
+      .select("amount, direction")
+      .eq("user_id", currentUserId)
+      .gte("date", sevenDaysAgoString)
+
+    if (error) {
+      console.error("Error fetching weekly transactions:", error)
+      return
+    }
+
+    if (data) {
+      let debitTotal = 0
+      let creditTotal = 0
+
+      data.forEach((transaction) => {
+        if (transaction.direction.toUpperCase() === "DEBIT") {
+          debitTotal += transaction.amount
+        } else if (transaction.direction.toUpperCase() === "CREDIT") {
+          creditTotal += transaction.amount
+        }
+      })
+
+      setTotalDebit(debitTotal)
+      setTotalCredit(creditTotal)
     }
   }
 
@@ -194,6 +239,7 @@ export default function DashboardPage() {
         fetchRecentExpenses(user.id)
         fetchGoals(user.id)
         fetchBankAccounts(user.id) // Fetch initial data
+        fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
 
         const channel = supabase
           .channel(`bank_accounts_changes_for_${user.id}`)
@@ -369,8 +415,48 @@ export default function DashboardPage() {
       </div>
 
       <div className="container mx-auto p-2 sm:p-4 space-y-8">
+        {/* Weekly Transaction Summary */}
+        <div className="space-y-3">
+          <h2 className="text-lg font-bold cred-heading">Last 7 Days</h2>
+          <div className="grid grid-cols-2 gap-4">
+            <Card className="cred-card">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                      <Banknote className="h-4 w-4 text-red-600 dark:text-red-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Debit</p>
+                      <p className="text-lg font-bold text-red-500">₹{totalDebit.toLocaleString("en-IN")}</p>
+                    </div>
+                  </div>
+                  <TrendingUp className="h-4 w-4 text-red-500" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="cred-card">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                      <Banknote className="h-4 w-4 text-green-600 dark:text-green-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Credit</p>
+                      <p className="text-lg font-bold text-green-500">₹{totalCredit.toLocaleString("en-IN")}</p>
+                    </div>
+                  </div>
+                  <TrendingDown className="h-4 w-4 text-green-500" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
         {/* Your Accounts */}
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Accounts</h2>
           </div>
@@ -510,7 +596,7 @@ export default function DashboardPage() {
 
               {/* Enhanced card indicators with proper spacing */}
               {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2 pt-4">
+                <div className="flex justify-center space-x-2 pt-2">
                   {bankAccounts.map((_, idx) => (
                     <button
                       key={idx}
