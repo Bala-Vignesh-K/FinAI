@@ -14,17 +14,11 @@ interface SwipeableTransactionItemProps {
     card_last4?: string
     date: string
   }
-  spendCategory?: string
   onEdit: (transaction: any) => void
   onDelete: (id: string) => void
 }
 
-export function SwipeableTransactionItem({
-  transaction,
-  spendCategory,
-  onEdit,
-  onDelete,
-}: SwipeableTransactionItemProps) {
+export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: SwipeableTransactionItemProps) {
   const formatTransactionDate = (dateString: string) => {
     const transactionDate = new Date(dateString)
     const now = new Date()
@@ -52,30 +46,6 @@ export function SwipeableTransactionItem({
       return `Card •••• ${transaction.card_last4}`
     }
     return "Account Unknown"
-  }
-
-  const getCategoryColor = (category: string) => {
-    const categoryColors: { [key: string]: string } = {
-      "Food & Dining": "#f97316",
-      Groceries: "#fb923c",
-      Shopping: "#3b82f6",
-      Transport: "#22c55e",
-      Entertainment: "#a855f7",
-      Utilities: "#6366f1",
-      "Health & Medical": "#ec4899",
-      Education: "#10b981",
-      "Kids & Baby": "#f472b6",
-      Subscriptions: "#8b5cf6",
-      "Bills & Dues": "#ef4444",
-      Investments: "#0ea5e9",
-      "Gifts & Donations": "#d946ef",
-      Income: "#14b8a6",
-      Transfer: "#f59e0b",
-      Others: "#78716c",
-      Pets: "#16a34a",
-      Supplies: "#dc2626",
-    }
-    return categoryColors[category] || "#78716c"
   }
 
   return (
@@ -121,11 +91,6 @@ export function SwipeableTransactionItem({
             </div>
             <div>
               <p className="font-semibold text-sm text-foreground">{transaction.category}</p>
-              {spendCategory && (
-                <p className="text-xs font-medium" style={{ color: getCategoryColor(spendCategory) }}>
-                  {spendCategory}
-                </p>
-              )}
               <p className="text-xs text-muted-foreground">{getAccountInfo()}</p>
             </div>
           </div>
