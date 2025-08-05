@@ -37,6 +37,8 @@ const VALID_CATEGORIES = [
   "Gifts & Donations",
   "Income",
   "Transfer",
+  "Pets",
+  "Supplies",
   "Others",
 ] as const
 
@@ -56,6 +58,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Gifts & Donations": "#d946ef",
   Income: "#14b8a6",
   Transfer: "#f59e0b",
+  Pets: "#84cc16",
+  Supplies: "#06b6d4",
   Others: "#78716c",
 }
 
