@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { Mail, User, ArrowLeft } from "lucide-react"
+import { Mail, User, ArrowLeft, Phone } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { checkUserGmailIntegration, saveUserProfile } from "./actions"
@@ -66,6 +66,7 @@ export default function EmailOTPPage() {
   const [otpSent, setOtpSent] = useState(false)
   const [error, setError] = useState("")
   const router = useRouter()
+  const [mobileNumber, setMobileNumber] = useState("")
 
   const handleSendOTP = async () => {
     if (!email || !fullName) {
@@ -77,6 +78,12 @@ export default function EmailOTPPage() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
       setError("Please enter a valid email address")
+      return
+    }
+
+    // Validate mobile number format if provided (optional field)
+    if (mobileNumber && !/^\d{10}$/.test(mobileNumber)) {
+      setError("Please enter a valid 10-digit mobile number")
       return
     }
 
@@ -93,6 +100,11 @@ export default function EmailOTPPage() {
         options: {
           shouldCreateUser: true,
           emailRedirectTo: undefined, // Ensure no redirect URL conflicts
+          data: mobileNumber
+            ? {
+                phone: `+91${mobileNumber}`,
+              }
+            : undefined,
         },
       })
 
@@ -143,7 +155,7 @@ export default function EmailOTPPage() {
       }
 
       // Save user profile
-      const profileResult = await saveUserProfile(fullName)
+      const profileResult = await saveUserProfile(fullName, mobileNumber ? `+91${mobileNumber}` : null)
       if (!profileResult.success) {
         console.error("Failed to save profile:", profileResult.error)
       }
@@ -219,6 +231,21 @@ export default function EmailOTPPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="mobileNumber">Mobile Number (Optional)</Label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <div className="absolute left-10 top-3 text-sm text-muted-foreground">+91</div>
+                <Input
+                  id="mobileNumber"
+                  type="tel"
+                  placeholder="Enter your mobile number"
+                  value={mobileNumber}
+                  onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  className="pl-16"
                 />
               </div>
             </div>

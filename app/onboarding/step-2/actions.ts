@@ -45,7 +45,7 @@ export async function checkUserGmailIntegration() {
   }
 }
 
-export async function saveUserProfile(fullName: string) {
+export async function saveUserProfile(fullName: string, mobileNumber: string | null = null) {
   try {
     let supabase
     try {
@@ -81,6 +81,7 @@ export async function saveUserProfile(fullName: string) {
         .from("user_profiles")
         .update({
           full_name: fullName,
+          mobile_number: mobileNumber,
           updated_at: new Date().toISOString(),
         })
         .eq("user_id", user.id)
@@ -93,6 +94,7 @@ export async function saveUserProfile(fullName: string) {
       const { error: insertError } = await supabase.from("user_profiles").insert({
         user_id: user.id,
         full_name: fullName,
+        mobile_number: mobileNumber,
       })
 
       if (insertError) {
