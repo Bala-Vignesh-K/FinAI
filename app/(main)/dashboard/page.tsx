@@ -418,7 +418,7 @@ export default function DashboardPage() {
         {/* Weekly Transaction Summary */}
         <div className="space-y-3">
           <h2 className="text-lg font-bold cred-heading">Last 7 Days</h2>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-2">
             <Card className="cred-card">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
