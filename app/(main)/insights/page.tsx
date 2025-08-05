@@ -38,6 +38,8 @@ const VALID_CATEGORIES = [
   "Income",
   "Transfer",
   "Others",
+  "Pets",
+  "Supplies",
 ] as const
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -57,6 +59,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   Income: "#14b8a6",
   Transfer: "#f59e0b",
   Others: "#78716c",
+  Pets: "#16a34a",
+  Supplies: "#dc2626",
 }
 
 export interface Expense {
