@@ -22,6 +22,15 @@ interface ChatboxProps {
   initialMessages?: ChatMessage[]
 }
 
+// Unicode-safe base64 helper functions
+function base64EncodeUnicode(obj: any): string {
+  return btoa(unescape(encodeURIComponent(JSON.stringify(obj))))
+}
+
+function base64DecodeUnicode(b64: string): any {
+  return JSON.parse(decodeURIComponent(escape(atob(b64))))
+}
+
 // Comprehensive markdown and LaTeX parser for AI responses
 const parseMarkdown = (text: string) => {
   if (!text || typeof text !== "string") {
@@ -39,7 +48,7 @@ const parseMarkdown = (text: string) => {
         // Create a unique placeholder that won't be affected by other processing
         const placeholder = `__TABLE_PLACEHOLDER_${Math.random().toString(36).substr(2, 9)}__`
         // Store the table data as base64 to avoid quote issues
-        const tableDataString = btoa(JSON.stringify(tableData.table))
+        const tableDataString = base64EncodeUnicode(tableData.table)
         const tableHtml = `<div data-table-b64='${tableDataString}'></div>`
         return placeholder + tableHtml + placeholder
       }
@@ -262,7 +271,7 @@ const ParsedContent = ({ content }: { content: string }) => {
     } else {
       // Table data (base64 encoded)
       try {
-        const tableData = JSON.parse(atob(parts[i]))
+        const tableData = base64DecodeUnicode(parts[i])
         elements.push(<ChatTable key={i} table={tableData} />)
       } catch (e) {
         console.error("Error parsing table data:", e)
