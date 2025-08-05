@@ -148,7 +148,7 @@ export default function InsightsPage() {
       .eq("user_id", currentUserId)
       .eq("agent", "InsightsAgent")
       .order("created_at", { ascending: false })
-      .limit(5)
+      .limit(20)
 
     if (error) {
       console.error("Error fetching insights chat history:", error)

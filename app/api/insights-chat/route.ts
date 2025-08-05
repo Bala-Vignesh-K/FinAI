@@ -1,25 +1,37 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
 
 export async function POST(request: NextRequest) {
   try {
-    const { user_id, message } = await request.json()
+    const body = await request.json()
+    const { user_id, message } = body
 
-    if (!user_id || !message) {
-      return NextResponse.json({ error: "Missing user_id or message" }, { status: 400 })
+    if (!message) {
+      return NextResponse.json({ error: "Message is required" }, { status: 400 })
+    }
+
+    const supabase = await createClient()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 30000)
 
     try {
-      const response = await fetch(`${process.env.BACKEND_URL}/insights-chat`, {
+      const response = await fetch("https://finapp-j49d.onrender.com/insights_chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          user_id,
-          message,
+          user_id: user.id,
+          message: message,
         }),
         signal: controller.signal,
       })
@@ -31,6 +43,17 @@ export async function POST(request: NextRequest) {
       }
 
       const data = await response.json()
+
+      // Store the message pair in the database
+      await supabase.from("user_message_pairs").insert({
+        user_id: user.id,
+        agent: "InsightsAgent",
+        message_pair: {
+          user: message,
+          assistant: data.reply || "No response received",
+        },
+      })
+
       return NextResponse.json({ reply: data.reply })
     } catch (error: any) {
       clearTimeout(timeoutId)

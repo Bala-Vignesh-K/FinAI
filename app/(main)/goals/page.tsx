@@ -113,7 +113,7 @@ export default function GoalsPage() {
         .eq("user_id", currentUserId)
         .in("agent", ["GoalAdvisorAI", "Goal Tracker"]) // Check both possible agent names
         .order("created_at", { ascending: false })
-        .limit(10)
+        .limit(20)
 
       if (error) {
         console.error("Error fetching chat history:", error)

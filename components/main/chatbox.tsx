@@ -15,11 +15,10 @@ interface ChatMessage {
 }
 
 interface ChatboxProps {
-  messages?: ChatMessage[]
-  onSendMessage?: (message: string) => Promise<void>
-  isLoading?: boolean
+  messages: ChatMessage[]
+  onSendMessage: (message: string) => Promise<void>
+  isLoading: boolean
   placeholder?: string
-  initialMessages?: ChatMessage[]
 }
 
 // Unicode-safe base64 helper functions
@@ -282,25 +281,9 @@ const ParsedContent = ({ content }: { content: string }) => {
   return <>{elements}</>
 }
 
-export function Chatbox({
-  messages: controlledMessages,
-  onSendMessage,
-  isLoading: controlledIsLoading,
-  placeholder = "Ask FinAI anything...",
-  initialMessages = [],
-}: ChatboxProps) {
+export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask FinAI anything..." }: ChatboxProps) {
   const [inputValue, setInputValue] = useState("")
   const scrollAreaRef = useRef<HTMLDivElement>(null)
-
-  // Determine if the component is controlled or uncontrolled
-  const isControlled = controlledMessages !== undefined
-
-  // Internal state for when the component is uncontrolled
-  const [internalMessages, setInternalMessages] = useState<ChatMessage[]>(initialMessages)
-  const [internalIsLoading, setInternalIsLoading] = useState(false)
-
-  const messages = isControlled ? controlledMessages : internalMessages
-  const isLoading = isControlled ? (controlledIsLoading ?? false) : internalIsLoading
 
   useEffect(() => {
     // Scroll to bottom when new messages are added
@@ -332,23 +315,7 @@ export function Chatbox({
     const messageToSend = inputValue
     setInputValue("")
 
-    if (isControlled && onSendMessage) {
-      await onSendMessage(messageToSend)
-    } else {
-      // Uncontrolled behavior (mock response)
-      setInternalIsLoading(true)
-      setInternalMessages((prev) => [...prev, { id: Date.now().toString(), text: messageToSend, sender: "user" }])
-
-      setTimeout(() => {
-        const aiResponse: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          text: `This is a mock response for: "${messageToSend}".`,
-          sender: "ai",
-        }
-        setInternalMessages((prev) => [...prev, aiResponse])
-        setInternalIsLoading(false)
-      }, 1000)
-    }
+    await onSendMessage(messageToSend)
   }
 
   return (

@@ -84,7 +84,7 @@ export default function FinAIPage() {
       .eq("user_id", currentUserId)
       .eq("agent", agent)
       .order("created_at", { ascending: false })
-      .limit(5)
+      .limit(20)
 
     if (error) {
       console.error(`Error fetching ${agent} chat history:`, error)
