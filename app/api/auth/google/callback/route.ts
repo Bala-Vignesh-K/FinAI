@@ -6,6 +6,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const state = searchParams.get("state")
+  const platform = searchParams.get("platform")
 
   if (error) {
     console.error("OAuth error:", error)
@@ -21,7 +22,12 @@ export async function GET(request: NextRequest) {
 
   try {
     // Get Google OAuth credentials
-    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+    const clientId = platform === "android"
+      ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_ANDROID
+      : platform === "ios"
+        ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_IOS
+        : process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET
 
     if (!clientId || !clientSecret) {
@@ -39,7 +45,9 @@ export async function GET(request: NextRequest) {
         client_secret: clientSecret,
         code,
         grant_type: "authorization_code",
-        redirect_uri: `${new URL(request.url).origin}/api/auth/google/callback`,
+        redirect_uri: platform === "android" || platform === "ios" 
+          ? "com.unmay.moneypal://oauth"
+          : `${new URL(request.url).origin}/api/auth/google/callback`,
       }),
     })
 

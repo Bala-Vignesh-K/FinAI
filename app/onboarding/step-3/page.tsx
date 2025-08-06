@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { Mail, Shield, CheckCircle, Loader2 } from "lucide-react"
+import { Mail, Shield, CheckCircle, Loader2 } from 'lucide-react'
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 
@@ -59,7 +59,14 @@ export default function GmailIntegrationPage() {
   }, [searchParams, supabase])
 
   const handleConnectGmail = () => {
-    window.location.href = "/api/auth/google"
+    const isAndroid = /Android/i.test(navigator.userAgent)
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+
+    let url = "/api/auth/google"
+    if (isAndroid) url += "?platform=android"
+    else if (isIOS) url += "?platform=ios"
+
+    window.location.href = url
   }
 
   const handleContinue = () => {
