@@ -9,7 +9,6 @@ import { Mail, Shield, CheckCircle, Loader2, X } from 'lucide-react'
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Browser } from "@capacitor/browser"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
 
 export default function GmailIntegrationPage() {
   const [isConnected, setIsConnected] = useState(false)
@@ -220,9 +219,9 @@ export default function GmailIntegrationPage() {
       </Card>
 
       {/* Gmail Permission Guide Popup */}
-      <Dialog open={showPopup} onOpenChange={() => {}}>
-        <DialogContent className="p-0 max-w-fit border-0 bg-transparent shadow-none">
-          <div className="relative inline-block rounded-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl">
+      {showPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="relative w-full max-w-sm mx-auto">
             {/* Floating title and close button */}
             <div className="absolute top-0 left-0 right-0 z-10 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
               <div className="flex items-center justify-between">
@@ -250,15 +249,16 @@ export default function GmailIntegrationPage() {
             </div>
             
             {/* Video container */}
-            <img
-              src="/gmail-permission-guide.gif"
-              alt="Gmail Permission Guide"
-              className="block max-w-none"
-              style={{ width: '280px', height: 'auto' }}
-            />
+            <div className="rounded-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl">
+              <img
+                src="/gmail-permission-guide.gif"
+                alt="Gmail Permission Guide"
+                className="w-full h-auto block"
+              />
+            </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
     </>
   )
 }
