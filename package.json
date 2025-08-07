@@ -9,6 +9,8 @@
     "start": "next start"
   },
   "dependencies": {
+    "@capacitor/browser": "latest",
+    "@capacitor/core": "latest",
     "@emotion/is-prop-valid": "latest",
     "@hookform/resolvers": "^3.9.1",
     "@radix-ui/react-accordion": "latest",

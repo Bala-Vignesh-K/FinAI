@@ -8,6 +8,7 @@ import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { Mail, Shield, CheckCircle, Loader2 } from 'lucide-react'
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { Browser } from "@capacitor/browser"
 
 export default function GmailIntegrationPage() {
   const [isConnected, setIsConnected] = useState(false)
@@ -58,7 +59,7 @@ export default function GmailIntegrationPage() {
     }
   }, [searchParams, supabase])
 
-  const handleConnectGmail = () => {
+  const handleConnectGmail = async () => {
     const isAndroid = /Android/i.test(navigator.userAgent)
     const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
 
@@ -66,7 +67,8 @@ export default function GmailIntegrationPage() {
     if (isAndroid) url += "?platform=android"
     else if (isIOS) url += "?platform=ios"
 
-    window.location.href = url
+    // opens OAuth in a Chrome Custom Tab / SFSafariViewController
+    await Browser.open({ url })
   }
 
   const handleContinue = () => {
