@@ -8,16 +8,7 @@ import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { createClient } from "@/lib/supabase/client"
-import {
-  PieChart,
-  TrendingUp,
-  TrendingDown,
-  ChevronDown,
-  Loader2,
-  ArrowDownCircle,
-  ArrowUpCircle,
-  Bot,
-} from "lucide-react"
+import { PieChart, TrendingUp, TrendingDown, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle, Bot, CreditCard, Building2 } from 'lucide-react'
 import { toast } from "sonner"
 
 // Valid category values from the database - EXACT MATCH
@@ -108,6 +99,8 @@ export default function InsightsPage() {
   } | null>(null)
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
   const [allExpenses, setAllExpenses] = useState<Expense[]>([])
+  const [creditCardSpent, setCreditCardSpent] = useState(0)
+  const [bankAccountSpent, setBankAccountSpent] = useState(0)
 
   const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
     {
@@ -199,6 +192,12 @@ export default function InsightsPage() {
         .gte("date", lastMonthStartDate)
         .lt("date", lastMonthEndDate)
 
+      // Fetch bank accounts to get credit card last4 numbers
+      const { data: bankAccounts, error: bankAccountsError } = await supabase
+        .from("bank_accounts")
+        .select("credit_card_last4")
+        .eq("user_id", currentUserId)
+
       if (error) {
         console.error("Error fetching expenses:", error)
         toast.error("Failed to fetch spending data.")
@@ -208,6 +207,10 @@ export default function InsightsPage() {
 
       if (lastMonthError) {
         console.error("Error fetching last month expenses:", lastMonthError)
+      }
+
+      if (bankAccountsError) {
+        console.error("Error fetching bank accounts:", bankAccountsError)
       }
 
       const formattedExpenses = (expenses as Expense[]) || []
@@ -221,6 +224,25 @@ export default function InsightsPage() {
 
       const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
       setTotalSpent(total)
+
+      // Calculate credit card and bank account spending
+      const creditCardLast4Numbers = (bankAccounts || [])
+        .map(account => account.credit_card_last4)
+        .filter(Boolean)
+
+      let creditCardTotal = 0
+      let bankAccountTotal = 0
+
+      debitExpenses.forEach((expense) => {
+        if (expense.card_last4 && creditCardLast4Numbers.includes(expense.card_last4)) {
+          creditCardTotal += expense.amount || 0
+        } else {
+          bankAccountTotal += expense.amount || 0
+        }
+      })
+
+      setCreditCardSpent(creditCardTotal)
+      setBankAccountSpent(bankAccountTotal)
 
       // Calculate last month total (debit transactions only)
       const lastMonthDebitExpenses = (lastMonthExpenses || []).filter(
@@ -460,6 +482,32 @@ export default function InsightsPage() {
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">vs Last Month</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Credit Card and Bank Account Spending Breakdown */}
+              <div className="grid grid-cols-2 gap-3 mb-6">
+                <Card className="cred-card">
+                  <CardContent className="p-3 text-center">
+                    <div className="flex items-center justify-center mb-2">
+                      <CreditCard className="h-4 w-4 text-blue-500 mr-1" />
+                    </div>
+                    <p className="text-lg font-bold amount-display text-blue-500">
+                      ₹{creditCardSpent.toLocaleString("en-IN")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Credit Cards</p>
+                  </CardContent>
+                </Card>
+                <Card className="cred-card">
+                  <CardContent className="p-3 text-center">
+                    <div className="flex items-center justify-center mb-2">
+                      <Building2 className="h-4 w-4 text-green-500 mr-1" />
+                    </div>
+                    <p className="text-lg font-bold amount-display text-green-500">
+                      ₹{bankAccountSpent.toLocaleString("en-IN")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Bank Accounts</p>
                   </CardContent>
                 </Card>
               </div>
