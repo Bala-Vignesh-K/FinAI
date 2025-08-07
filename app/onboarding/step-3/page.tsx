@@ -60,8 +60,8 @@ export default function GmailIntegrationPage() {
   }, [searchParams, supabase])
 
   const handleConnectGmail = async () => {
-    const isAndroid = /Android/i.test(navigator.userAgent)
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+    const isAndroid = /Android/i.test(navigator.userAgent) && window.location.protocol === 'capacitor:'
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && window.location.protocol === 'capacitor:'
 
     let url = "/api/auth/google"
     if (isAndroid) url += "?platform=android"
