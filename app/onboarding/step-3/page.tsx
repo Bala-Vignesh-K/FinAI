@@ -9,7 +9,7 @@ import { Mail, Shield, CheckCircle, Loader2, X } from 'lucide-react'
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Browser } from "@capacitor/browser"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 
 export default function GmailIntegrationPage() {
   const [isConnected, setIsConnected] = useState(false)
@@ -221,35 +221,40 @@ export default function GmailIntegrationPage() {
 
       {/* Gmail Permission Guide Popup */}
       <Dialog open={showPopup} onOpenChange={() => {}}>
-        <DialogContent className="max-w-sm mx-auto">
-          <DialogHeader className="relative">
-            <DialogTitle className="text-center text-lg font-semibold">
-              Please check these boxes for Gmail Connection
-            </DialogTitle>
-            <button
-              onClick={handleClosePopup}
-              disabled={!canClose}
-              className={`absolute right-0 top-0 p-2 rounded-full ${
-                canClose 
-                  ? 'hover:bg-gray-100 cursor-pointer' 
-                  : 'cursor-not-allowed opacity-50'
-              }`}
-            >
-              {countdown > 0 ? (
-                <span className="text-sm font-bold text-money-green-600">{countdown}</span>
-              ) : canClose ? (
-                <X className="h-4 w-4" />
-              ) : (
-                <span className="text-xs text-gray-400">Wait...</span>
-              )}
-            </button>
-          </DialogHeader>
-          <div className="flex justify-center">
+        <DialogContent className="p-0 max-w-fit border-0 bg-transparent shadow-none">
+          <div className="relative inline-block rounded-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl">
+            {/* Floating title and close button */}
+            <div className="absolute top-0 left-0 right-0 z-10 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-white text-sm font-semibold">
+                  Please check these boxes for Gmail Connection
+                </h3>
+                <button
+                  onClick={handleClosePopup}
+                  disabled={!canClose}
+                  className={`flex items-center justify-center w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm ${
+                    canClose 
+                      ? 'hover:bg-white/30 cursor-pointer' 
+                      : 'cursor-not-allowed opacity-50'
+                  }`}
+                >
+                  {countdown > 0 ? (
+                    <span className="text-sm font-bold text-white">{countdown}</span>
+                  ) : canClose ? (
+                    <X className="h-4 w-4 text-white" />
+                  ) : (
+                    <span className="text-xs text-white/70">Wait</span>
+                  )}
+                </button>
+              </div>
+            </div>
+            
+            {/* Video container */}
             <img
               src="/gmail-permission-guide.gif"
               alt="Gmail Permission Guide"
-              className="w-full max-w-xs rounded-lg"
-              style={{ maxHeight: '400px', objectFit: 'contain' }}
+              className="block max-w-none"
+              style={{ width: '280px', height: 'auto' }}
             />
           </div>
         </DialogContent>
