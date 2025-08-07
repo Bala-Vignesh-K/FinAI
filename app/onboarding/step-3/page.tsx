@@ -221,9 +221,9 @@ export default function GmailIntegrationPage() {
       {/* Gmail Permission Guide Popup */}
       {showPopup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="relative w-full max-w-sm mx-auto">
+          <div className="relative w-full max-w-sm mx-auto max-h-[80vh] flex flex-col">
             {/* Floating title and close button */}
-            <div className="absolute top-0 left-0 right-0 z-10 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
+            <div className="flex-shrink-0 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-white text-sm font-semibold">
                   Please check these boxes for Gmail Connection
@@ -249,11 +249,11 @@ export default function GmailIntegrationPage() {
             </div>
             
             {/* Video container */}
-            <div className="rounded-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl">
+            <div className="flex-1 rounded-b-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl min-h-0">
               <img
                 src="/gmail-permission-guide.gif"
                 alt="Gmail Permission Guide"
-                className="w-full h-auto block"
+                className="w-full h-full object-cover"
               />
             </div>
           </div>
