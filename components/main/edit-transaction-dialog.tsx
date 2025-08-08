@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Loader2 } from "lucide-react"
+import { Loader2 } from 'lucide-react'
 import type { Expense } from "@/app/(main)/insights/page"
 
 const VALID_CATEGORIES = [
@@ -25,6 +25,8 @@ const VALID_CATEGORIES = [
   "Gifts & Donations",
   "Income",
   "Transfer",
+  "Pets",
+  "Supplies",
   "Others",
 ] as const
 
@@ -82,8 +84,6 @@ export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: 
             </span>
           </div>
         </DialogHeader>
-
-        {/* The explicit DialogClose component that was here has been removed. */}
 
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">

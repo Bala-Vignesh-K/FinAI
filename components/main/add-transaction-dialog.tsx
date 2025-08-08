@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Loader2 } from "lucide-react"
+import { Loader2 } from 'lucide-react'
 import type { Expense } from "@/app/(main)/insights/page"
 
 const VALID_CATEGORIES = [
@@ -28,6 +28,8 @@ const VALID_CATEGORIES = [
   "Gifts & Donations",
   "Income",
   "Transfer",
+  "Pets",
+  "Supplies",
   "Others",
 ] as const
 

@@ -5,32 +5,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { PlusCircle, X } from "lucide-react"
+import { PlusCircle, X } from 'lucide-react'
+import { SwipeableTransactionItem } from "./swipeable-transaction-item"
 import { AddTransactionDialog } from "./add-transaction-dialog"
 import { EditTransactionDialog } from "./edit-transaction-dialog"
 import type { Expense } from "@/app/(main)/insights/page"
-
-// Category colors from insights page
-const CATEGORY_COLORS: Record<string, string> = {
-  "Food & Dining": "#f97316",
-  Groceries: "#fb923c",
-  Shopping: "#3b82f6",
-  Transport: "#22c55e",
-  Entertainment: "#a855f7",
-  Utilities: "#6366f1",
-  "Health & Medical": "#ec4899",
-  Education: "#10b981",
-  "Kids & Baby": "#f472b6",
-  Subscriptions: "#8b5cf6",
-  "Bills & Dues": "#ef4444",
-  Investments: "#0ea5e9",
-  "Gifts & Donations": "#d946ef",
-  Income: "#14b8a6",
-  Transfer: "#f59e0b",
-  Pets: "#84cc16",
-  Supplies: "#06b6d4",
-  Others: "#78716c",
-}
 
 interface AllTransactionsPopupProps {
   isOpen: boolean
@@ -91,41 +70,6 @@ export function AllTransactionsPopup({
     setEditingTransaction(transaction)
   }
 
-  const getAccountInfo = (expense: Expense) => {
-    if (expense.is_manual_entry) {
-      return "Manual Entry"
-    }
-    if (expense.account_last4) {
-      return `Account •••• ${expense.account_last4}`
-    }
-    if (expense.card_last4) {
-      return `Card •••• ${expense.card_last4}`
-    }
-    return "Account Unknown"
-  }
-
-  const formatTransactionDate = (dateString: string) => {
-    const transactionDate = new Date(dateString)
-    const now = new Date()
-    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
-
-    if (diffInDays === 0) {
-      return "Today"
-    } else if (diffInDays === 1) {
-      return "Yesterday"
-    } else if (diffInDays < 7) {
-      return `${diffInDays} days ago`
-    } else {
-      return transactionDate.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-      })
-    }
-  }
-
-  const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
-
   return (
     <>
       <Sheet open={isOpen} onOpenChange={onClose}>
@@ -176,39 +120,12 @@ export function AllTransactionsPopup({
             <div className="space-y-2 px-1">
               {filteredExpenses.length > 0 ? (
                 filteredExpenses.map((expense) => (
-                  <div
+                  <SwipeableTransactionItem
                     key={expense.id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 bg-background rounded-lg shadow-sm">
-                        <div
-                          className="w-3 h-3 rounded-full"
-                          style={{
-                            backgroundColor: CATEGORY_COLORS[expense.spend_category] || CATEGORY_COLORS["Others"],
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-sm">{expense.category}</p>
-                        <p
-                          className="text-xs font-medium"
-                          style={{ color: CATEGORY_COLORS[expense.spend_category] || CATEGORY_COLORS["Others"] }}
-                        >
-                          {expense.spend_category}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p
-                        className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
-                      >
-                        ₹{expense.amount.toLocaleString("en-IN")}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                    </div>
-                  </div>
+                    transaction={expense}
+                    onEdit={handleEdit}
+                    onDelete={onDeleteTransaction}
+                  />
                 ))
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
