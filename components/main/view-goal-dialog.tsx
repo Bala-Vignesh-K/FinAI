@@ -2,7 +2,8 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Calendar, Flag, Target, Milestone } from "lucide-react"
+import { Calendar, Flag, Target, Milestone, X } from 'lucide-react'
+import { Button } from "@/components/ui/button"
 
 // Goal type to match the existing structure
 export interface Goal {
@@ -30,11 +31,18 @@ export function ViewGoalDialog({ goal, isOpen, onClose }: ViewGoalDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="w-[90vw] max-w-sm max-h-[80vh] bg-background rounded-2xl flex flex-col">
-        <DialogHeader className="p-4 pb-0 flex-shrink-0 text-center">
+        <DialogHeader className="p-4 pb-0 flex-shrink-0 text-center relative">
           <DialogTitle className="text-lg">Goal Details</DialogTitle>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            className="absolute right-0 top-0 h-8 w-8 rounded-full"
+          >
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </Button>
         </DialogHeader>
-
-        {/* The custom close button that was here has been removed. */}
 
         <ScrollArea className="flex-1 px-4 max-h-[calc(80vh-100px)]">
           <div className="grid gap-4 py-2">
