@@ -42,14 +42,21 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
-      // Search for users by mobile number (exact match for security)
+      console.log("Searching for:", searchQuery.trim())
+
+      // Search for users by mobile number with partial matching
       const { data, error } = await supabase
         .from("user_profiles")
         .select("id, full_name, mobile_number")
-        .eq("mobile_number", searchQuery.trim())
-        .limit(5)
+        .like("mobile_number", `%${searchQuery.trim()}%`)
+        .limit(10)
 
-      if (error) throw error
+      if (error) {
+        console.error("Search error:", error)
+        throw error
+      }
+
+      console.log("Search results:", data)
 
       // Filter out users already in the group
       const { data: existingMembers, error: membersError } = await supabase
@@ -57,15 +64,22 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
         .select("user_id")
         .eq("group_id", groupId)
 
-      if (membersError) throw membersError
+      if (membersError) {
+        console.error("Members error:", membersError)
+        throw membersError
+      }
+
+      console.log("Existing members:", existingMembers)
 
       const existingUserIds = existingMembers?.map(m => m.user_id) || []
       const filteredResults = data?.filter(user => !existingUserIds.includes(user.id)) || []
 
+      console.log("Filtered results:", filteredResults)
+
       setSearchResults(filteredResults)
 
       if (filteredResults.length === 0 && data && data.length > 0) {
-        toast.info("This user is already a member of the group")
+        toast.info("All matching users are already members of this group")
       }
     } catch (error) {
       console.error("Error searching users:", error)
@@ -81,6 +95,8 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
       const { data: { user: currentUser } } = await supabase.auth.getUser()
       if (!currentUser) throw new Error("Not authenticated")
 
+      console.log("Adding member:", user, "to group:", groupId)
+
       const { error } = await supabase
         .from("split_group_members")
         .insert({
@@ -91,7 +107,12 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
           added_by: currentUser.id
         })
 
-      if (error) throw error
+      if (error) {
+        console.error("Add member error:", error)
+        throw error
+      }
+
+      console.log("Member added successfully")
 
       toast.success(`${user.full_name} added to group!`)
       setSearchQuery("")
@@ -135,7 +156,7 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
                 type="tel"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Enter exact mobile number"
+                placeholder="Enter mobile number (partial search)"
                 className="flex-1"
               />
               <Button onClick={handleSearch} disabled={loading} size="icon">
@@ -147,13 +168,13 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
               </Button>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Enter the exact mobile number registered with FinAI
+              Enter any part of the mobile number to search
             </p>
           </div>
 
           {searchResults.length > 0 && (
             <div className="space-y-2">
-              <Label>Search Results</Label>
+              <Label>Search Results ({searchResults.length})</Label>
               {searchResults.map((user) => (
                 <div key={user.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
                   <div className="flex items-center gap-3">

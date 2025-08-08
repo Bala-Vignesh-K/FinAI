@@ -64,6 +64,9 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
       setDescription(transaction.category || transaction.spend_category || "")
       setAmount(transaction.amount.toString())
       setExpenseDate(transaction.date.split('T')[0])
+    } else if (isOpen && !transaction) {
+      // For new splits, set current date
+      setExpenseDate(new Date().toISOString().split('T')[0])
     }
   }, [isOpen, transaction])
 
@@ -97,12 +100,19 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
     if (!selectedGroup) return
 
     try {
+      console.log("Fetching members for group:", selectedGroup.id)
+
       const { data, error } = await supabase
         .from("split_group_members")
         .select("id, user_id, user_name, mobile_number")
         .eq("group_id", selectedGroup.id)
 
-      if (error) throw error
+      if (error) {
+        console.error("Error fetching group members:", error)
+        throw error
+      }
+
+      console.log("Group members:", data)
 
       setGroupMembers(data || [])
       
@@ -156,11 +166,21 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
   }
 
   const handleCreateSplit = async () => {
-    if (!currentUser) return
+    if (!currentUser || !selectedGroup) return
 
     const selectedParticipants = participants.filter(p => p.isSelected)
     if (selectedParticipants.length === 0) {
       toast.error("Please select at least one participant")
+      return
+    }
+
+    if (!description.trim()) {
+      toast.error("Please enter a description")
+      return
+    }
+
+    if (!amount || parseFloat(amount) <= 0) {
+      toast.error("Please enter a valid amount")
       return
     }
 
@@ -174,39 +194,65 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
 
     setLoading(true)
     try {
+      console.log("Creating split expense...")
+
+      // Get paid by user name
+      const paidByMember = groupMembers.find(m => m.user_id === paidBy)
+      const paidByName = paidBy === currentUser.id ? currentUser.name : (paidByMember?.user_name || "Unknown")
+
       // Create the split expense
       const { data: splitExpense, error: splitError } = await supabase
         .from("split_expenses")
         .insert({
-          group_id: selectedGroup?.id,
-          original_expense_id: transaction?.id,
-          description,
+          group_id: selectedGroup.id,
+          original_expense_id: transaction?.id || null,
+          description: description.trim(),
           total_amount: totalAmount,
           paid_by: paidBy,
-          paid_by_name: currentUser.name,
+          paid_by_name: paidByName,
           expense_date: expenseDate,
           created_by: currentUser.id
         })
         .select()
         .single()
 
-      if (splitError) throw splitError
+      if (splitError) {
+        console.error("Split expense creation error:", splitError)
+        throw splitError
+      }
+
+      console.log("Split expense created:", splitExpense)
 
       // Create participants
       const participantInserts = selectedParticipants.map(p => ({
         split_expense_id: splitExpense.id,
         user_id: p.user_id,
         user_name: p.user_name,
-        amount_owed: p.amount
+        amount_owed: p.amount,
+        is_settled: false
       }))
+
+      console.log("Creating participants:", participantInserts)
 
       const { error: participantsError } = await supabase
         .from("split_expense_participants")
         .insert(participantInserts)
 
-      if (participantsError) throw participantsError
+      if (participantsError) {
+        console.error("Participants creation error:", participantsError)
+        throw participantsError
+      }
+
+      console.log("Participants created successfully")
 
       toast.success("Expense split successfully!")
+      
+      // Reset form
+      setDescription("")
+      setAmount("")
+      setExpenseDate("")
+      setParticipants([])
+      
       onClose()
       
       // Navigate to split tab
@@ -239,7 +285,7 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
             {/* Expense Details */}
             <div className="space-y-4">
               <div>
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description">Description *</Label>
                 <Textarea
                   id="description"
                   value={description}
@@ -251,7 +297,7 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="amount">Amount (₹)</Label>
+                  <Label htmlFor="amount">Amount (₹) *</Label>
                   <Input
                     id="amount"
                     type="number"
@@ -259,10 +305,11 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="0.00"
                     className="mt-1"
+                    step="0.01"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="date">Date</Label>
+                  <Label htmlFor="date">Date *</Label>
                   <Input
                     id="date"
                     type="date"
@@ -274,7 +321,7 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
               </div>
 
               <div>
-                <Label>Paid by</Label>
+                <Label>Paid by *</Label>
                 <Select value={paidBy} onValueChange={setPaidBy}>
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="Who paid?" />
@@ -283,7 +330,7 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
                     {currentUser && (
                       <SelectItem value={currentUser.id}>You</SelectItem>
                     )}
-                    {groupMembers.map((member) => (
+                    {groupMembers.filter(m => m.user_id !== currentUser?.id).map((member) => (
                       <SelectItem key={member.user_id} value={member.user_id}>
                         {member.user_name}
                       </SelectItem>
@@ -372,7 +419,7 @@ export function SplitExpenseDialog({ isOpen, onClose, transaction, selectedGroup
           </Button>
           <Button 
             onClick={handleCreateSplit} 
-            disabled={loading || participants.filter(p => p.isSelected).length === 0}
+            disabled={loading || participants.filter(p => p.isSelected).length === 0 || !description.trim() || !amount}
             className="flex-1 bg-purple-600 hover:bg-purple-700"
           >
             {loading ? "Creating..." : "Create Split"}

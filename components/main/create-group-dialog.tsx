@@ -54,14 +54,20 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: CreateGro
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
+      // Search for users by mobile number with partial matching
       const { data, error } = await supabase
         .from("user_profiles")
         .select("id, full_name, mobile_number")
-        .eq("mobile_number", searchQuery.trim())
+        .like("mobile_number", `%${searchQuery.trim()}%`)
         .neq("id", user.id) // Exclude current user
-        .limit(5)
+        .limit(10)
 
-      if (error) throw error
+      if (error) {
+        console.error("Search error:", error)
+        throw error
+      }
+
+      console.log("Search results:", data)
 
       // Filter out already selected members
       const selectedIds = selectedMembers.map(m => m.id)
@@ -101,13 +107,22 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: CreateGro
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error("Not authenticated")
 
-      const { data: currentUserProfile } = await supabase
+      console.log("Creating group with user:", user.id)
+
+      const { data: currentUserProfile, error: profileError } = await supabase
         .from("user_profiles")
         .select("full_name, mobile_number")
         .eq("id", user.id)
         .single()
 
+      if (profileError) {
+        console.error("Profile error:", profileError)
+        throw profileError
+      }
+
       if (!currentUserProfile) throw new Error("User profile not found")
+
+      console.log("Current user profile:", currentUserProfile)
 
       // Create the group
       const { data: newGroup, error: groupError } = await supabase
@@ -120,7 +135,12 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: CreateGro
         .select()
         .single()
 
-      if (groupError) throw groupError
+      if (groupError) {
+        console.error("Group creation error:", groupError)
+        throw groupError
+      }
+
+      console.log("Created group:", newGroup)
 
       // Add current user as the first member
       const membersToAdd = [
@@ -140,11 +160,16 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: CreateGro
         }))
       ]
 
+      console.log("Adding members:", membersToAdd)
+
       const { error: membersError } = await supabase
         .from("split_group_members")
         .insert(membersToAdd)
 
-      if (membersError) throw membersError
+      if (membersError) {
+        console.error("Members addition error:", membersError)
+        throw membersError
+      }
 
       toast.success(`Group "${groupName}" created successfully!`)
       
@@ -231,7 +256,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: CreateGro
                     type="tel"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Enter mobile number"
+                    placeholder="Enter mobile number (partial search)"
                     className="flex-1"
                   />
                   <Button onClick={handleSearch} disabled={searching} size="icon">
@@ -242,12 +267,15 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: CreateGro
                     )}
                   </Button>
                 </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Enter any part of the mobile number to search
+                </p>
               </div>
 
               {/* Search Results */}
               {searchResults.length > 0 && (
                 <div className="space-y-2">
-                  <Label>Search Results</Label>
+                  <Label>Search Results ({searchResults.length})</Label>
                   {searchResults.map((user) => (
                     <div key={user.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
                       <div className="flex items-center gap-3">
