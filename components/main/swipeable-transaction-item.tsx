@@ -1,18 +1,42 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { ArrowUpCircle, ArrowDownCircle, Edit, Trash2 } from "lucide-react"
+import { ArrowUpCircle, ArrowDownCircle, Edit, Trash2 } from 'lucide-react'
 import { Button } from "@/components/ui/button"
+
+// Category colors from insights page
+const CATEGORY_COLORS: Record<string, string> = {
+  "Food & Dining": "#f97316",
+  Groceries: "#fb923c",
+  Shopping: "#3b82f6",
+  Transport: "#22c55e",
+  Entertainment: "#a855f7",
+  Utilities: "#6366f1",
+  "Health & Medical": "#ec4899",
+  Education: "#10b981",
+  "Kids & Baby": "#f472b6",
+  Subscriptions: "#8b5cf6",
+  "Bills & Dues": "#ef4444",
+  Investments: "#0ea5e9",
+  "Gifts & Donations": "#d946ef",
+  Income: "#14b8a6",
+  Transfer: "#f59e0b",
+  Pets: "#84cc16",
+  Supplies: "#06b6d4",
+  Others: "#78716c",
+}
 
 interface SwipeableTransactionItemProps {
   transaction: {
     id: string
     category: string
+    spend_category: string
     amount: number
     direction: "debit" | "credit"
     account_last4?: string
     card_last4?: string
     date: string
+    is_manual_entry?: boolean
   }
   onEdit: (transaction: any) => void
   onDelete: (id: string) => void
@@ -40,6 +64,9 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
   }
 
   const getAccountInfo = () => {
+    if (transaction.is_manual_entry) {
+      return "Manual Entry"
+    }
     if (transaction.account_last4) {
       return `Account •••• ${transaction.account_last4}`
     } else if (transaction.card_last4) {
@@ -47,6 +74,8 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
     }
     return "Account Unknown"
   }
+
+  const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
 
   return (
     <div className="relative overflow-hidden rounded-lg">
@@ -83,20 +112,27 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-background rounded-lg shadow-sm">
-              {transaction.direction.toUpperCase() === "CREDIT" ? (
-                <ArrowUpCircle className="h-4 w-4 text-green-400" />
-              ) : (
-                <ArrowDownCircle className="h-4 w-4 text-red-400" />
-              )}
+              <div
+                className="w-3 h-3 rounded-full"
+                style={{
+                  backgroundColor: CATEGORY_COLORS[transaction.spend_category] || CATEGORY_COLORS["Others"],
+                }}
+              />
             </div>
             <div>
               <p className="font-semibold text-sm text-foreground">{transaction.category}</p>
+              <p
+                className="text-xs font-medium"
+                style={{ color: CATEGORY_COLORS[transaction.spend_category] || CATEGORY_COLORS["Others"] }}
+              >
+                {transaction.spend_category}
+              </p>
               <p className="text-xs text-muted-foreground">{getAccountInfo()}</p>
             </div>
           </div>
           <div className="text-right">
             <p
-              className={`font-bold text-sm ${transaction.direction.toUpperCase() === "CREDIT" ? "text-green-500" : "text-red-500"}`}
+              className={`font-bold text-sm ${isCreditTransaction(transaction.direction) ? "text-green-500" : "text-red-500"}`}
             >
               ₹{transaction.amount.toLocaleString("en-IN")}
             </p>
