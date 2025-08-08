@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Plus, Users, TrendingUp, TrendingDown, ChevronRight, Loader2 } from 'lucide-react'
+import { Plus, Users, TrendingUp, TrendingDown, ChevronRight, Loader2, UserPlus } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
+import { CreateGroupDialog } from "@/components/main/create-group-dialog"
 
 interface Group {
   id: string
@@ -37,6 +38,7 @@ export default function SplitPage() {
   const [loading, setLoading] = useState(true)
   const [totalBalance, setTotalBalance] = useState(0)
   const [isCreateSplitOpen, setIsCreateSplitOpen] = useState(false)
+  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false)
   const [currentUser, setCurrentUser] = useState<{ id: string; name: string } | null>(null)
 
   const supabase = createClient()
@@ -67,19 +69,36 @@ export default function SplitPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
-      // Fetch groups with member count and expense totals
+      // Fetch groups where user is a member (not just created by them)
       const { data: groupsData, error: groupsError } = await supabase
         .from("split_groups")
         .select(`
           id,
           name,
           description,
-          split_group_members!inner(count),
+          split_group_members!inner(user_id),
           split_expenses(total_amount)
         `)
+        .eq("split_group_members.user_id", user.id)
         .order("name")
 
       if (groupsError) throw groupsError
+
+      // Get member counts for each group
+      const groupIds = groupsData?.map(g => g.id) || []
+      const { data: memberCounts, error: memberCountError } = await supabase
+        .from("split_group_members")
+        .select("group_id")
+        .in("group_id", groupIds)
+
+      if (memberCountError) throw memberCountError
+
+      // Count members per group
+      const memberCountMap = new Map()
+      memberCounts?.forEach(member => {
+        const count = memberCountMap.get(member.group_id) || 0
+        memberCountMap.set(member.group_id, count + 1)
+      })
 
       // Fetch user's balance across all groups
       const { data: balanceData, error: balanceError } = await supabase
@@ -100,14 +119,14 @@ export default function SplitPage() {
         id: group.id,
         name: group.name,
         description: group.description,
-        member_count: group.split_group_members?.length || 0,
+        member_count: memberCountMap.get(group.id) || 0,
         total_expenses: group.split_expenses?.reduce((sum: number, exp: any) => sum + exp.total_amount, 0) || 0,
         your_balance: 0 // This would need a more complex query to calculate per group
       })) || []
 
       setGroups(processedGroups)
 
-      // Fetch recent splits
+      // Fetch recent splits from groups user is part of
       const { data: splitsData, error: splitsError } = await supabase
         .from("split_expenses")
         .select(`
@@ -116,9 +135,10 @@ export default function SplitPage() {
           total_amount,
           paid_by_name,
           expense_date,
-          split_groups(name),
+          split_groups!inner(name, split_group_members!inner(user_id)),
           split_expense_participants(count)
         `)
+        .eq("split_groups.split_group_members.user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(10)
 
@@ -171,6 +191,10 @@ export default function SplitPage() {
     })
   }
 
+  const handleGroupCreated = () => {
+    fetchData() // Refresh the data when a new group is created
+  }
+
   if (loading) {
     return (
       <div className="container mx-auto p-4 flex items-center justify-center h-[calc(100vh-5rem)]">
@@ -188,13 +212,23 @@ export default function SplitPage() {
             <h1 className="text-2xl font-bold cred-heading">Split Expenses</h1>
             <p className="text-sm text-muted-foreground">Manage shared expenses with friends and family</p>
           </div>
-          <Button 
-            onClick={() => setIsCreateSplitOpen(true)}
-            className="bg-purple-600 hover:bg-purple-700"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Add Split
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              onClick={() => setIsCreateGroupOpen(true)}
+              variant="outline"
+              className="flex items-center gap-2"
+            >
+              <UserPlus className="h-4 w-4" />
+              Create Group
+            </Button>
+            <Button 
+              onClick={() => setIsCreateSplitOpen(true)}
+              className="bg-purple-600 hover:bg-purple-700"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add Split
+            </Button>
+          </div>
         </div>
 
         {/* Balance Summary */}
@@ -250,7 +284,7 @@ export default function SplitPage() {
               <div className="text-center py-8 text-muted-foreground">
                 <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
                 <p>No groups yet</p>
-                <p className="text-sm">Create your first split to get started</p>
+                <p className="text-sm">Create your first group to get started</p>
               </div>
             )}
           </CardContent>
@@ -304,6 +338,12 @@ export default function SplitPage() {
         onClose={() => setIsCreateSplitOpen(false)}
         transaction={null}
         selectedGroup={null}
+      />
+
+      <CreateGroupDialog
+        isOpen={isCreateGroupOpen}
+        onClose={() => setIsCreateGroupOpen(false)}
+        onGroupCreated={handleGroupCreated}
       />
     </>
   )

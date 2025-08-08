@@ -39,6 +39,10 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
 
     setLoading(true)
     try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      // Search for users by mobile number (exact match for security)
       const { data, error } = await supabase
         .from("user_profiles")
         .select("id, full_name, mobile_number")
@@ -59,6 +63,10 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
       const filteredResults = data?.filter(user => !existingUserIds.includes(user.id)) || []
 
       setSearchResults(filteredResults)
+
+      if (filteredResults.length === 0 && data && data.length > 0) {
+        toast.info("This user is already a member of the group")
+      }
     } catch (error) {
       console.error("Error searching users:", error)
       toast.error("Failed to search users")
@@ -98,12 +106,18 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
     }
   }
 
+  const handleClose = () => {
+    setSearchQuery("")
+    setSearchResults([])
+    onClose()
+  }
+
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="max-w-md mx-auto bg-background border border-gray-800">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -121,7 +135,7 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
                 type="tel"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Enter mobile number"
+                placeholder="Enter exact mobile number"
                 className="flex-1"
               />
               <Button onClick={handleSearch} disabled={loading} size="icon">
@@ -132,6 +146,9 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
                 )}
               </Button>
             </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Enter the exact mobile number registered with FinAI
+            </p>
           </div>
 
           {searchResults.length > 0 && (
@@ -169,6 +186,12 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Add
               <p className="text-sm">Make sure the user is registered on FinAI</p>
             </div>
           )}
+
+          <div className="bg-muted/20 p-3 rounded-lg">
+            <p className="text-xs text-muted-foreground">
+              <strong>Privacy Note:</strong> Only registered users can be added to groups. User details are kept secure and private.
+            </p>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
