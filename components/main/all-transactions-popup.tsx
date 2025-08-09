@@ -5,10 +5,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { PlusCircle, X } from 'lucide-react'
+import { PlusCircle, X } from "lucide-react"
 import { SwipeableTransactionItem } from "./swipeable-transaction-item"
 import { AddTransactionDialog } from "./add-transaction-dialog"
 import { EditTransactionDialog } from "./edit-transaction-dialog"
+import { TransactionDetailsDialog } from "./transaction-details-dialog"
 import type { Expense } from "@/app/(main)/insights/page"
 
 interface AllTransactionsPopupProps {
@@ -38,6 +39,8 @@ export function AllTransactionsPopup({
   const [typeFilter, setTypeFilter] = useState<string>("all")
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false)
+  const [selectedTransactionId, setSelectedTransactionId] = useState<string | null>(null)
 
   const accountOptions = useMemo(() => {
     const accounts = new Set<string>()
@@ -68,6 +71,11 @@ export function AllTransactionsPopup({
 
   const handleEdit = (transaction: Expense) => {
     setEditingTransaction(transaction)
+  }
+
+  const handleView = (transaction: Expense) => {
+    setSelectedTransactionId(transaction.id)
+    setDetailsDialogOpen(true)
   }
 
   return (
@@ -125,6 +133,7 @@ export function AllTransactionsPopup({
                     transaction={expense}
                     onEdit={handleEdit}
                     onDelete={onDeleteTransaction}
+                    onView={handleView}
                   />
                 ))
               ) : (
@@ -155,6 +164,15 @@ export function AllTransactionsPopup({
         onClose={() => setEditingTransaction(null)}
         transaction={editingTransaction}
         onSave={onEditTransaction}
+      />
+
+      <TransactionDetailsDialog
+        expenseId={selectedTransactionId}
+        open={detailsDialogOpen}
+        onOpenChange={(v) => {
+          setDetailsDialogOpen(v)
+          if (!v) setSelectedTransactionId(null)
+        }}
       />
     </>
   )

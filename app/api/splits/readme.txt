@@ -1,0 +1,1 @@
+This route folder contains server handlers to manage groups, members, splits, and the expense read API used by the new split flow. They rely on existing Supabase auth and the newly introduced split_* tables. No other existing tables are modified.
