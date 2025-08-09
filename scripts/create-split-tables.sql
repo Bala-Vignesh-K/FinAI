@@ -1,125 +1,129 @@
--- Create tables for group-based expense splits without altering existing tables
-
--- 1) Groups a user can belong to
-create table if not exists public.split_groups (
-  id uuid primary key default gen_random_uuid(),
-  name text not null,
-  created_by uuid not null references auth.users(id) on delete cascade,
-  created_at timestamp with time zone default now()
+-- Create split_groups table
+CREATE TABLE IF NOT EXISTS split_groups (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    created_by UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 2) Group membership
-create table if not exists public.split_group_members (
-  id uuid primary key default gen_random_uuid(),
-  group_id uuid not null references public.split_groups(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  role text default 'member', -- member | admin
-  created_at timestamp with time zone default now(),
-  unique (group_id, user_id)
+-- Create split_group_members table
+CREATE TABLE IF NOT EXISTS split_group_members (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    group_id UUID REFERENCES split_groups(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    mobile_number VARCHAR(20),
+    user_name VARCHAR(255),
+    added_by UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    joined_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(group_id, user_id)
 );
 
--- 3) A split event (optionally linked to an expense)
-create table if not exists public.splits (
-  id uuid primary key default gen_random_uuid(),
-  group_id uuid not null references public.split_groups(id) on delete cascade,
-  created_by uuid not null references auth.users(id) on delete cascade,
-  expense_id uuid, -- optional link to expenses.id
-  description text not null,
-  amount numeric(12,2) not null check (amount >= 0),
-  date date not null,
-  paid_by uuid not null references auth.users(id) on delete cascade,
-  created_at timestamp with time zone default now()
+-- Create split_expenses table
+CREATE TABLE IF NOT EXISTS split_expenses (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    group_id UUID REFERENCES split_groups(id) ON DELETE CASCADE,
+    original_expense_id UUID REFERENCES expenses(id) ON DELETE SET NULL,
+    description TEXT NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL,
+    paid_by UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    paid_by_name VARCHAR(255),
+    expense_date DATE NOT NULL,
+    created_by UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 4) Per-user share lines for a split
--- share_type indicates how share_value was interpreted at creation time.
--- amount stores the resolved final amount owed by that user for this split.
-create table if not exists public.split_shares (
-  id uuid primary key default gen_random_uuid(),
-  split_id uuid not null references public.splits(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  share_type text not null check (share_type in ('equal','percentage','amount','shares')),
-  share_value numeric(12,4) not null,
-  amount numeric(12,2) not null,
-  created_at timestamp with time zone default now()
+-- Create split_expense_participants table
+CREATE TABLE IF NOT EXISTS split_expense_participants (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    split_expense_id UUID REFERENCES split_expenses(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name VARCHAR(255),
+    amount_owed DECIMAL(10,2) NOT NULL,
+    is_settled BOOLEAN DEFAULT FALSE,
+    settled_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Helpful indexes
-create index if not exists idx_split_group_members_group_id on public.split_group_members(group_id);
-create index if not exists idx_splits_group_id on public.splits(group_id);
-create index if not exists idx_split_shares_split_id on public.split_shares(split_id);
+-- Enable RLS
+ALTER TABLE split_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE split_group_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE split_expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE split_expense_participants ENABLE ROW LEVEL SECURITY;
 
--- Basic RLS setup (you can refine these as needed in your Supabase dashboard)
-alter table public.split_groups enable row level security;
-alter table public.split_group_members enable row level security;
-alter table public.splits enable row level security;
-alter table public.split_shares enable row level security;
-
--- Policies: group visibility for members; creation by authenticated users
-do $$
-begin
-  -- split_groups
-  if not exists (select 1 from pg_policies where tablename = 'split_groups' and policyname = 'Members can view groups') then
-    create policy "Members can view groups" on public.split_groups
-      for select
-      using (exists (select 1 from public.split_group_members m where m.group_id = split_groups.id and m.user_id = auth.uid()));
-  end if;
-
-  if not exists (select 1 from pg_policies where tablename = 'split_groups' and policyname = 'Users can create groups') then
-    create policy "Users can create groups" on public.split_groups
-      for insert
-      with check (created_by = auth.uid());
-  end if;
-
-  -- split_group_members
-  if not exists (select 1 from pg_policies where tablename = 'split_group_members' and policyname = 'Members can view group members') then
-    create policy "Members can view group members" on public.split_group_members
-      for select
-      using (exists (select 1 from public.split_group_members m where m.group_id = split_group_members.group_id and m.user_id = auth.uid()));
-  end if;
-
-  if not exists (select 1 from pg_policies where tablename = 'split_group_members' and policyname = 'Group admins can add members') then
-    create policy "Group admins can add members" on public.split_group_members
-      for insert
-      with check (
-        exists (
-          select 1 from public.split_group_members m
-          where m.group_id = split_group_members.group_id and m.user_id = auth.uid() and m.role in ('admin')
+-- RLS Policies for split_groups
+CREATE POLICY "Users can view groups they are members of" ON split_groups
+    FOR SELECT USING (
+        id IN (
+            SELECT group_id FROM split_group_members 
+            WHERE user_id = auth.uid()
         )
-      );
-  end if;
+    );
 
-  -- splits
-  if not exists (select 1 from pg_policies where tablename = 'splits' and policyname = 'Members can view splits') then
-    create policy "Members can view splits" on public.splits
-      for select
-      using (exists (select 1 from public.split_group_members m where m.group_id = splits.group_id and m.user_id = auth.uid()));
-  end if;
+CREATE POLICY "Users can create groups" ON split_groups
+    FOR INSERT WITH CHECK (created_by = auth.uid());
 
-  if not exists (select 1 from pg_policies where tablename = 'splits' and policyname = 'Members can create splits') then
-    create policy "Members can create splits" on public.splits
-      for insert
-      with check (exists (select 1 from public.split_group_members m where m.group_id = splits.group_id and m.user_id = auth.uid()));
-  end if;
+CREATE POLICY "Group creators can update their groups" ON split_groups
+    FOR UPDATE USING (created_by = auth.uid());
 
-  -- split_shares
-  if not exists (select 1 from pg_policies where tablename = 'split_shares' and policyname = 'Members can view split shares') then
-    create policy "Members can view split shares" on public.split_shares
-      for select
-      using (exists (
-        select 1 from public.splits s
-        join public.split_group_members m on m.group_id = s.group_id and m.user_id = auth.uid()
-        where s.id = split_shares.split_id
-      ));
-  end if;
+-- RLS Policies for split_group_members
+CREATE POLICY "Users can view group members of their groups" ON split_group_members
+    FOR SELECT USING (
+        group_id IN (
+            SELECT group_id FROM split_group_members 
+            WHERE user_id = auth.uid()
+        )
+    );
 
-  if not exists (select 1 from pg_policies where tablename = 'split_shares' and policyname = 'Members can create split shares') then
-    create policy "Members can create split shares" on public.split_shares
-      for insert
-      with check (exists (
-        select 1 from public.splits s
-        join public.split_group_members m on m.group_id = s.group_id and m.user_id = auth.uid()
-        where s.id = split_shares.split_id
-      ));
-  end if;
-end $$;
+CREATE POLICY "Users can add members to their groups" ON split_group_members
+    FOR INSERT WITH CHECK (
+        group_id IN (
+            SELECT id FROM split_groups 
+            WHERE created_by = auth.uid()
+        )
+    );
+
+-- RLS Policies for split_expenses
+CREATE POLICY "Users can view split expenses from their groups" ON split_expenses
+    FOR SELECT USING (
+        group_id IN (
+            SELECT group_id FROM split_group_members 
+            WHERE user_id = auth.uid()
+        )
+    );
+
+CREATE POLICY "Users can create split expenses in their groups" ON split_expenses
+    FOR INSERT WITH CHECK (
+        group_id IN (
+            SELECT group_id FROM split_group_members 
+            WHERE user_id = auth.uid()
+        )
+    );
+
+-- RLS Policies for split_expense_participants
+CREATE POLICY "Users can view split participants from their groups" ON split_expense_participants
+    FOR SELECT USING (
+        split_expense_id IN (
+            SELECT id FROM split_expenses 
+            WHERE group_id IN (
+                SELECT group_id FROM split_group_members 
+                WHERE user_id = auth.uid()
+            )
+        )
+    );
+
+CREATE POLICY "Users can create split participants" ON split_expense_participants
+    FOR INSERT WITH CHECK (
+        split_expense_id IN (
+            SELECT id FROM split_expenses 
+            WHERE group_id IN (
+                SELECT group_id FROM split_group_members 
+                WHERE user_id = auth.uid()
+            )
+        )
+    );
+
+CREATE POLICY "Users can update their own split participants" ON split_expense_participants
+    FOR UPDATE USING (user_id = auth.uid());
