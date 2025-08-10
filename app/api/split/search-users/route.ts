@@ -1,44 +1,39 @@
 import { NextResponse } from "next/server"
-import { createClient as serverClient } from "@/lib/supabase/server"
+import { cookies } from "next/headers"
 import { createClient } from "@supabase/supabase-js"
-import crypto from "crypto"
 
-function signRef(id: string) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  const sig = crypto.createHmac("sha256", key).update(id).digest("hex").slice(0, 16)
-  return `${Buffer.from(id).toString("base64url")}.${sig}`
-}
+const supabaseUrl = process.env.SUPABASE_URL as string
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string
+
+const admin = createClient(supabaseUrl, serviceKey)
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
-    const q = searchParams.get("q")?.trim()
-    if (!q) return NextResponse.json({ users: [] })
+    const q = (searchParams.get("q") || "").trim()
+    if (!q) return NextResponse.json({ users: [] }, { status: 200 })
 
-    // Auth check
-    const supaServer = serverClient()
-    const {
-      data: { user },
-    } = await supaServer.auth.getUser()
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Authenticate requester (must be logged-in)
+    const accessToken =
+      cookies().get("sb-access-token")?.value ||
+      cookies().get("supabase-auth-token")?.value ||
+      cookies().get("sb-access-token.0")?.value || // auth-helpers may suffix .0
+      ""
 
-    // Admin search with ILIKE
-    const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+    if (!accessToken) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const { data: authUser, error: authErr } = await admin.auth.getUser(accessToken)
+    if (authErr || !authUser?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+    // Partial search by mobile number, return public info only
     const { data, error } = await admin
       .from("user_profiles")
-      .select("id,full_name,mobile_number")
+      .select("full_name,mobile_number")
       .ilike("mobile_number", `%${q}%`)
-      .limit(25)
+      .limit(20)
+
     if (error) throw error
 
-    // Expose only name, mobile, and a signed opaque ref (not raw user_id)
-    const users = (data || []).map((u) => ({
-      full_name: u.full_name,
-      mobile_number: u.mobile_number,
-      ref: signRef(u.id),
-    }))
-
-    return NextResponse.json({ users })
+    return NextResponse.json({ users: data || [] }, { status: 200 })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Search failed" }, { status: 500 })
   }

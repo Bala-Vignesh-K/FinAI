@@ -1,93 +1,95 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
-import { createClient as createServerClient } from "@/lib/supabase/server"
 import { createClient } from "@supabase/supabase-js"
 
-type ParticipantsMap = Record<string, number> // mobile_number -> amount_owed
+const supabaseUrl = process.env.SUPABASE_URL as string
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string
+const admin = createClient(supabaseUrl, serviceKey)
+
+type ParticipantInput = { mobile_number: string; amount_owed: number }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json()
-    const groupId: string = body?.groupId
+    const group_id: string = body?.group_id
     const description: string = (body?.description || "").trim()
     const total_amount: number = Number(body?.total_amount || 0)
     const expense_date: string = body?.expense_date
     const paid_by_mobile: string = body?.paid_by_mobile
-    const participants: ParticipantsMap = body?.participants || {}
-    const original_expense_id: string | null = body?.original_expense_id || null
+    const original_expense_id: string | null = body?.original_expense_id ?? null
+    const participants: ParticipantInput[] = Array.isArray(body?.participants) ? body.participants : []
 
-    if (!groupId || !description || total_amount <= 0 || !expense_date || !paid_by_mobile) {
+    if (!group_id || !description || !total_amount || !expense_date || !paid_by_mobile || participants.length === 0) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
 
-    const cookieStore = cookies()
-    const supa = createServerClient(cookieStore)
-    const {
-      data: { user },
-    } = await supa.auth.getUser()
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Auth
+    const accessToken =
+      cookies().get("sb-access-token")?.value ||
+      cookies().get("supabase-auth-token")?.value ||
+      cookies().get("sb-access-token.0")?.value ||
+      ""
+    if (!accessToken) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const { data: auth, error: authErr } = await admin.auth.getUser(accessToken)
+    if (authErr || !auth?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const currentUserId = auth.user.id
 
-    const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
-
-    // Ensure requester is a member of the group
-    const { data: requesterMember, error: rmErr } = await admin
-      .from("split_group_members")
-      .select("user_id")
-      .eq("group_id", groupId)
-      .eq("user_id", user.id)
-      .maybeSingle()
-    if (rmErr) throw rmErr
-    if (!requesterMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-
-    // Resolve mobiles -> users
-    const mobiles = [...new Set([paid_by_mobile, ...Object.keys(participants)])]
-    const { data: users, error: usersErr } = await admin
+    // Resolve paid_by
+    const { data: payer } = await admin
       .from("user_profiles")
-      .select("id,full_name,mobile_number")
-      .in("mobile_number", mobiles)
-    if (usersErr) throw usersErr
+      .select("id,full_name")
+      .eq("mobile_number", paid_by_mobile)
+      .single()
+    if (!payer) return NextResponse.json({ error: "Payer not found" }, { status: 404 })
 
-    const byMobile = new Map(users.map((u) => [u.mobile_number, u]))
-    const paidBy = byMobile.get(paid_by_mobile)
-    if (!paidBy) return NextResponse.json({ error: "Payer not found" }, { status: 400 })
-
-    // Insert split_expenses using schema in provided screenshots
-    const { data: exp, error: expErr } = await admin
+    // Insert split_expenses
+    const { data: split, error: sErr } = await admin
       .from("split_expenses")
       .insert({
-        group_id: groupId,
-        original_expense_id,
+        group_id,
+        original_expense_id: original_expense_id || null,
         description,
         total_amount,
-        paid_by: paidBy.id,
-        paid_by_name: paidBy.full_name,
+        paid_by: payer.id,
+        paid_by_name: payer.full_name,
         expense_date,
-        created_by: user.id,
+        created_by: currentUserId,
       })
       .select("id")
       .single()
-    if (expErr) throw expErr
+    if (sErr) throw sErr
 
-    const rows = Object.entries(participants)
-      .map(([mobile, amount]) => {
-        const u = byMobile.get(mobile)
-        if (!u || Number(amount) <= 0) return null
+    // Resolve participants by mobile and insert rows
+    const mobiles = participants.map((p) => p.mobile_number)
+    const { data: users, error: uErr } = await admin
+      .from("user_profiles")
+      .select("id,full_name,mobile_number")
+      .in("mobile_number", mobiles)
+    if (uErr) throw uErr
+
+    const lookup = new Map(users?.map((u) => [u.mobile_number, u]) || [])
+    const rows = participants
+      .map((p) => {
+        const u = lookup.get(p.mobile_number)
+        if (!u) return null
         return {
-          split_expense_id: exp.id,
+          split_expense_id: split.id,
           user_id: u.id,
           user_name: u.full_name,
-          amount_owed: Number(amount),
+          amount_owed: Number(p.amount_owed || 0),
           is_settled: false,
         }
       })
-      .filter(Boolean) as any[]
+      .filter(Boolean)
 
-    if (rows.length) {
-      const { error: partErr } = await admin.from("split_expense_participants").insert(rows)
-      if (partErr) throw partErr
+    if ((rows as any[]).length === 0) {
+      return NextResponse.json({ error: "No valid participants" }, { status: 400 })
     }
 
-    return NextResponse.json({ ok: true, id: exp.id })
+    const { error: prErr } = await admin.from("split_expense_participants").insert(rows as any[])
+    if (prErr) throw prErr
+
+    return NextResponse.json({ ok: true, split_expense_id: split.id }, { status: 200 })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Failed to create split" }, { status: 500 })
   }

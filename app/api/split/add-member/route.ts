@@ -1,62 +1,57 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
-import { createClient as createServerClient } from "@/lib/supabase/server"
 import { createClient } from "@supabase/supabase-js"
+
+const supabaseUrl = process.env.SUPABASE_URL as string
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string
+const admin = createClient(supabaseUrl, serviceKey)
 
 export async function POST(req: Request) {
   try {
     const body = await req.json()
     const groupId: string = body?.groupId
-    const mobile: string = body?.mobile_number
-    if (!groupId || !mobile)
-      return NextResponse.json({ error: "groupId and mobile_number are required" }, { status: 400 })
+    const mobile_number: string = (body?.mobile_number || "").trim()
+    if (!groupId || !mobile_number)
+      return NextResponse.json({ error: "groupId and mobile_number required" }, { status: 400 })
 
-    const cookieStore = cookies()
-    const supa = createServerClient(cookieStore)
-    const {
-      data: { user },
-    } = await supa.auth.getUser()
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Auth
+    const accessToken =
+      cookies().get("sb-access-token")?.value ||
+      cookies().get("supabase-auth-token")?.value ||
+      cookies().get("sb-access-token.0")?.value ||
+      ""
+    if (!accessToken) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const { data: auth, error: authErr } = await admin.auth.getUser(accessToken)
+    if (authErr || !auth?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const currentUserId = auth.user.id
 
-    const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
-
-    // Ensure requester is a member of the group
-    const { data: meMember, error: mmErr } = await admin
-      .from("split_group_members")
-      .select("user_id")
-      .eq("group_id", groupId)
-      .eq("user_id", user.id)
-      .maybeSingle()
-    if (mmErr) throw mmErr
-    if (!meMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-
-    // Resolve mobile -> user
-    const { data: target, error: tErr } = await admin
+    // Resolve user by mobile
+    const { data: userProfile, error: uErr } = await admin
       .from("user_profiles")
       .select("id,full_name,mobile_number")
-      .eq("mobile_number", mobile)
+      .eq("mobile_number", mobile_number)
       .single()
-    if (tErr) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (uErr || !userProfile) return NextResponse.json({ error: "User not found" }, { status: 404 })
 
     // Check if already member
     const { data: existing } = await admin
       .from("split_group_members")
-      .select("user_id")
+      .select("id")
       .eq("group_id", groupId)
-      .eq("user_id", target.id)
+      .eq("user_id", userProfile.id)
       .maybeSingle()
-    if (existing) return NextResponse.json({ ok: true }) // idempotent
+    if (existing) return NextResponse.json({ ok: true, already: true }, { status: 200 })
 
-    const { error: insErr } = await admin.from("split_group_members").insert({
+    const { error: insertErr } = await admin.from("split_group_members").insert({
       group_id: groupId,
-      user_id: target.id,
-      user_name: target.full_name,
-      mobile_number: target.mobile_number,
-      added_by: user.id,
+      user_id: userProfile.id,
+      user_name: userProfile.full_name,
+      mobile_number: userProfile.mobile_number,
+      added_by: currentUserId,
     })
-    if (insErr) throw insErr
+    if (insertErr) throw insertErr
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true }, { status: 200 })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Failed to add member" }, { status: 500 })
   }
