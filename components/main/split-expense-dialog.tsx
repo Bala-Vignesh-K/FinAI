@@ -7,138 +7,278 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Users, Loader2 } from "lucide-react"
+import { Loader2, Users } from "lucide-react"
+import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
-import type { Expense } from "@/app/(main)/insights/page"
 
-interface Group {
-  id: string
-  name: string
-  description: string | null
-}
+type SplitMethod = "equal" | "amount" | "percent"
 
-interface Member {
-  user_id: string
+type Member = {
   user_name: string
   mobile_number: string
 }
 
-type SplitMode = "equal" | "amount" | "percent"
+type TransactionLite = {
+  id: string
+  description?: string | null
+  amount: number
+  date: string
+} | null
 
-interface SplitExpenseDialogProps {
+interface Props {
   isOpen: boolean
   onClose: () => void
-  group: Group
-  transaction?: Expense | null
+  onCreated?: () => void
+  // If you come from a transaction, we prefill fields and keep original_expense_id
+  transaction: TransactionLite
+  // Optional preselected group id; if null we auto-pick first group the user is in
+  selectedGroupId: string | null
 }
 
-export function SplitExpenseDialog({ isOpen, onClose, group, transaction }: SplitExpenseDialogProps) {
+export default function SplitExpenseDialog(props: Props) {
+  // Keep a named export too for any existing imports in your codebase
+  return <SplitExpenseDialogImpl {...props} />
+}
+
+export function SplitExpenseDialogImpl({ isOpen, onClose, onCreated, transaction, selectedGroupId }: Props) {
   const supabase = createClient()
+
+  // Groups user is a member of
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([])
+  const [groupsLoading, setGroupsLoading] = useState(false)
+
+  // Current selection (we keep only groupId to avoid reading group.id when undefined)
+  const [groupId, setGroupId] = useState<string | null>(null)
+
+  // Members of the selected group (do not expose user_id on client)
   const [members, setMembers] = useState<Member[]>([])
-  const [loading, setLoading] = useState(false)
-  const [submitLoading, setSubmitLoading] = useState(false)
+  const [membersLoading, setMembersLoading] = useState(false)
 
-  const [description, setDescription] = useState(transaction?.description ?? transaction?.category ?? "")
-  const [amount, setAmount] = useState<number>(transaction?.amount ? Number(transaction.amount) : 0)
-  const [date, setDate] = useState<Date>(transaction ? new Date(transaction.date) : new Date())
+  // Who paid and who participates (by mobile number)
+  const [paidByMobile, setPaidByMobile] = useState<string>("")
+  const [selectedMobiles, setSelectedMobiles] = useState<string[]>([])
 
-  const [paidByRef, setPaidByRef] = useState<string>("") // opaque ref from mobile_number
-  const [selected, setSelected] = useState<Record<string, boolean>>({}) // mobile_number -> selected
-  const [mode, setMode] = useState<SplitMode>("equal")
-  const [amounts, setAmounts] = useState<Record<string, number>>({}) // mobile_number -> value
+  // Split config
+  const [method, setMethod] = useState<SplitMethod>("equal")
+  const [amountMap, setAmountMap] = useState<Record<string, number>>({})
 
-  // derive selected mob list
-  const selectedMobiles = useMemo(() => Object.keys(selected).filter((m) => selected[m]), [selected])
+  // Expense fields
+  const [description, setDescription] = useState<string>("")
+  const [amount, setAmount] = useState<number>(0)
+  const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 10))
 
+  // Prefill from transaction safely
+  useEffect(() => {
+    if (!isOpen) return
+    if (transaction) {
+      setDescription(transaction.description || "")
+      setAmount(transaction.amount || 0)
+      // transaction.date expected ISO. Fallback to today if invalid.
+      const d = (() => {
+        try {
+          return new Date(transaction.date)
+        } catch {
+          return new Date()
+        }
+      })()
+      setDate(d.toISOString().slice(0, 10))
+    } else {
+      setDescription("")
+      setAmount(0)
+      setDate(new Date().toISOString().slice(0, 10))
+    }
+  }, [isOpen, transaction])
+
+  // Load groups when opened
+  useEffect(() => {
+    const loadGroups = async () => {
+      if (!isOpen) return
+      setGroupsLoading(true)
+      try {
+        const {
+          data: { user },
+          error: userErr,
+        } = await supabase.auth.getUser()
+        if (userErr) throw userErr
+        if (!user) {
+          setGroups([])
+          setGroupId(null)
+          return
+        }
+
+        // Find groups where the user is a member
+        const { data, error } = await supabase
+          .from("split_group_members")
+          .select("group_id, split_groups!inner(id,name)")
+          .eq("user_id", user.id)
+
+        if (error) throw error
+
+        const map = new Map<string, { id: string; name: string }>()
+        ;(data || []).forEach((row: any) => {
+          if (row.split_groups) {
+            map.set(row.split_groups.id, { id: row.split_groups.id, name: row.split_groups.name })
+          }
+        })
+        const gs = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name))
+        setGroups(gs)
+
+        // Decide which group to use
+        if (gs.length === 0) {
+          setGroupId(null)
+        } else if (selectedGroupId && gs.find((g) => g.id === selectedGroupId)) {
+          setGroupId(selectedGroupId)
+        } else {
+          setGroupId(gs[0].id)
+        }
+      } catch (e: any) {
+        console.error(e)
+        toast.error(e?.message || "Failed to load groups")
+      } finally {
+        setGroupsLoading(false)
+      }
+    }
+
+    loadGroups()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, selectedGroupId])
+
+  // Load members whenever groupId changes
   useEffect(() => {
     const loadMembers = async () => {
-      if (!isOpen) return
-      setLoading(true)
+      if (!isOpen || !groupId) {
+        setMembers([])
+        setPaidByMobile("")
+        setSelectedMobiles([])
+        setAmountMap({})
+        return
+      }
+      setMembersLoading(true)
       try {
         const { data, error } = await supabase
           .from("split_group_members")
-          .select("user_id,user_name,mobile_number")
-          .eq("group_id", group.id)
+          .select("user_name,mobile_number")
+          .eq("group_id", groupId)
+          .order("user_name", { ascending: true })
+
         if (error) throw error
-        const ms: Member[] = (data || []) as any
-        setMembers(ms)
-        // default: everyone selected
-        const initialSel: Record<string, boolean> = {}
-        const initialAmts: Record<string, number> = {}
-        ms.forEach((m) => {
-          initialSel[m.mobile_number] = true
-          initialAmts[m.mobile_number] = 0
-        })
-        setSelected(initialSel)
-        setAmounts(initialAmts)
-        // default paidBy = current user in group if found, else first member
+
+        const list: Member[] = (data || []) as any
+        setMembers(list)
+
+        // Default: everyone selected
+        const mobiles = list.map((m) => m.mobile_number)
+        setSelectedMobiles(mobiles)
+
+        // Default paidBy = current user (by matching their mobile), else first member
         const {
           data: { user },
         } = await supabase.auth.getUser()
-        const me = user ? ms.find((m) => m.user_id === user.id) : undefined
-        setPaidByRef((me?.mobile_number || ms[0]?.mobile_number) ?? "")
-      } catch (e) {
+        let myMobile = ""
+        if (user) {
+          const { data: me, error: meErr } = await supabase
+            .from("user_profiles")
+            .select("mobile_number")
+            .eq("id", user.id)
+            .maybeSingle()
+          if (!meErr && me?.mobile_number) myMobile = me.mobile_number as string
+        }
+        setPaidByMobile(myMobile || mobiles[0] || "")
+
+        // Reset individual amounts
+        setAmountMap({})
+      } catch (e: any) {
         console.error(e)
+        toast.error(e?.message || "Failed to load group members")
       } finally {
-        setLoading(false)
+        setMembersLoading(false)
       }
     }
+
     loadMembers()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, group.id])
+  }, [isOpen, groupId])
 
-  const recalcEqual = () => {
-    const count = selectedMobiles.length
-    if (!amount || amount <= 0 || count === 0) return
-    const share = Math.round((amount / count) * 100) / 100
-    const next: Record<string, number> = { ...amounts }
-    selectedMobiles.forEach((m) => (next[m] = share))
-    setAmounts(next)
+  // Equal split recompute
+  useEffect(() => {
+    if (!isOpen) return
+    if (method !== "equal") return
+    if (amount <= 0) return
+    if (selectedMobiles.length === 0) return
+    const each = Math.round((amount / selectedMobiles.length) * 100) / 100
+    const next: Record<string, number> = {}
+    selectedMobiles.forEach((m) => (next[m] = each))
+    setAmountMap(next)
+  }, [isOpen, method, amount, selectedMobiles])
+
+  const canSubmit = useMemo(() => {
+    if (!groupId) return false
+    if (!description.trim()) return false
+    if (!amount || amount <= 0) return false
+    if (!date) return false
+    if (!paidByMobile) return false
+    if (selectedMobiles.length === 0) return false
+
+    if (method === "amount") {
+      const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
+      return Math.abs(sum - amount) < 0.01
+    }
+    if (method === "percent") {
+      const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
+      return Math.abs(sum - 100) < 0.01
+    }
+    // equal
+    return true
+  }, [groupId, description, amount, date, paidByMobile, selectedMobiles, method, amountMap])
+
+  const computeAmounts = () => {
+    if (method === "equal") return amountMap
+    if (method === "amount") return amountMap
+    // percent
+    const map: Record<string, number> = {}
+    selectedMobiles.forEach((m) => {
+      const pct = amountMap[m] || 0
+      map[m] = Math.round(((amount * pct) / 100) * 100) / 100
+    })
+    return map
   }
 
-  useEffect(() => {
-    if (mode === "equal") recalcEqual()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, amount, JSON.stringify(selected)])
+  const handleToggleMobile = (mobile: string, checked: boolean) => {
+    setSelectedMobiles((prev) => {
+      if (checked) return prev.includes(mobile) ? prev : [...prev, mobile]
+      return prev.filter((m) => m !== mobile)
+    })
+    // When switching back to equal, values will be recomputed by effect
+  }
 
-  const submit = async () => {
+  const handleSubmit = async () => {
+    if (!canSubmit || !groupId) return
     try {
-      if (!description.trim()) return alert("Description is required")
-      if (!amount || amount <= 0) return alert("Amount must be greater than 0")
-      if (!paidByRef) return alert("Please choose who paid")
-
-      setSubmitLoading(true)
-
-      // Build participants map by mobile number
-      const participants: Record<string, number> = {}
-      selectedMobiles.forEach((m) => {
-        const val = Number(amounts[m] || 0)
-        if (val > 0) participants[m] = val
-      })
-
+      const participants = computeAmounts()
       const res = await fetch("/api/split/create-split", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          groupId: group.id,
+          groupId,
           description: description.trim(),
-          total_amount: Number(amount),
-          expense_date: date.toISOString().slice(0, 10),
-          paid_by_mobile: paidByRef,
-          participants,
+          total_amount: amount,
+          expense_date: date,
+          paid_by_mobile: paidByMobile,
+          participants, // { mobile_number: amount }
           original_expense_id: transaction?.id ?? null,
         }),
       })
-      const json = await res.json()
+      const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json?.error || "Failed to create split")
+
+      toast.success("Split created")
       onClose()
+      onCreated?.()
     } catch (e: any) {
-      alert(e?.message || "Failed to create split")
       console.error(e)
-    } finally {
-      setSubmitLoading(false)
+      toast.error(e?.message || "Failed to create split")
     }
   }
 
@@ -148,101 +288,128 @@ export function SplitExpenseDialog({ isOpen, onClose, group, transaction }: Spli
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
-            Split Expense {group?.name ? `• ${group.name}` : ""}
+            {transaction ? "Split This Expense" : "Create a Split"}
           </DialogTitle>
         </DialogHeader>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-10">
-            <Loader2 className="h-5 w-5 animate-spin" />
+        <ScrollArea className="max-h-[70vh] pr-2 space-y-4">
+          {/* Group selector */}
+          <div className="space-y-1">
+            <Label>Group</Label>
+            {groupsLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading groups...
+              </div>
+            ) : groups.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                You are not a member of any group yet. Create a group first to split expenses.
+              </div>
+            ) : (
+              <Select value={groupId ?? undefined} onValueChange={(v) => setGroupId(v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a group" />
+                </SelectTrigger>
+                <SelectContent>
+                  {groups.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
-        ) : (
-          <ScrollArea className="max-h-[70vh] pr-2">
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label>Description</Label>
-                  <Input value={description} onChange={(e) => setDescription(e.target.value)} />
-                </div>
-                <div>
-                  <Label>Amount</Label>
-                  <Input
-                    type="number"
-                    value={Number.isFinite(amount) ? String(amount) : ""}
-                    onChange={(e) => setAmount(Number(e.target.value))}
-                    min={0}
-                    step="0.01"
-                  />
-                </div>
+
+          {/* Expense fields */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>Description</Label>
+              <Input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g., Dinner at Bistro"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Amount (₹)</Label>
+              <Input
+                type="number"
+                inputMode="decimal"
+                value={Number.isFinite(amount) ? amount : 0}
+                onChange={(e) => setAmount(Number.parseFloat(e.target.value) || 0)}
+                min={0}
+                step={0.01}
+                disabled={!!transaction}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Date</Label>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Paid by</Label>
+              <Select
+                value={paidByMobile || undefined}
+                onValueChange={setPaidByMobile}
+                disabled={!groupId || membersLoading || members.length === 0}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={groupId ? "Select payer" : "Select a group first"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {members.map((m) => (
+                    <SelectItem key={m.mobile_number} value={m.mobile_number}>
+                      {m.user_name} ({m.mobile_number})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Split method */}
+          <div className="space-y-2">
+            <Label>Split method</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {(["equal", "amount", "percent"] as SplitMethod[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMethod(m)}
+                  className={`px-3 py-2 rounded-md text-sm border ${
+                    method === m ? "bg-purple-600 text-white border-transparent" : "bg-muted/20"
+                  }`}
+                >
+                  {m === "equal" ? "Equal" : m === "amount" ? "Amounts" : "Percent"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Members selection */}
+          <div className="space-y-2">
+            <Label>Split with</Label>
+            {membersLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading members...
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label>Paid by</Label>
-                  <Select value={paidByRef} onValueChange={setPaidByRef}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select payer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {members.map((m) => (
-                        <SelectItem key={m.mobile_number} value={m.mobile_number}>
-                          {m.user_name} ({m.mobile_number})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Date</Label>
-                  <Input
-                    type="date"
-                    value={date.toISOString().slice(0, 10)}
-                    onChange={(e) => setDate(new Date(e.target.value))}
-                  />
-                </div>
-              </div>
-
-              <Separator />
-
-              <div>
-                <Label>Split method</Label>
-                <div className="flex gap-2 mt-2">
-                  <Button
-                    type="button"
-                    variant={mode === "equal" ? "default" : "outline"}
-                    onClick={() => setMode("equal")}
-                    className={mode === "equal" ? "bg-purple-600 hover:bg-purple-700" : ""}
-                  >
-                    Equal
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={mode === "amount" ? "default" : "outline"}
-                    onClick={() => setMode("amount")}
-                  >
-                    Amount
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={mode === "percent" ? "default" : "outline"}
-                    onClick={() => setMode("percent")}
-                  >
-                    Percent
-                  </Button>
-                </div>
-              </div>
-
+            ) : !groupId ? (
+              <div className="text-sm text-muted-foreground">Select a group first</div>
+            ) : members.length === 0 ? (
+              <div className="text-sm text-muted-foreground">No members in this group</div>
+            ) : (
               <div className="space-y-2">
-                <Label>Select members and set shares</Label>
                 {members.map((m) => {
-                  const checked = !!selected[m.mobile_number]
+                  const checked = selectedMobiles.includes(m.mobile_number)
                   return (
                     <div key={m.mobile_number} className="flex items-center justify-between p-3 rounded-md bg-muted/20">
                       <div className="flex items-center gap-2">
                         <Checkbox
-                          checked={checked}
-                          onCheckedChange={(v) => setSelected((prev) => ({ ...prev, [m.mobile_number]: !!v }))}
                           id={`sel-${m.mobile_number}`}
+                          checked={checked}
+                          onCheckedChange={(v) => handleToggleMobile(m.mobile_number, !!v)}
                         />
                         <label htmlFor={`sel-${m.mobile_number}`} className="text-sm">
                           {m.user_name} <span className="text-xs text-muted-foreground">({m.mobile_number})</span>
@@ -250,16 +417,19 @@ export function SplitExpenseDialog({ isOpen, onClose, group, transaction }: Spli
                       </div>
 
                       <div className="w-32">
-                        {mode === "percent" ? (
+                        {method === "percent" ? (
                           <div className="flex items-center gap-1">
                             <Input
                               type="number"
                               min={0}
                               max={100}
-                              step="0.01"
-                              value={amounts[m.mobile_number] ?? 0}
+                              step={0.01}
+                              value={amountMap[m.mobile_number] ?? 0}
                               onChange={(e) =>
-                                setAmounts((prev) => ({ ...prev, [m.mobile_number]: Number(e.target.value) }))
+                                setAmountMap((prev) => ({
+                                  ...prev,
+                                  [m.mobile_number]: Number.parseFloat(e.target.value) || 0,
+                                }))
                               }
                             />
                             <span className="text-xs text-muted-foreground">%</span>
@@ -268,10 +438,13 @@ export function SplitExpenseDialog({ isOpen, onClose, group, transaction }: Spli
                           <Input
                             type="number"
                             min={0}
-                            step="0.01"
-                            value={amounts[m.mobile_number] ?? 0}
+                            step={0.01}
+                            value={amountMap[m.mobile_number] ?? 0}
                             onChange={(e) =>
-                              setAmounts((prev) => ({ ...prev, [m.mobile_number]: Number(e.target.value) }))
+                              setAmountMap((prev) => ({
+                                ...prev,
+                                [m.mobile_number]: Number.parseFloat(e.target.value) || 0,
+                              }))
                             }
                           />
                         )}
@@ -280,22 +453,19 @@ export function SplitExpenseDialog({ isOpen, onClose, group, transaction }: Spli
                   )
                 })}
               </div>
+            )}
+          </div>
 
-              {mode === "percent" && (
-                <p className="text-xs text-muted-foreground">
-                  Percent is interpreted over the total amount. Participants with 0% are ignored.
-                </p>
-              )}
-            </div>
-          </ScrollArea>
-        )}
+          {method === "amount" && <p className="text-xs text-muted-foreground">Sum of amounts must equal the total.</p>}
+          {method === "percent" && <p className="text-xs text-muted-foreground">Sum of percentages must be 100%.</p>}
+        </ScrollArea>
 
         <div className="flex gap-2 pt-3 border-t">
           <Button variant="outline" onClick={onClose} className="flex-1 bg-transparent">
             Cancel
           </Button>
-          <Button onClick={submit} disabled={submitLoading} className="flex-1 bg-purple-600 hover:bg-purple-700">
-            {submitLoading ? "Saving..." : "Save Split"}
+          <Button onClick={handleSubmit} disabled={!canSubmit} className="flex-1 bg-purple-600 hover:bg-purple-700">
+            Save Split
           </Button>
         </div>
       </DialogContent>
