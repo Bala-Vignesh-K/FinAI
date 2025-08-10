@@ -40,52 +40,52 @@ export async function POST(req: Request) {
     if (!requesterMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
     // Resolve mobiles -> users
-    const mobiles = Object.keys(participants)
-    if (mobiles.length === 0) return NextResponse.json({ error: "No participants" }, { status: 400 })
-
+    const mobiles = [...new Set([paid_by_mobile, ...Object.keys(participants)])]
     const { data: users, error: usersErr } = await admin
       .from("user_profiles")
       .select("id,full_name,mobile_number")
-      .in("mobile_number", [...new Set([paid_by_mobile, ...mobiles])])
+      .in("mobile_number", mobiles)
     if (usersErr) throw usersErr
 
     const byMobile = new Map(users.map((u) => [u.mobile_number, u]))
     const paidBy = byMobile.get(paid_by_mobile)
     if (!paidBy) return NextResponse.json({ error: "Payer not found" }, { status: 400 })
 
-    // Insert split_expenses
+    // Insert split_expenses using schema in provided screenshots
     const { data: exp, error: expErr } = await admin
       .from("split_expenses")
       .insert({
         group_id: groupId,
+        original_expense_id,
         description,
         total_amount,
-        expense_date,
-        paid_by_user_id: paidBy.id,
+        paid_by: paidBy.id,
         paid_by_name: paidBy.full_name,
-        original_expense_id,
+        expense_date,
+        created_by: user.id,
       })
       .select("id")
       .single()
     if (expErr) throw expErr
 
-    // Prepare participants: positive amount = owes, 0 for payer (we track owes only)
-    const rows = mobiles
-      .map((m) => {
-        const u = byMobile.get(m)
+    const rows = Object.entries(participants)
+      .map(([mobile, amount]) => {
+        const u = byMobile.get(mobile)
+        if (!u || Number(amount) <= 0) return null
         return {
           split_expense_id: exp.id,
-          user_id: u?.id,
-          user_name: u?.full_name,
-          amount_owed: Number(participants[m] || 0),
+          user_id: u.id,
+          user_name: u.full_name,
+          amount_owed: Number(amount),
           is_settled: false,
         }
       })
-      .filter((r) => !!r.user_id)
+      .filter(Boolean) as any[]
 
-    // Ensure we don't include payer here; if included with 0 we keep it harmless
-    const { error: partErr } = await admin.from("split_expense_participants").insert(rows)
-    if (partErr) throw partErr
+    if (rows.length) {
+      const { error: partErr } = await admin.from("split_expense_participants").insert(rows)
+      if (partErr) throw partErr
+    }
 
     return NextResponse.json({ ok: true, id: exp.id })
   } catch (e: any) {

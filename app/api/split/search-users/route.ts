@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
-import { createClient as createServerClient } from "@/lib/supabase/server"
+import { createClient as serverClient } from "@/lib/supabase/server"
 import { createClient } from "@supabase/supabase-js"
+import crypto from "crypto"
+
+function signRef(id: string) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const sig = crypto.createHmac("sha256", key).update(id).digest("hex").slice(0, 16)
+  return `${Buffer.from(id).toString("base64url")}.${sig}`
+}
 
 export async function GET(req: Request) {
   try {
@@ -9,31 +15,28 @@ export async function GET(req: Request) {
     const q = searchParams.get("q")?.trim()
     if (!q) return NextResponse.json({ users: [] })
 
-    // Verify requester is authenticated
-    const cookieStore = cookies()
-    const supa = createServerClient(cookieStore)
+    // Auth check
+    const supaServer = serverClient()
     const {
       data: { user },
-    } = await supa.auth.getUser()
+    } = await supaServer.auth.getUser()
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-    // Admin client for directory-like search (returns only public fields)
+    // Admin search with ILIKE
     const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
     const { data, error } = await admin
       .from("user_profiles")
-      .select("full_name,mobile_number")
+      .select("id,full_name,mobile_number")
       .ilike("mobile_number", `%${q}%`)
-      .limit(10)
+      .limit(25)
     if (error) throw error
 
-    // Optional: exclude self from list by comparing mobile
-    let users = data || []
-    if (users.length > 0) {
-      const { data: me } = await admin.from("user_profiles").select("mobile_number").eq("id", user.id).single()
-      if (me?.mobile_number) {
-        users = users.filter((u) => u.mobile_number !== me.mobile_number)
-      }
-    }
+    // Expose only name, mobile, and a signed opaque ref (not raw user_id)
+    const users = (data || []).map((u) => ({
+      full_name: u.full_name,
+      mobile_number: u.mobile_number,
+      ref: signRef(u.id),
+    }))
 
     return NextResponse.json({ users })
   } catch (e: any) {

@@ -3,14 +3,15 @@
 import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Plus, Users, ChevronRight, Loader2, UserPlus } from "lucide-react"
+import { Users, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
 import { CreateGroupDialog } from "@/components/main/create-group-dialog"
+import { Suspense } from "react"
+import { CreateGroupClient } from "./split-client"
 
 interface Group {
   id: string
@@ -29,8 +30,37 @@ interface RecentSplit {
   group_name: string
 }
 
-export default function SplitPage() {
-  const [groups, setGroups] = useState<Group[]>([])
+export const dynamic = "force-dynamic"
+
+async function getGroups() {
+  const supa = createClient()
+  const {
+    data: { user },
+  } = await supa.auth.getUser()
+  if (!user) return []
+  const { data, error } = await supa
+    .from("split_group_members")
+    .select("group_id, split_groups!inner(id,name,description)")
+    .eq("user_id", user.id)
+  if (error) {
+    console.error(error)
+    return []
+  }
+  const uniq: Record<string, { id: string; name: string; description: string | null }> = {}
+  ;(data || []).forEach((row: any) => {
+    if (row.split_groups) {
+      uniq[row.split_groups.id] = {
+        id: row.split_groups.id,
+        name: row.split_groups.name,
+        description: row.split_groups.description ?? null,
+      }
+    }
+  })
+  return Object.values(uniq)
+}
+
+export default async function SplitPage() {
+  const groups = await getGroups()
   const [recentSplits, setRecentSplits] = useState<RecentSplit[]>([])
   const [loading, setLoading] = useState(true)
   const [totalBalance, setTotalBalance] = useState(0)
@@ -48,56 +78,29 @@ export default function SplitPage() {
       } = await supabase.auth.getUser()
       if (!user) return
 
-      // All groups where current user is a member
-      const { data: groupMembers, error: gmErr } = await supabase
-        .from("split_group_members")
-        .select("group_id")
-        .eq("user_id", user.id)
-      if (gmErr) throw gmErr
-      const groupIds = (groupMembers || []).map((m: any) => m.group_id)
-      if (groupIds.length === 0) {
-        setGroups([])
-        setRecentSplits([])
-        setTotalBalance(0)
-        return
-      }
-
-      const { data: groupsData, error: groupsError } = await supabase
-        .from("split_groups")
-        .select("id,name,description")
-        .in("id", groupIds)
-        .order("name")
-      if (groupsError) throw groupsError
-
-      // member counts
-      const { data: allMembers, error: countErr } = await supabase
-        .from("split_group_members")
-        .select("group_id")
-        .in("group_id", groupIds)
-      if (countErr) throw countErr
-      const memberCountMap = new Map<string, number>()
-      ;(allMembers || []).forEach((m: any) => {
-        memberCountMap.set(m.group_id, (memberCountMap.get(m.group_id) || 0) + 1)
-      })
-
-      // totals per group
-      const { data: groupTotals, error: totalsErr } = await supabase
+      // Recent splits from these groups
+      const { data: splits, error: splitsErr } = await supabase
         .from("split_expenses")
-        .select("group_id,total_amount")
-        .in("group_id", groupIds)
-      if (totalsErr) throw totalsErr
-      const totalMap = new Map<string, number>()
-      ;(groupTotals || []).forEach((r: any) => {
-        totalMap.set(r.group_id, (totalMap.get(r.group_id) || 0) + (r.total_amount || 0))
-      })
+        .select("id,description,total_amount,paid_by_name,expense_date,group_id")
+        .in(
+          "group_id",
+          groups.map((g) => g.id),
+        )
+        .order("created_at", { ascending: false })
+        .limit(10)
+      if (splitsErr) throw splitsErr
 
-      setGroups(
-        (groupsData || []).map((g: any) => ({
-          id: g.id,
-          name: g.name,
-          description: g.description,
-          member_count: memberCountMap.get(g.id) || 0,
-          total_expenses: totalMap.get(g.id) || 0,
+      // Map group id to name
+      const groupNameMap = new Map<string, string>()
+      groups.forEach((g) => groupNameMap.set(g.id, g.name))
+      setRecentSplits(
+        (splits || []).map((s: any) => ({
+          id: s.id,
+          description: s.description,
+          total_amount: s.total_amount,
+          paid_by_name: s.paid_by_name,
+          expense_date: s.expense_date,
+          group_name: groupNameMap.get(s.group_id) || "Group",
         })),
       )
 
@@ -111,35 +114,12 @@ export default function SplitPage() {
         return acc + (p.is_settled ? 0 : Number(p.amount_owed || 0))
       }, 0)
       setTotalBalance(balance)
-
-      // Recent splits from these groups
-      const { data: splits, error: splitsErr } = await supabase
-        .from("split_expenses")
-        .select("id,description,total_amount,paid_by_name,expense_date,group_id")
-        .in("group_id", groupIds)
-        .order("created_at", { ascending: false })
-        .limit(10)
-      if (splitsErr) throw splitsErr
-
-      // Map group id to name
-      const groupNameMap = new Map<string, string>()
-      ;(groupsData || []).forEach((g: any) => groupNameMap.set(g.id, g.name))
-      setRecentSplits(
-        (splits || []).map((s: any) => ({
-          id: s.id,
-          description: s.description,
-          total_amount: s.total_amount,
-          paid_by_name: s.paid_by_name,
-          expense_date: s.expense_date,
-          group_name: groupNameMap.get(s.group_id) || "Group",
-        })),
-      )
     } catch (err: any) {
       toast.error(err?.message || "Failed to load split data")
     } finally {
       setLoading(false)
     }
-  }, [supabase])
+  }, [supabase, groups])
 
   useEffect(() => {
     fetchData()
@@ -172,22 +152,45 @@ export default function SplitPage() {
 
   return (
     <>
-      <div className="container mx-auto p-2 sm:p-4 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold">Split Expenses</h1>
-            <p className="text-sm text-muted-foreground">Manage shared expenses with friends and family</p>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={() => setIsCreateGroupOpen(true)} variant="outline" className="flex items-center gap-2">
-              <UserPlus className="h-4 w-4" />
-              Create Group
-            </Button>
-            <Button onClick={() => setIsCreateSplitOpen(true)} className="bg-purple-600 hover:bg-purple-700">
-              <Plus className="mr-2 h-4 w-4" />
-              Add Split
-            </Button>
-          </div>
+      <main className="p-4 max-w-3xl mx-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-xl font-semibold flex items-center gap-2">
+            <Users className="h-5 w-5" />
+            Split
+          </h1>
+          {/* Client button opens CreateGroupDialog */}
+          <Suspense>
+            <CreateGroupClient />
+          </Suspense>
+        </div>
+
+        <div className="space-y-3">
+          {groups.length === 0 ? (
+            <Card className="bg-muted/20">
+              <CardHeader>
+                <CardTitle>No groups yet</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">Create a group to start splitting expenses.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            groups.map((g) => (
+              <Card key={g.id} className="bg-card">
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <span>{g.name}</span>
+                    <Button asChild variant="outline">
+                      <a href={`/split/group/${g.id}`}>Open</a>
+                    </Button>
+                  </CardTitle>
+                </CardHeader>
+                {g.description ? (
+                  <CardContent className="text-sm text-muted-foreground">{g.description}</CardContent>
+                ) : null}
+              </Card>
+            ))
+          )}
         </div>
 
         <Card>
@@ -201,49 +204,6 @@ export default function SplitPage() {
                 {totalBalance >= 0 ? "You are owed" : "You owe"} across all groups
               </p>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-purple-500" />
-              Your Groups
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {groups.length > 0 ? (
-              <div className="space-y-3">
-                {groups.map((group) => (
-                  <div
-                    key={group.id}
-                    onClick={() => handleGroupClick(group.id)}
-                    className="flex items-center justify-between p-4 bg-muted/20 hover:bg-muted/40 rounded-lg cursor-pointer transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback className="bg-purple-500/20 text-purple-600">
-                          {getInitials(group.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">{group.name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {group.member_count} members • ₹{group.total_expenses.toLocaleString("en-IN")} total
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                <p>No groups yet</p>
-                <p className="text-sm">Create your first group to get started</p>
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -284,7 +244,7 @@ export default function SplitPage() {
             )}
           </CardContent>
         </Card>
-      </div>
+      </main>
 
       <SplitExpenseDialog
         isOpen={isCreateSplitOpen}

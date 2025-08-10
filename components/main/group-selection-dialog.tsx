@@ -1,20 +1,18 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Plus, Users, ChevronRight } from 'lucide-react'
+import { Users, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { toast } from "sonner"
 import type { Expense } from "@/app/(main)/insights/page"
 import { SplitExpenseDialog } from "./split-expense-dialog"
 
 interface Group {
   id: string
   name: string
-  description: string
-  member_count: number
+  description: string | null
 }
 
 interface GroupSelectionDialogProps {
@@ -27,63 +25,43 @@ export function GroupSelectionDialog({ isOpen, onClose, transaction }: GroupSele
   const [groups, setGroups] = useState<Group[]>([])
   const [loading, setLoading] = useState(false)
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null)
-  const [isSplitDialogOpen, setIsSplitDialogOpen] = useState(false)
-
   const supabase = createClient()
 
-  const fetchGroups = async () => {
-    setLoading(true)
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-
-      const { data, error } = await supabase
-        .from("split_groups")
-        .select(`
-          id,
-          name,
-          description,
-          split_group_members!inner(count)
-        `)
-        .order("name")
-
-      if (error) throw error
-
-      const formattedGroups = data.map(group => ({
-        id: group.id,
-        name: group.name,
-        description: group.description,
-        member_count: group.split_group_members?.length || 0
-      }))
-
-      setGroups(formattedGroups)
-    } catch (error) {
-      console.error("Error fetching groups:", error)
-      toast.error("Failed to load groups")
-    } finally {
-      setLoading(false)
-    }
-  }
-
   useEffect(() => {
-    if (isOpen) {
-      fetchGroups()
+    const load = async () => {
+      if (!isOpen) return
+      setLoading(true)
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user) return
+        // groups where current user is a member
+        const { data, error } = await supabase
+          .from("split_group_members")
+          .select("group_id, split_groups!inner(id,name,description)")
+          .eq("user_id", user.id)
+        if (error) throw error
+        const uniq: Record<string, Group> = {}
+        ;(data || []).forEach((row: any) => {
+          if (row.split_groups) {
+            uniq[row.split_groups.id] = {
+              id: row.split_groups.id,
+              name: row.split_groups.name,
+              description: row.split_groups.description ?? null,
+            }
+          }
+        })
+        setGroups(Object.values(uniq))
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setLoading(false)
+      }
     }
+    load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen])
-
-  const handleGroupSelect = (group: Group) => {
-    setSelectedGroup(group)
-    setIsSplitDialogOpen(true)
-    onClose()
-  }
-
-  const handleCreateNewGroup = () => {
-    // For now, we'll just show the split dialog without a group
-    // In a full implementation, you'd want a create group dialog first
-    setSelectedGroup(null)
-    setIsSplitDialogOpen(true)
-    onClose()
-  }
 
   return (
     <>
@@ -92,61 +70,48 @@ export function GroupSelectionDialog({ isOpen, onClose, transaction }: GroupSele
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
-              Select Group to Split With
+              Select Group
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <Button
-              onClick={handleCreateNewGroup}
-              className="w-full bg-green-600 hover:bg-green-700 text-white justify-start"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Create New Split
-            </Button>
-
-            {loading ? (
-              <div className="text-center py-8 text-muted-foreground">
-                Loading groups...
-              </div>
-            ) : groups.length > 0 ? (
-              <ScrollArea className="max-h-60">
-                <div className="space-y-2">
-                  {groups.map((group) => (
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : (
+            <ScrollArea className="max-h-[50vh] pr-2">
+              <div className="space-y-2">
+                {groups.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No groups found. Create one from the Split tab.</p>
+                ) : (
+                  groups.map((g) => (
                     <Button
-                      key={group.id}
-                      variant="ghost"
-                      onClick={() => handleGroupSelect(group)}
-                      className="w-full justify-between p-4 h-auto bg-muted/20 hover:bg-muted/40"
+                      key={g.id}
+                      variant="outline"
+                      className="w-full justify-start bg-transparent"
+                      onClick={() => setSelectedGroup(g)}
                     >
-                      <div className="text-left">
-                        <p className="font-medium">{group.name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {group.member_count} members
-                        </p>
-                      </div>
-                      <ChevronRight className="h-4 w-4" />
+                      <span className="font-medium">{g.name}</span>
+                      {g.description ? (
+                        <span className="ml-2 text-xs text-muted-foreground">• {g.description}</span>
+                      ) : null}
                     </Button>
-                  ))}
-                </div>
-              </ScrollArea>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                <p>No groups found</p>
-                <p className="text-sm">Create your first group to start splitting expenses</p>
+                  ))
+                )}
               </div>
-            )}
-          </div>
+            </ScrollArea>
+          )}
         </DialogContent>
       </Dialog>
 
-      <SplitExpenseDialog
-        isOpen={isSplitDialogOpen}
-        onClose={() => setIsSplitDialogOpen(false)}
-        transaction={transaction}
-        selectedGroup={selectedGroup}
-      />
+      {selectedGroup && transaction && (
+        <SplitExpenseDialog
+          isOpen={!!selectedGroup}
+          onClose={() => setSelectedGroup(null)}
+          group={selectedGroup}
+          transaction={transaction}
+        />
+      )}
     </>
   )
 }
