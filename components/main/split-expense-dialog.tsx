@@ -27,7 +27,7 @@ type TransactionLite = {
   date: string
 } | null
 
-interface Props {
+interface SplitExpenseDialogProps {
   isOpen: boolean
   onClose: () => void
   onCreated?: () => void
@@ -37,12 +37,13 @@ interface Props {
   selectedGroupId: string | null
 }
 
-export default function SplitExpenseDialog(props: Props) {
-  // Keep a named export too for any existing imports in your codebase
-  return <SplitExpenseDialogImpl {...props} />
-}
-
-export function SplitExpenseDialogImpl({ isOpen, onClose, onCreated, transaction, selectedGroupId }: Props) {
+export function SplitExpenseDialog({
+  isOpen,
+  onClose,
+  onCreated,
+  transaction,
+  selectedGroupId,
+}: SplitExpenseDialogProps) {
   const supabase = createClient()
 
   // Groups user is a member of
@@ -142,7 +143,6 @@ export function SplitExpenseDialogImpl({ isOpen, onClose, onCreated, transaction
     }
 
     loadGroups()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, selectedGroupId])
 
   // Load members whenever groupId changes
@@ -198,7 +198,6 @@ export function SplitExpenseDialogImpl({ isOpen, onClose, onCreated, transaction
     }
 
     loadMembers()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, groupId])
 
   // Equal split recompute
