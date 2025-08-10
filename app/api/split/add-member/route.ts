@@ -1,55 +1,68 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
-import { createClient } from "@supabase/supabase-js"
+import { createClient as createAdminClient } from "@supabase/supabase-js"
+import { createClient as createServerSupabase } from "@/lib/supabase/server"
 
-const supabaseUrl = process.env.SUPABASE_URL as string
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string
-const admin = createClient(supabaseUrl, serviceKey)
-
+// Body: { groupId: string, mobile_number: string }
+// - Authenticates requester
+// - Resolves mobile_number -> user_id, full_name via admin client (server-side only)
+// - Inserts row into split_group_members (group_id, user_id, user_name, mobile_number, added_by)
 export async function POST(req: Request) {
   try {
-    const body = await req.json()
-    const groupId: string = body?.groupId
-    const mobile_number: string = (body?.mobile_number || "").trim()
-    if (!groupId || !mobile_number)
-      return NextResponse.json({ error: "groupId and mobile_number required" }, { status: 400 })
+    const supabase = createServerSupabase()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-    // Auth
-    const accessToken =
-      cookies().get("sb-access-token")?.value ||
-      cookies().get("supabase-auth-token")?.value ||
-      cookies().get("sb-access-token.0")?.value ||
-      ""
-    if (!accessToken) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const { data: auth, error: authErr } = await admin.auth.getUser(accessToken)
-    if (authErr || !auth?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const currentUserId = auth.user.id
+    const { groupId, mobile_number } = (await req.json()) as {
+      groupId?: string
+      mobile_number?: string
+    }
 
-    // Resolve user by mobile
-    const { data: userProfile, error: uErr } = await admin
+    if (!groupId || !mobile_number) {
+      return NextResponse.json({ error: "Missing groupId or mobile_number" }, { status: 400 })
+    }
+
+    const admin = createAdminClient(process.env.SUPABASE_URL as string, process.env.SUPABASE_SERVICE_ROLE_KEY as string)
+
+    // Find the target user by mobile number
+    const { data: profile, error: profileErr } = await admin
       .from("user_profiles")
-      .select("id,full_name,mobile_number")
+      .select("id, full_name, mobile_number")
       .eq("mobile_number", mobile_number)
       .single()
-    if (uErr || !userProfile) return NextResponse.json({ error: "User not found" }, { status: 404 })
 
-    // Check if already member
-    const { data: existing } = await admin
+    if (profileErr || !profile) {
+      return NextResponse.json({ error: "User not found for given mobile number" }, { status: 404 })
+    }
+
+    // Prevent duplicates
+    const { data: existing, error: existsErr } = await admin
       .from("split_group_members")
       .select("id")
       .eq("group_id", groupId)
-      .eq("user_id", userProfile.id)
+      .eq("user_id", profile.id)
       .maybeSingle()
-    if (existing) return NextResponse.json({ ok: true, already: true }, { status: 200 })
+
+    if (existsErr) {
+      return NextResponse.json({ error: existsErr.message }, { status: 500 })
+    }
+    if (existing) {
+      return NextResponse.json({ ok: true, message: "Already a member" }, { status: 200 })
+    }
 
     const { error: insertErr } = await admin.from("split_group_members").insert({
       group_id: groupId,
-      user_id: userProfile.id,
-      user_name: userProfile.full_name,
-      mobile_number: userProfile.mobile_number,
-      added_by: currentUserId,
+      user_id: profile.id,
+      user_name: profile.full_name,
+      mobile_number: profile.mobile_number,
+      added_by: user.id,
+      joined_at: new Date().toISOString(),
     })
-    if (insertErr) throw insertErr
+
+    if (insertErr) {
+      return NextResponse.json({ error: insertErr.message }, { status: 500 })
+    }
 
     return NextResponse.json({ ok: true }, { status: 200 })
   } catch (e: any) {
