@@ -62,6 +62,7 @@ export async function POST(req: Request) {
     })
 
     if (insertErr) {
+      console.error("Add member insert error:", insertErr)
       // Handle FK constraint violation gracefully
       if (insertErr.code === "23503" && insertErr.message.includes("user_id_fkey")) {
         return NextResponse.json({ error: "User account not found in system" }, { status: 404 })
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true }, { status: 200 })
   } catch (e: any) {
+    console.error("Add member error:", e)
     return NextResponse.json({ error: e?.message || "Failed to add member" }, { status: 500 })
   }
 }
