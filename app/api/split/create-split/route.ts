@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
         total_amount,
         expense_date,
         paid_by: paidByUser.user_id,
+        paid_by_name: paidByUser.full_name,
         created_by: user.id,
         original_expense_id,
       })
@@ -73,8 +74,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create expense" }, { status: 500 })
     }
 
-    // Create split shares for each participant
-    const shares = []
+    // Create split expense participants for each participant
+    const participantRows = []
     for (const [mobile_number, amount] of Object.entries(participants)) {
       if (typeof amount !== "number" || amount <= 0) continue
 
@@ -90,28 +91,29 @@ export async function POST(request: NextRequest) {
         continue
       }
 
-      shares.push({
-        expense_id: expense.id,
+      participantRows.push({
+        split_expense_id: expense.id,
         user_id: participant.user_id,
-        amount,
+        user_name: participant.full_name,
+        amount_owed: amount,
         is_settled: participant.user_id === paidByUser.user_id, // Auto-settle for the person who paid
       })
     }
 
-    if (shares.length === 0) {
-      // Clean up the expense if no valid shares
+    if (participantRows.length === 0) {
+      // Clean up the expense if no valid participants
       await supabase.from("split_expenses").delete().eq("id", expense.id)
       return NextResponse.json({ error: "No valid participants found" }, { status: 400 })
     }
 
-    // Insert all shares
-    const { error: sharesError } = await supabase.from("split_shares").insert(shares)
+    // Insert all participant rows
+    const { error: participantsError } = await supabase.from("split_expense_participants").insert(participantRows)
 
-    if (sharesError) {
-      console.error("Shares creation error:", sharesError)
-      // Clean up the expense if shares insertion fails
+    if (participantsError) {
+      console.error("Participants creation error:", participantsError)
+      // Clean up the expense if participants insertion fails
       await supabase.from("split_expenses").delete().eq("id", expense.id)
-      return NextResponse.json({ error: "Failed to create split shares" }, { status: 500 })
+      return NextResponse.json({ error: "Failed to create split participants" }, { status: 500 })
     }
 
     return NextResponse.json({
@@ -120,7 +122,7 @@ export async function POST(request: NextRequest) {
         id: expense.id,
         description: expense.description,
         total_amount: expense.total_amount,
-        participants: shares.length,
+        participants: participantRows.length,
       },
     })
   } catch (error) {
