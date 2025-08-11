@@ -35,10 +35,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "You are not a member of this group" }, { status: 403 })
     }
 
-    // Get the payer's user_id and name from mobile number
+    // Get the payer's user_id and name from mobile number - use user_id not id
     const { data: payerProfile, error: payerError } = await supabase
       .from("user_profiles")
-      .select("id, full_name")
+      .select("user_id, full_name")
       .eq("mobile_number", paid_by_mobile)
       .single()
 
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Payer not found" }, { status: 400 })
     }
 
-    // Create the expense
+    // Create the expense - use user_id for paid_by field
     const { data: expense, error: expenseError } = await supabase
       .from("split_expenses")
       .insert({
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
         description,
         total_amount,
         expense_date,
-        paid_by: payerProfile.id,
+        paid_by: payerProfile.user_id, // Use user_id instead of id
         paid_by_name: payerProfile.full_name,
         original_expense_id: original_expense_id,
       })
@@ -69,10 +69,10 @@ export async function POST(request: NextRequest) {
     // Create participants
     const participantRecords = []
     for (const [mobile_number, amount_owed] of Object.entries(participants)) {
-      // Get user details for this mobile number
+      // Get user details for this mobile number - use user_id not id
       const { data: userProfile, error: userError } = await supabase
         .from("user_profiles")
-        .select("id, full_name")
+        .select("user_id, full_name")
         .eq("mobile_number", mobile_number)
         .single()
 
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
 
       participantRecords.push({
         split_expense_id: expense.id,
-        user_id: userProfile.id,
+        user_id: userProfile.user_id, // Use user_id instead of id
         user_name: userProfile.full_name,
         amount_owed: Number(amount_owed),
         is_settled: false,
