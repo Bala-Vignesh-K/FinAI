@@ -1,74 +1,67 @@
-import { NextResponse } from "next/server"
-import { createClient as createAdminClient } from "@supabase/supabase-js"
-import { createClient as createServerSupabase } from "@/lib/supabase/server"
+import { type NextRequest, NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
+import { createClient as createServiceClient } from "@supabase/supabase-js"
 
-// Body: { groupId: string, mobile_number: string }
-// - Authenticates requester
-// - Resolves mobile_number -> user_id, full_name via admin client (server-side only)
-// - Inserts row into split_group_members (group_id, user_id, user_name, mobile_number, added_by)
-export async function POST(req: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const supabase = createServerSupabase()
+    const { groupId, memberMobiles } = await request.json()
+
+    const supabase = createClient()
+
+    // Get current user
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-    const { groupId, mobile_number } = (await req.json()) as {
-      groupId?: string
-      mobile_number?: string
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    if (!groupId || !mobile_number) {
-      return NextResponse.json({ error: "Missing groupId or mobile_number" }, { status: 400 })
-    }
+    // Create service role client for database operations
+    const serviceClient = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    )
 
-    const admin = createAdminClient(process.env.SUPABASE_URL as string, process.env.SUPABASE_SERVICE_ROLE_KEY as string)
-
-    // Find the target user by mobile number
-    const { data: profile, error: profileErr } = await admin
+    // Get user profiles for selected mobile numbers
+    const { data: selectedUsers, error: usersError } = await serviceClient
       .from("user_profiles")
       .select("id, full_name, mobile_number")
-      .eq("mobile_number", mobile_number)
-      .single()
+      .in("mobile_number", memberMobiles)
 
-    if (profileErr || !profile) {
-      return NextResponse.json({ error: "User not found for given mobile number" }, { status: 404 })
+    if (usersError) {
+      console.error("Users fetch error:", usersError)
+      return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 })
     }
 
-    // Prevent duplicates
-    const { data: existing, error: existsErr } = await admin
-      .from("split_group_members")
-      .select("id")
-      .eq("group_id", groupId)
-      .eq("user_id", profile.id)
-      .maybeSingle()
-
-    if (existsErr) {
-      return NextResponse.json({ error: existsErr.message }, { status: 500 })
-    }
-    if (existing) {
-      return NextResponse.json({ ok: true, message: "Already a member" }, { status: 200 })
+    if (!selectedUsers || selectedUsers.length === 0) {
+      return NextResponse.json({ error: "No users found" }, { status: 404 })
     }
 
-    // Insert the member
-    const { error: insertErr } = await admin.from("split_group_members").insert({
+    // Prepare members array
+    const members = selectedUsers.map((selectedUser) => ({
       group_id: groupId,
-      user_id: profile.id,
-      user_name: profile.full_name,
-      mobile_number: profile.mobile_number,
+      user_id: selectedUser.id,
+      user_name: selectedUser.full_name,
+      mobile_number: selectedUser.mobile_number,
       added_by: user.id,
       joined_at: new Date().toISOString(),
-    })
+    }))
 
-    if (insertErr) {
-      console.error("Add member insert error:", insertErr)
-      return NextResponse.json({ error: insertErr.message }, { status: 500 })
+    // Insert members
+    const { error: membersError } = await serviceClient.from("split_group_members").insert(members)
+
+    if (membersError) {
+      console.error("Members insert error:", membersError)
+      return NextResponse.json({ error: "Failed to add members" }, { status: 500 })
     }
 
-    return NextResponse.json({ ok: true }, { status: 200 })
-  } catch (e: any) {
-    console.error("Add member error:", e)
-    return NextResponse.json({ error: e?.message || "Failed to add member" }, { status: 500 })
+    return NextResponse.json({
+      success: true,
+      message: `Added ${selectedUsers.length} member(s) to group`,
+    })
+  } catch (error) {
+    console.error("Add member error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

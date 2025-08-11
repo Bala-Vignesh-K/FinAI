@@ -1,98 +1,106 @@
-import { NextResponse } from "next/server"
-import { createClient as createAdmin } from "@supabase/supabase-js"
-import { createClient as createServerSupabase } from "@/lib/supabase/server"
+import { type NextRequest, NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
+import { createClient as createServiceClient } from "@supabase/supabase-js"
 
-export async function POST(req: Request) {
+export async function POST(request: NextRequest) {
   try {
-    // Authenticate request
-    const supa = createServerSupabase()
+    const { name, description, memberMobiles } = await request.json()
+
+    const supabase = createClient()
+
+    // Get current user
     const {
       data: { user },
-      error: authErr,
-    } = await supa.auth.getUser()
-    if (authErr || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      error: authError,
+    } = await supabase.auth.getUser()
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
 
-    // Parse body
-    const body = await req.json().catch(() => ({}))
-    const name = typeof body?.name === "string" ? body.name.trim() : ""
-    const description =
-      typeof body?.description === "string" && body.description.trim().length > 0 ? body.description.trim() : null
-    const memberMobiles = Array.isArray(body?.memberMobiles)
-      ? body.memberMobiles.filter(Boolean).map((m: string) => m.trim())
-      : []
+    // Create service role client for database operations
+    const serviceClient = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    )
 
-    if (!name) return NextResponse.json({ error: "Group name is required" }, { status: 400 })
-
-    const admin = createAdmin(process.env.SUPABASE_URL as string, process.env.SUPABASE_SERVICE_ROLE_KEY as string)
-
-    // Create group
-    const { data: group, error: gErr } = await admin
-      .from("split_groups")
-      .insert({ name, description, created_by: user.id })
-      .select("id")
-      .single()
-    if (gErr) throw gErr
-    const groupId = group.id as string
-
-    // Fetch creator profile
-    const { data: creatorProfile } = await admin
+    // Get creator's profile
+    const { data: creatorProfile } = await serviceClient
       .from("user_profiles")
       .select("id, full_name, mobile_number")
       .eq("id", user.id)
       .limit(1)
       .maybeSingle()
 
-    const creatorName = creatorProfile?.full_name ?? "Member"
-    const creatorMobile = creatorProfile?.mobile_number ?? null
+    // Create the group
+    const { data: group, error: groupError } = await serviceClient
+      .from("split_groups")
+      .insert({
+        name,
+        description,
+        created_by: user.id,
+      })
+      .select()
+      .single()
 
-    // Build members to insert - start with creator
-    const membersToInsert = [
+    if (groupError) {
+      console.error("Group creation error:", groupError)
+      return NextResponse.json({ error: "Failed to create group" }, { status: 500 })
+    }
+
+    // Prepare members array starting with creator
+    const members = [
       {
-        group_id: groupId,
+        group_id: group.id,
         user_id: user.id,
-        user_name: creatorName,
-        mobile_number: creatorMobile,
+        user_name: creatorProfile?.full_name || "Unknown",
+        mobile_number: creatorProfile?.mobile_number || "",
         added_by: user.id,
-        joined_at: new Date().toISOString(),
       },
     ]
 
-    // Add selected members if any
-    if (memberMobiles.length > 0) {
-      // Get user profiles for the mobile numbers
-      const { data: profiles, error: pErr } = await admin
+    // Add selected members
+    if (memberMobiles && memberMobiles.length > 0) {
+      // Get user profiles for selected mobile numbers
+      const { data: selectedUsers, error: usersError } = await serviceClient
         .from("user_profiles")
         .select("id, full_name, mobile_number")
         .in("mobile_number", memberMobiles)
 
-      if (pErr) throw pErr
-
-      // Add each valid member
-      for (const profile of profiles || []) {
-        if (profile.id !== user.id) {
-          // Don't duplicate creator
-          membersToInsert.push({
-            group_id: groupId,
-            user_id: profile.id,
-            user_name: profile.full_name,
-            mobile_number: profile.mobile_number,
-            added_by: user.id,
-            joined_at: new Date().toISOString(),
-          })
-        }
+      if (usersError) {
+        console.error("Users fetch error:", usersError)
+        return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 })
       }
+
+      // Add each selected user to members array
+      selectedUsers?.forEach((user) => {
+        members.push({
+          group_id: group.id,
+          user_id: user.id,
+          user_name: user.full_name,
+          mobile_number: user.mobile_number,
+          added_by: user.id,
+        })
+      })
     }
 
     // Insert all members
-    const { error: insertErr } = await admin.from("split_group_members").insert(membersToInsert)
-    if (insertErr) {
-      console.error("Insert error:", insertErr)
-      throw insertErr
+    const { error: membersError } = await serviceClient.from("split_group_members").insert(members)
+
+    if (membersError) {
+      console.error("Members insert error:", membersError)
+      return NextResponse.json({ error: "Failed to add members" }, { status: 500 })
     }
 
-    return NextResponse.json({ ok: true, groupId }, { status: 200 })
-  } catch (e: any) {
-    console.error("Create group error:", e)
-    return NextResponse.json({ error: e?.message || "Failed to create group" }, { status: 500 })
+    return NextResponse.json({
+      success: true,
+      group: {
+        id: group.id,
+        name: group.name,
+        description: group.description,
+      },
+    })
+  } catch (error) {
+    console.error("Create group error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
