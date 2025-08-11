@@ -36,16 +36,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "User not found for given mobile number" }, { status: 404 })
     }
 
-    // Verify the user has an auth account to satisfy FK constraint
-    try {
-      const { data: authUser, error: authErr } = await admin.auth.admin.getUserById(profile.id)
-      if (authErr || !authUser?.user) {
-        return NextResponse.json({ error: "User account not found" }, { status: 404 })
-      }
-    } catch {
-      return NextResponse.json({ error: "User account not found" }, { status: 404 })
-    }
-
     // Prevent duplicates
     const { data: existing, error: existsErr } = await admin
       .from("split_group_members")
@@ -61,16 +51,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, message: "Already a member" }, { status: 200 })
     }
 
+    // Insert the member - let FK constraint handle any auth user validation
     const { error: insertErr } = await admin.from("split_group_members").insert({
       group_id: groupId,
       user_id: profile.id,
-      user_name: profile.full_name, // Use full_name from user_profiles, not email
-      mobile_number: profile.mobile_number, // Store mobile_number from user_profiles
+      user_name: profile.full_name,
+      mobile_number: profile.mobile_number,
       added_by: user.id,
       joined_at: new Date().toISOString(),
     })
 
     if (insertErr) {
+      // Handle FK constraint violation gracefully
+      if (insertErr.code === "23503" && insertErr.message.includes("user_id_fkey")) {
+        return NextResponse.json({ error: "User account not found in system" }, { status: 404 })
+      }
       return NextResponse.json({ error: insertErr.message }, { status: 500 })
     }
 

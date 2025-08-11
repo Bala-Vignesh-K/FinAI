@@ -2,8 +2,6 @@ import { NextResponse } from "next/server"
 import { createClient as createAdmin } from "@supabase/supabase-js"
 import { createClient as createServerSupabase } from "@/lib/supabase/server"
 
-type Profile = { id: string; full_name: string; mobile_number: string | null }
-
 export async function POST(req: Request) {
   try {
     // Authenticate request
@@ -16,22 +14,12 @@ export async function POST(req: Request) {
 
     // Parse body
     const body = await req.json().catch(() => ({}))
-    const rawName = body?.name
-    const rawDesc = body?.description
-    const rawMembersA = body?.memberMobiles
-    const rawMembersB = body?.member_mobiles
-
-    const name = typeof rawName === "string" ? rawName.trim() : ""
-    const description = typeof rawDesc === "string" && rawDesc.trim().length > 0 ? rawDesc.trim() : null
-
-    const memberMobiles = Array.from(
-      new Set(
-        (Array.isArray(rawMembersA) ? rawMembersA : Array.isArray(rawMembersB) ? rawMembersB : [])
-          .filter(Boolean)
-          .map((m: string) => m.trim())
-          .filter((m: string) => m.length > 0),
-      ),
-    )
+    const name = typeof body?.name === "string" ? body.name.trim() : ""
+    const description =
+      typeof body?.description === "string" && body.description.trim().length > 0 ? body.description.trim() : null
+    const memberMobiles = Array.isArray(body?.memberMobiles)
+      ? body.memberMobiles.filter(Boolean).map((m: string) => m.trim())
+      : []
 
     if (!name) return NextResponse.json({ error: "Group name is required" }, { status: 400 })
 
@@ -46,7 +34,7 @@ export async function POST(req: Request) {
     if (gErr) throw gErr
     const groupId = group.id as string
 
-    // Fetch creator profile safely
+    // Fetch creator profile
     const { data: creatorProfile } = await admin
       .from("user_profiles")
       .select("id, full_name, mobile_number")
@@ -58,55 +46,54 @@ export async function POST(req: Request) {
     const creatorMobile = creatorProfile?.mobile_number ?? null
 
     // Resolve member profiles by mobile_number
-    let membersProfiles: Profile[] = []
+    let membersProfiles: { id: string; full_name: string; mobile_number: string | null }[] = []
     if (memberMobiles.length > 0) {
       const { data: profiles, error: pErr } = await admin
         .from("user_profiles")
         .select("id, full_name, mobile_number")
         .in("mobile_number", memberMobiles)
       if (pErr) throw pErr
-      membersProfiles = (profiles ?? []) as Profile[]
-    }
-
-    // Verify each candidate has an auth user to satisfy FK split_group_members.user_id_fkey
-    const verifiedProfiles: Profile[] = []
-    if (membersProfiles.length > 0) {
-      const checks = await Promise.all(
-        membersProfiles.map(async (u) => {
-          try {
-            const { data, error } = await admin.auth.admin.getUserById(u.id)
-            if (error || !data?.user) return null
-            return u
-          } catch {
-            return null
-          }
-        }),
-      )
-      for (const c of checks) {
-        if (c) verifiedProfiles.push(c)
-      }
+      membersProfiles = profiles ?? []
     }
 
     // Build members payload (dedupe by user_id)
-    const map = new Map<string, { user_id: string; user_name: string; mobile_number: string | null }>()
-    map.set(user.id, { user_id: user.id, user_name: creatorName, mobile_number: creatorMobile })
-    for (const u of verifiedProfiles) {
-      if (u.id === user.id) continue
-      map.set(u.id, { user_id: u.id, user_name: u.full_name, mobile_number: u.mobile_number ?? null })
-    }
+    const membersToInsert = []
 
-    const payload = Array.from(map.values()).map((u) => ({
+    // Add creator
+    membersToInsert.push({
       group_id: groupId,
-      user_id: u.user_id,
-      user_name: u.user_name,
-      mobile_number: u.mobile_number,
+      user_id: user.id,
+      user_name: creatorName,
+      mobile_number: creatorMobile,
       added_by: user.id,
       joined_at: new Date().toISOString(),
-    }))
+    })
 
-    if (payload.length > 0) {
-      const { error: insertErr } = await admin.from("split_group_members").insert(payload)
-      if (insertErr) throw insertErr
+    // Add selected members
+    for (const profile of membersProfiles) {
+      if (profile.id !== user.id) {
+        // Don't duplicate creator
+        membersToInsert.push({
+          group_id: groupId,
+          user_id: profile.id,
+          user_name: profile.full_name,
+          mobile_number: profile.mobile_number,
+          added_by: user.id,
+          joined_at: new Date().toISOString(),
+        })
+      }
+    }
+
+    // Insert all members at once
+    if (membersToInsert.length > 0) {
+      const { error: insertErr } = await admin.from("split_group_members").insert(membersToInsert)
+      if (insertErr) {
+        // Handle FK constraint violations gracefully
+        if (insertErr.code === "23503" && insertErr.message.includes("user_id_fkey")) {
+          return NextResponse.json({ error: "One or more users not found in system" }, { status: 400 })
+        }
+        throw insertErr
+      }
     }
 
     return NextResponse.json({ ok: true, groupId }, { status: 200 })

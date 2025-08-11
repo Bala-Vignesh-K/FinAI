@@ -1,140 +1,179 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Search, Plus } from "lucide-react"
+import { Label } from "@/components/ui/label"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { UserPlus, Search, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
-interface AddMemberDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  groupId: string
-  onMemberAdded: () => void
-}
-
-interface SearchResult {
+type UserHit = {
   full_name: string
   mobile_number: string
 }
 
-export function AddMemberDialog({ open, onOpenChange, groupId, onMemberAdded }: AddMemberDialogProps) {
-  const [searchQuery, setSearchQuery] = useState("")
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([])
-  const [isSearching, setIsSearching] = useState(false)
-  const [isAdding, setIsAdding] = useState(false)
+interface Props {
+  isOpen: boolean
+  onClose: () => void
+  groupId: string
+  onMemberAdded: () => void
+}
 
-  // Debounced search effect
+export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Props) {
+  const [query, setQuery] = useState("")
+  const [searching, setSearching] = useState(false)
+  const [results, setResults] = useState<UserHit[]>([])
+  const [adding, setAdding] = useState<string | null>(null)
+
+  const abortRef = useRef<AbortController | null>(null)
+
+  const initials = (n: string) =>
+    n
+      .split(" ")
+      .filter(Boolean)
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
+
+  const handleClose = () => {
+    setQuery("")
+    setResults([])
+    onClose()
+  }
+
+  // Auto-search as user types (debounced)
   useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([])
+    const q = query.trim()
+    if (!q) {
+      setResults([])
+      if (abortRef.current) abortRef.current.abort()
+      setSearching(false)
       return
     }
 
-    const timeoutId = setTimeout(() => {
-      search(searchQuery)
+    setSearching(true)
+    if (abortRef.current) abortRef.current.abort()
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/split/search-users?q=${encodeURIComponent(q)}`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: ctrl.signal,
+        })
+        const json = await res.json()
+        if (!res.ok) throw new Error(json?.error || "Search failed")
+        const hits = (json?.users || []) as UserHit[]
+        setResults(hits)
+      } catch (e: any) {
+        if (e?.name !== "AbortError") {
+          toast.error(e?.message || "Failed to search")
+        }
+      } finally {
+        setSearching(false)
+      }
     }, 300)
 
-    return () => clearTimeout(timeoutId)
-  }, [searchQuery])
-
-  const search = async (query: string) => {
-    if (!query.trim()) return
-
-    setIsSearching(true)
-    try {
-      const response = await fetch(`/api/split/search-users?q=${encodeURIComponent(query)}`, {
-        credentials: "include",
-      })
-      if (response.ok) {
-        const data = await response.json()
-        setSearchResults(data.users || [])
-      } else {
-        console.error("Search failed:", response.statusText)
-        setSearchResults([])
-      }
-    } catch (error) {
-      console.error("Search error:", error)
-      setSearchResults([])
-    } finally {
-      setIsSearching(false)
+    return () => {
+      clearTimeout(t)
+      ctrl.abort()
     }
-  }
+  }, [query])
 
-  const addMember = async (mobile_number: string) => {
-    setIsAdding(true)
+  const addMember = async (mobile: string) => {
+    setAdding(mobile)
     try {
-      const response = await fetch("/api/split/add-member", {
+      const res = await fetch("/api/split/add-member", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ groupId, mobile_number }),
+        body: JSON.stringify({ groupId, mobile_number: mobile }),
       })
-
-      const data = await response.json()
-      if (response.ok) {
-        toast.success("Member added successfully!")
-        onMemberAdded()
-        onOpenChange(false)
-        setSearchQuery("")
-        setSearchResults([])
-      } else {
-        toast.error(data.error || "Failed to add member")
-      }
-    } catch (error) {
-      toast.error("Failed to add member")
+      const json = await res.json()
+      if (!res.ok) throw new Error(json?.error || "Failed to add member")
+      toast.success("Member added")
+      onMemberAdded()
+      setQuery("")
+      setResults([])
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to add member")
     } finally {
-      setIsAdding(false)
+      setAdding(null)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="max-w-lg mx-auto bg-background border border-gray-800 max-h-[90vh]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Plus className="h-5 w-5" />
+            <UserPlus className="h-5 w-5" />
             Add Members
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Search by Mobile Number</label>
-            <div className="relative">
+          <div>
+            <Label htmlFor="mobile">Search by Mobile Number</Label>
+            <div className="flex gap-2 mt-1">
               <Input
-                placeholder="Start typing a number (e.g., 9, 93, 933...)"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pr-10"
+                id="mobile"
+                type="tel"
+                inputMode="numeric"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Start typing a number..."
+                className="flex-1"
               />
-              <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Button size="icon" disabled={searching} aria-label="Search users">
+                {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              </Button>
             </div>
           </div>
 
-          {isSearching && <div className="text-sm text-gray-500">Searching...</div>}
-
-          {searchResults.length > 0 && (
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              <div className="text-sm font-medium">Search Results:</div>
-              {searchResults.map((user, index) => (
-                <div key={index} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50">
-                  <div>
-                    <div className="font-medium">{user.full_name}</div>
-                    <div className="text-sm text-gray-500">{user.mobile_number}</div>
+          {results.length > 0 && (
+            <ScrollArea className="max-h-[50vh]">
+              <div className="space-y-2">
+                <Label>Results</Label>
+                {results.map((u) => (
+                  <div key={u.mobile_number} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="bg-purple-500/20 text-purple-600">
+                          {initials(u.full_name || "U")}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <div className="text-sm font-medium">{u.full_name}</div>
+                        <div className="text-xs text-muted-foreground">{u.mobile_number}</div>
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      className="bg-purple-600 hover:bg-purple-700"
+                      onClick={() => addMember(u.mobile_number)}
+                      disabled={adding === u.mobile_number}
+                    >
+                      {adding === u.mobile_number ? "Adding..." : "Add"}
+                    </Button>
                   </div>
-                  <Button size="sm" onClick={() => addMember(user.mobile_number)} disabled={isAdding}>
-                    {isAdding ? "Adding..." : "Add"}
-                  </Button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </ScrollArea>
           )}
+        </div>
 
-          {searchQuery && !isSearching && searchResults.length === 0 && (
-            <div className="text-sm text-gray-500">No users found</div>
-          )}
+        <div className="flex gap-2 pt-3 border-t">
+          <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent">
+            Close
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
