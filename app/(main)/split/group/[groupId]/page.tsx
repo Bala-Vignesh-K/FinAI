@@ -1,31 +1,20 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ArrowLeft, Users, Settings, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { ArrowLeft, Users, Plus, Settings, Calculator } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import { BalanceDialog } from "@/components/main/balance-dialog"
-import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
 import { SwipeableExpenseCard } from "@/components/main/swipeable-expense-card"
-
-interface GroupDetails {
-  id: string
-  name: string
-  description: string
-  created_by: string
-  created_at: string
-}
+import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
+import { BalanceDialog } from "@/components/main/balance-dialog"
 
 interface GroupMember {
-  id: string
   user_id: string
   user_name: string
   mobile_number: string
-  joined_at: string
 }
 
 interface GroupExpense {
@@ -40,144 +29,166 @@ interface GroupExpense {
   original_expense_id: string | null
 }
 
-interface Balance {
+interface GroupBalance {
   user_id: string
   user_name: string
+  mobile_number: string
   balance: number
+}
+
+interface GroupData {
+  id: string
+  name: string
+  created_by: string
+  created_at: string
+  members: GroupMember[]
+  expenses: GroupExpense[]
+  balances: GroupBalance[]
+  totalAmount: number
 }
 
 export default function GroupDetailPage() {
   const params = useParams()
   const router = useRouter()
   const groupId = params.groupId as string
-
-  const [group, setGroup] = useState<GroupDetails | null>(null)
-  const [members, setMembers] = useState<GroupMember[]>([])
-  const [expenses, setExpenses] = useState<GroupExpense[]>([])
-  const [balances, setBalances] = useState<Balance[]>([])
-  const [loading, setLoading] = useState(true)
-  const [isBalanceDialogOpen, setIsBalanceDialogOpen] = useState(false)
-  const [isSplitDialogOpen, setIsSplitDialogOpen] = useState(false)
-  const [editingExpense, setEditingExpense] = useState<GroupExpense | null>(null)
-  const [currentUser, setCurrentUser] = useState<{ id: string; name: string } | null>(null)
-
   const supabase = createClient()
 
-  useEffect(() => {
-    const getCurrentUser = async () => {
+  const [groupData, setGroupData] = useState<GroupData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [showSplitDialog, setShowSplitDialog] = useState(false)
+  const [showBalanceDialog, setShowBalanceDialog] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<GroupExpense | null>(null)
+
+  const loadGroupData = async () => {
+    try {
+      setLoading(true)
+
+      // Get current user
       const {
         data: { user },
+        error: userError,
       } = await supabase.auth.getUser()
-      if (user) {
-        const { data: profile } = await supabase.from("user_profiles").select("full_name").eq("id", user.id).single()
-
-        setCurrentUser({
-          id: user.id,
-          name: profile?.full_name || "You",
-        })
+      if (userError || !user) {
+        toast.error("Please log in to continue")
+        router.push("/login")
+        return
       }
-    }
-    getCurrentUser()
-  }, [])
 
-  const fetchGroupData = async () => {
-    setLoading(true)
-    try {
-      // Fetch group details
-      const { data: groupData, error: groupError } = await supabase
+      // Get group basic info
+      const { data: group, error: groupError } = await supabase
         .from("split_groups")
-        .select("*")
+        .select("id, name, created_by, created_at")
         .eq("id", groupId)
         .single()
 
-      if (groupError) throw groupError
-      setGroup(groupData)
+      if (groupError || !group) {
+        toast.error("Group not found")
+        router.push("/split")
+        return
+      }
 
-      // Fetch group members - avoid the relationship issue by fetching separately
-      const { data: membersData, error: membersError } = await supabase
+      // Get group members
+      const { data: members, error: membersError } = await supabase
         .from("split_group_members")
-        .select("*")
+        .select("user_id, user_name, mobile_number")
         .eq("group_id", groupId)
-        .order("joined_at")
+        .order("user_name")
 
-      if (membersError) throw membersError
-      setMembers(membersData || [])
+      if (membersError) {
+        console.error("Error loading members:", membersError)
+        toast.error("Failed to load group members")
+        return
+      }
 
-      // Fetch group expenses
-      const { data: expensesData, error: expensesError } = await supabase
+      // Get group expenses
+      const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
-        .select(`
-          id,
-          description,
-          total_amount,
-          paid_by,
-          paid_by_name,
-          expense_date,
-          created_at,
-          original_expense_id,
-          split_expense_participants(count)
-        `)
+        .select("id, description, total_amount, paid_by, paid_by_name, expense_date, created_at, original_expense_id")
         .eq("group_id", groupId)
         .order("created_at", { ascending: false })
 
-      if (expensesError) throw expensesError
+      if (expensesError) {
+        console.error("Error loading expenses:", expensesError)
+        toast.error("Failed to load group expenses")
+        return
+      }
 
-      const processedExpenses =
-        expensesData?.map((expense) => ({
-          id: expense.id,
-          description: expense.description,
-          total_amount: expense.total_amount,
-          paid_by: expense.paid_by,
-          paid_by_name: expense.paid_by_name,
-          expense_date: expense.expense_date,
-          participants_count: (expense.split_expense_participants as any)?.length || 0,
-          created_at: expense.created_at,
-          original_expense_id: expense.original_expense_id,
-        })) || []
+      // Get participant counts for each expense
+      const expenseIds = expenses?.map((e) => e.id) || []
+      let participantCounts: Record<string, number> = {}
 
-      setExpenses(processedExpenses)
+      if (expenseIds.length > 0) {
+        const { data: participants, error: participantsError } = await supabase
+          .from("split_expense_participants")
+          .select("split_expense_id")
+          .in("split_expense_id", expenseIds)
 
-      // Calculate balances with correct logic - net amounts (what they paid - what they owe)
-      const { data: participantsData, error: participantsError } = await supabase
-        .from("split_expense_participants")
-        .select(`
-          user_id,
-          user_name,
-          amount_owed,
-          is_settled,
-          split_expenses!inner(group_id, paid_by, total_amount)
-        `)
-        .eq("split_expenses.group_id", groupId)
+        if (!participantsError && participants) {
+          participantCounts = participants.reduce(
+            (acc, p) => {
+              acc[p.split_expense_id] = (acc[p.split_expense_id] || 0) + 1
+              return acc
+            },
+            {} as Record<string, number>,
+          )
+        }
+      }
 
-      if (participantsError) throw participantsError
+      // Calculate balances for each member
+      const balances: GroupBalance[] = []
+      const totalAmount = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
-      // Calculate net balances for each user
-      const balanceMap = new Map<string, { name: string; totalPaid: number; totalOwed: number }>()
+      for (const member of members || []) {
+        let totalPaid = 0
+        let totalOwed = 0
 
-      participantsData?.forEach((participant) => {
-        const key = participant.user_id
-        const current = balanceMap.get(key) || { name: participant.user_name, totalPaid: 0, totalOwed: 0 }
+        // Calculate total paid by this member
+        const paidExpenses = expenses?.filter((e) => e.paid_by === member.user_id) || []
+        totalPaid = paidExpenses.reduce((sum, expense) => sum + expense.total_amount, 0)
 
-        // Add what they owe for this expense
-        current.totalOwed += participant.is_settled ? 0 : participant.amount_owed
+        // Calculate total owed by this member
+        if (expenseIds.length > 0) {
+          const { data: participantData, error: participantError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("user_id", member.user_id)
+            .in("split_expense_id", expenseIds)
 
-        // Add what they paid if they were the payer
-        if (participant.split_expenses.paid_by === participant.user_id) {
-          current.totalPaid += participant.split_expenses.total_amount
+          if (!participantError && participantData) {
+            totalOwed = participantData.reduce((sum, p) => sum + p.amount_owed, 0)
+          }
         }
 
-        balanceMap.set(key, current)
+        // Net balance: positive means they should get money back, negative means they owe money
+        const balance = totalPaid - totalOwed
+
+        balances.push({
+          user_id: member.user_id,
+          user_name: member.user_name,
+          mobile_number: member.mobile_number,
+          balance,
+        })
+      }
+
+      // Add participant counts to expenses
+      const expensesWithCounts =
+        expenses?.map((expense) => ({
+          ...expense,
+          participants_count: participantCounts[expense.id] || 0,
+        })) || []
+
+      setGroupData({
+        id: group.id,
+        name: group.name,
+        created_by: group.created_by,
+        created_at: group.created_at,
+        members: members || [],
+        expenses: expensesWithCounts,
+        balances,
+        totalAmount,
       })
-
-      const calculatedBalances = Array.from(balanceMap.entries()).map(([user_id, data]) => ({
-        user_id,
-        user_name: data.name,
-        balance: data.totalPaid - data.totalOwed, // Net balance: what they paid minus what they owe
-      }))
-
-      setBalances(calculatedBalances)
     } catch (error) {
-      console.error("Error fetching group data:", error)
+      console.error("Error loading group data:", error)
       toast.error("Failed to load group data")
     } finally {
       setLoading(false)
@@ -186,13 +197,13 @@ export default function GroupDetailPage() {
 
   useEffect(() => {
     if (groupId) {
-      fetchGroupData()
+      loadGroupData()
     }
   }, [groupId])
 
   const handleEditExpense = (expense: GroupExpense) => {
     setEditingExpense(expense)
-    setIsSplitDialogOpen(true)
+    setShowSplitDialog(true)
   }
 
   const handleDeleteExpense = async (expenseId: string) => {
@@ -203,157 +214,165 @@ export default function GroupDetailPage() {
         .delete()
         .eq("split_expense_id", expenseId)
 
-      if (participantsError) throw participantsError
+      if (participantsError) {
+        console.error("Error deleting participants:", participantsError)
+        toast.error("Failed to delete expense participants")
+        return
+      }
 
       // Delete the expense
       const { error: expenseError } = await supabase.from("split_expenses").delete().eq("id", expenseId)
 
-      if (expenseError) throw expenseError
+      if (expenseError) {
+        console.error("Error deleting expense:", expenseError)
+        toast.error("Failed to delete expense")
+        return
+      }
 
       toast.success("Expense deleted successfully")
-      fetchGroupData()
+      loadGroupData() // Reload data
     } catch (error) {
       console.error("Error deleting expense:", error)
       toast.error("Failed to delete expense")
     }
   }
 
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2)
+  const handleSplitCreated = () => {
+    setShowSplitDialog(false)
+    setEditingExpense(null)
+    loadGroupData()
   }
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-  }
-
-  const getTotalGroupExpenses = () => {
-    return expenses.reduce((sum, expense) => sum + expense.total_amount, 0)
+  const handleCloseSplitDialog = () => {
+    setShowSplitDialog(false)
+    setEditingExpense(null)
   }
 
   if (loading) {
     return (
-      <div className="container mx-auto p-4 flex items-center justify-center h-[calc(100vh-5rem)]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-500"></div>
+      <div className="min-h-screen bg-background p-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex items-center gap-4 mb-6">
+            <Button variant="ghost" size="icon" onClick={() => router.back()}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+          </div>
+          <div className="space-y-4">
+            <div className="h-32 bg-muted animate-pulse rounded-lg" />
+            <div className="h-64 bg-muted animate-pulse rounded-lg" />
+          </div>
+        </div>
       </div>
     )
   }
 
-  if (!group) {
+  if (!groupData) {
     return (
-      <div className="container mx-auto p-4 text-center">
-        <p>Group not found</p>
-        <Button onClick={() => router.back()} className="mt-4">
-          Go Back
-        </Button>
+      <div className="min-h-screen bg-background p-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex items-center gap-4 mb-6">
+            <Button variant="ghost" size="icon" onClick={() => router.back()}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <h1 className="text-2xl font-bold">Group not found</h1>
+          </div>
+        </div>
       </div>
     )
   }
 
   return (
-    <>
-      <div className="container mx-auto p-2 sm:p-4 space-y-6">
+    <div className="min-h-screen bg-background p-4">
+      <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} className="shrink-0">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex-1">
-            <h1 className="text-xl font-bold cred-heading">{group.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {members.length} members • ₹{getTotalGroupExpenses().toLocaleString("en-IN")} total
-            </p>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => router.back()}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-bold">{groupData.name}</h1>
+              <p className="text-sm text-muted-foreground">
+                {groupData.members.length} members • ₹{groupData.totalAmount} total
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-4 mb-6">
           <Button
-            onClick={() => setIsBalanceDialogOpen(true)}
             variant="outline"
-            className="flex flex-col items-center gap-1 h-auto py-3"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent"
+            onClick={() => setShowBalanceDialog(true)}
           >
-            <Calculator className="h-4 w-4" />
-            <span className="text-xs">Balances</span>
-          </Button>
-          <Button
-            onClick={() => {
-              setEditingExpense(null)
-              setIsSplitDialogOpen(true)
-            }}
-            variant="outline"
-            className="flex flex-col items-center gap-1 h-auto py-3"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="text-xs">Add Split</span>
+            <Users className="h-5 w-5" />
+            <span className="text-sm">Balances</span>
           </Button>
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-1 h-auto py-3 bg-transparent"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent"
+            onClick={() => setShowSplitDialog(true)}
+          >
+            <Plus className="h-5 w-5" />
+            <span className="text-sm">Add Split</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent"
             onClick={() => router.push(`/split/group/${groupId}/settings`)}
           >
-            <Settings className="h-4 w-4" />
-            <span className="text-xs">Settings</span>
+            <Settings className="h-5 w-5" />
+            <span className="text-sm">Settings</span>
           </Button>
         </div>
 
-        {/* Expenses Section */}
-        <Card className="cred-card">
+        {/* Group Expenses */}
+        <Card>
           <CardHeader>
-            <CardTitle>Group Expenses ({expenses.length})</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              Group Expenses ({groupData.expenses.length})
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            {expenses.length > 0 ? (
-              <ScrollArea className="max-h-80">
-                <div className="space-y-3">
-                  {expenses.map((expense) => (
-                    <SwipeableExpenseCard
-                      key={expense.id}
-                      expense={expense}
-                      onEdit={handleEditExpense}
-                      onDelete={handleDeleteExpense}
-                    />
-                  ))}
-                </div>
-              </ScrollArea>
-            ) : (
+          <CardContent className="space-y-3">
+            {groupData.expenses.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p>No expenses yet</p>
-                <p className="text-sm">Group expenses will appear here</p>
+                <p className="text-sm">Add your first split to get started</p>
               </div>
+            ) : (
+              groupData.expenses.map((expense) => (
+                <SwipeableExpenseCard
+                  key={expense.id}
+                  expense={expense}
+                  onEdit={() => handleEditExpense(expense)}
+                  onDelete={() => handleDeleteExpense(expense.id)}
+                />
+              ))
             )}
           </CardContent>
         </Card>
+
+        {/* Dialogs */}
+        <SplitExpenseDialog
+          isOpen={showSplitDialog}
+          onClose={handleCloseSplitDialog}
+          onCreated={handleSplitCreated}
+          transaction={null}
+          selectedGroupId={groupId}
+          editingExpense={editingExpense}
+        />
+
+        <BalanceDialog
+          isOpen={showBalanceDialog}
+          onClose={() => setShowBalanceDialog(false)}
+          balances={groupData.balances}
+          groupName={groupData.name}
+        />
       </div>
-
-      <BalanceDialog
-        isOpen={isBalanceDialogOpen}
-        onClose={() => setIsBalanceDialogOpen(false)}
-        balances={balances}
-        groupName={group.name}
-      />
-
-      <SplitExpenseDialog
-        isOpen={isSplitDialogOpen}
-        onClose={() => {
-          setIsSplitDialogOpen(false)
-          setEditingExpense(null)
-        }}
-        onCreated={fetchGroupData}
-        transaction={null}
-        selectedGroupId={groupId}
-        editingExpense={editingExpense}
-      />
-    </>
+    </div>
   )
 }

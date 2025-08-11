@@ -1,14 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ArrowLeft, Users, UserPlus, Trash2, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { ArrowLeft, Users, UserPlus, Trash2 } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
-import { toast } from "sonner"
-import { AddMemberDialog } from "@/components/main/add-member-dialog"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,60 +17,87 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-
-interface GroupDetails {
-  id: string
-  name: string
-  description: string
-  created_by: string
-  created_at: string
-}
+import { createClient } from "@/lib/supabase/client"
+import { toast } from "sonner"
+import { AddMemberDialog } from "@/components/main/add-member-dialog"
 
 interface GroupMember {
-  id: string
   user_id: string
   user_name: string
   mobile_number: string
-  joined_at: string
+}
+
+interface GroupData {
+  id: string
+  name: string
+  created_by: string
+  created_at: string
+  members: GroupMember[]
 }
 
 export default function GroupSettingsPage() {
   const params = useParams()
   const router = useRouter()
   const groupId = params.groupId as string
-
-  const [group, setGroup] = useState<GroupDetails | null>(null)
-  const [members, setMembers] = useState<GroupMember[]>([])
-  const [loading, setLoading] = useState(true)
-  const [isAddMemberOpen, setIsAddMemberOpen] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
-
   const supabase = createClient()
 
-  const fetchGroupData = async () => {
-    setLoading(true)
+  const [groupData, setGroupData] = useState<GroupData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [showAddMemberDialog, setShowAddMemberDialog] = useState(false)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+
+  const loadGroupData = async () => {
     try {
-      // Fetch group details
-      const { data: groupData, error: groupError } = await supabase
+      setLoading(true)
+
+      // Get current user
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+      if (userError || !user) {
+        toast.error("Please log in to continue")
+        router.push("/login")
+        return
+      }
+
+      setCurrentUserId(user.id)
+
+      // Get group basic info
+      const { data: group, error: groupError } = await supabase
         .from("split_groups")
-        .select("*")
+        .select("id, name, created_by, created_at")
         .eq("id", groupId)
         .single()
 
-      if (groupError) throw groupError
-      setGroup(groupData)
+      if (groupError || !group) {
+        toast.error("Group not found")
+        router.push("/split")
+        return
+      }
 
-      // Fetch group members
-      const { data: membersData, error: membersError } = await supabase
+      // Get group members
+      const { data: members, error: membersError } = await supabase
         .from("split_group_members")
-        .select("*")
+        .select("user_id, user_name, mobile_number")
         .eq("group_id", groupId)
-        .order("joined_at")
+        .order("user_name")
 
-      if (membersError) throw membersError
-      setMembers(membersData || [])
+      if (membersError) {
+        console.error("Error loading members:", membersError)
+        toast.error("Failed to load group members")
+        return
+      }
+
+      setGroupData({
+        id: group.id,
+        name: group.name,
+        created_by: group.created_by,
+        created_at: group.created_at,
+        members: members || [],
+      })
     } catch (error) {
-      console.error("Error fetching group data:", error)
+      console.error("Error loading group data:", error)
       toast.error("Failed to load group data")
     } finally {
       setLoading(false)
@@ -82,161 +106,197 @@ export default function GroupSettingsPage() {
 
   useEffect(() => {
     if (groupId) {
-      fetchGroupData()
+      loadGroupData()
     }
   }, [groupId])
 
   const handleDeleteGroup = async () => {
-    setIsDeleting(true)
     try {
-      // Delete in correct order to avoid foreign key constraints
+      // Delete in order: participants -> expenses -> members -> group
 
-      // 1. Delete all expense participants
-      const { error: participantsError } = await supabase
-        .from("split_expense_participants")
-        .delete()
-        .in("split_expense_id", supabase.from("split_expenses").select("id").eq("group_id", groupId))
+      // First, get all expenses for this group
+      const { data: expenses, error: expensesError } = await supabase
+        .from("split_expenses")
+        .select("id")
+        .eq("group_id", groupId)
 
-      if (participantsError) throw participantsError
+      if (expensesError) {
+        console.error("Error fetching expenses:", expensesError)
+        toast.error("Failed to delete group")
+        return
+      }
 
-      // 2. Delete all expenses
-      const { error: expensesError } = await supabase.from("split_expenses").delete().eq("group_id", groupId)
+      // Delete all participants for all expenses
+      if (expenses && expenses.length > 0) {
+        const expenseIds = expenses.map((e) => e.id)
+        const { error: participantsError } = await supabase
+          .from("split_expense_participants")
+          .delete()
+          .in("split_expense_id", expenseIds)
 
-      if (expensesError) throw expensesError
+        if (participantsError) {
+          console.error("Error deleting participants:", participantsError)
+          toast.error("Failed to delete group")
+          return
+        }
+      }
 
-      // 3. Delete all group members
+      // Delete all expenses
+      const { error: expensesDeleteError } = await supabase.from("split_expenses").delete().eq("group_id", groupId)
+
+      if (expensesDeleteError) {
+        console.error("Error deleting expenses:", expensesDeleteError)
+        toast.error("Failed to delete group")
+        return
+      }
+
+      // Delete all members
       const { error: membersError } = await supabase.from("split_group_members").delete().eq("group_id", groupId)
 
-      if (membersError) throw membersError
+      if (membersError) {
+        console.error("Error deleting members:", membersError)
+        toast.error("Failed to delete group")
+        return
+      }
 
-      // 4. Delete the group
+      // Finally, delete the group
       const { error: groupError } = await supabase.from("split_groups").delete().eq("id", groupId)
 
-      if (groupError) throw groupError
+      if (groupError) {
+        console.error("Error deleting group:", groupError)
+        toast.error("Failed to delete group")
+        return
+      }
 
       toast.success("Group deleted successfully")
       router.push("/split")
     } catch (error) {
       console.error("Error deleting group:", error)
       toast.error("Failed to delete group")
-    } finally {
-      setIsDeleting(false)
     }
   }
 
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2)
+  const handleMemberAdded = () => {
+    setShowAddMemberDialog(false)
+    loadGroupData()
   }
 
   if (loading) {
     return (
-      <div className="container mx-auto p-4 flex items-center justify-center h-[calc(100vh-5rem)]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-500"></div>
+      <div className="min-h-screen bg-background p-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex items-center gap-4 mb-6">
+            <Button variant="ghost" size="icon" onClick={() => router.back()}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+          </div>
+          <div className="space-y-4">
+            <div className="h-64 bg-muted animate-pulse rounded-lg" />
+          </div>
+        </div>
       </div>
     )
   }
 
-  if (!group) {
+  if (!groupData) {
     return (
-      <div className="container mx-auto p-4 text-center">
-        <p>Group not found</p>
-        <Button onClick={() => router.back()} className="mt-4">
-          Go Back
-        </Button>
+      <div className="min-h-screen bg-background p-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex items-center gap-4 mb-6">
+            <Button variant="ghost" size="icon" onClick={() => router.back()}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <h1 className="text-2xl font-bold">Group not found</h1>
+          </div>
+        </div>
       </div>
     )
   }
 
   return (
-    <>
-      <div className="container mx-auto p-2 sm:p-4 space-y-6">
+    <div className="min-h-screen bg-background p-4">
+      <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} className="shrink-0">
-            <ArrowLeft className="h-4 w-4" />
+        <div className="flex items-center gap-4 mb-6">
+          <Button variant="ghost" size="icon" onClick={() => router.back()}>
+            <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div className="flex-1">
-            <h1 className="text-xl font-bold cred-heading">Group Settings</h1>
-            <p className="text-sm text-muted-foreground">{group.name}</p>
+          <div>
+            <h1 className="text-2xl font-bold">{groupData.name} Settings</h1>
+            <p className="text-sm text-muted-foreground">Manage group members and settings</p>
           </div>
         </div>
 
         {/* Members Section */}
-        <Card className="cred-card">
+        <Card className="mb-6">
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-purple-500" />
-                Members ({members.length})
+                <Users className="h-5 w-5" />
+                Members ({groupData.members.length})
               </CardTitle>
-              <Button onClick={() => setIsAddMemberOpen(true)} size="sm" className="flex items-center gap-2">
-                <UserPlus className="h-4 w-4" />
+              <Button onClick={() => setShowAddMemberDialog(true)} size="sm">
+                <UserPlus className="h-4 w-4 mr-2" />
                 Add Member
               </Button>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {members.map((member) => (
-                <div key={member.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarFallback className="bg-purple-500/20 text-purple-600">
-                        {getInitials(member.user_name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-medium">{member.user_name}</p>
-                      <p className="text-sm text-muted-foreground">{member.mobile_number}</p>
-                    </div>
+          <CardContent className="space-y-3">
+            {groupData.members.map((member) => (
+              <div key={member.user_id} className="flex items-center justify-between p-3 rounded-md bg-muted/20">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
+                    <span className="text-sm font-medium text-purple-600">
+                      {member.user_name.charAt(0).toUpperCase()}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-medium">{member.user_name}</p>
+                    <p className="text-sm text-muted-foreground">{member.mobile_number}</p>
                   </div>
                 </div>
-              ))}
-            </div>
+                {member.user_id === groupData.created_by && <Badge variant="secondary">Admin</Badge>}
+              </div>
+            ))}
           </CardContent>
         </Card>
 
         {/* Danger Zone */}
-        <Card className="cred-card border-red-500/20">
+        <Card className="border-red-200">
           <CardHeader>
-            <CardTitle className="text-red-500">Danger Zone</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-5 w-5" />
+              Danger Zone
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="flex items-center justify-between p-4 border border-red-200 rounded-md">
               <div>
-                <h3 className="font-medium text-red-500">Delete Group</h3>
+                <h3 className="font-medium text-red-600">Delete Group</h3>
                 <p className="text-sm text-muted-foreground">
-                  This will permanently delete the group and all its expenses. This action cannot be undone.
+                  Permanently delete this group and all its expenses. This action cannot be undone.
                 </p>
               </div>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive" className="flex items-center gap-2">
-                    <Trash2 className="h-4 w-4" />
+                  <Button variant="destructive" size="sm">
+                    <Trash2 className="h-4 w-4 mr-2" />
                     Delete Group
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Delete Group</AlertDialogTitle>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Are you sure you want to delete "{group.name}"? This will permanently delete all expenses,
-                      participants, and group data. This action cannot be undone.
+                      This will permanently delete the group "{groupData.name}" and all its expenses and members. This
+                      action cannot be undone.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={handleDeleteGroup}
-                      disabled={isDeleting}
-                      className="bg-red-600 hover:bg-red-700"
-                    >
-                      {isDeleting ? "Deleting..." : "Delete Group"}
+                    <AlertDialogAction onClick={handleDeleteGroup} className="bg-red-600 hover:bg-red-700">
+                      Delete Group
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -244,14 +304,15 @@ export default function GroupSettingsPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
 
-      <AddMemberDialog
-        isOpen={isAddMemberOpen}
-        onClose={() => setIsAddMemberOpen(false)}
-        groupId={groupId}
-        onMemberAdded={fetchGroupData}
-      />
-    </>
+        {/* Add Member Dialog */}
+        <AddMemberDialog
+          isOpen={showAddMemberDialog}
+          onClose={() => setShowAddMemberDialog(false)}
+          onMemberAdded={handleMemberAdded}
+          groupId={groupId}
+        />
+      </div>
+    </div>
   )
 }
