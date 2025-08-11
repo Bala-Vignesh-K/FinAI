@@ -51,7 +51,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, message: "Already a member" }, { status: 200 })
     }
 
-    // Insert the member - let FK constraint handle any auth user validation
+    // Insert the member
     const { error: insertErr } = await admin.from("split_group_members").insert({
       group_id: groupId,
       user_id: profile.id,
@@ -63,10 +63,6 @@ export async function POST(req: Request) {
 
     if (insertErr) {
       console.error("Add member insert error:", insertErr)
-      // Handle FK constraint violation gracefully
-      if (insertErr.code === "23503" && insertErr.message.includes("user_id_fkey")) {
-        return NextResponse.json({ error: "User account not found in system" }, { status: 404 })
-      }
       return NextResponse.json({ error: insertErr.message }, { status: 500 })
     }
 
