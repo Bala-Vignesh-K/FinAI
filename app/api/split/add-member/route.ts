@@ -4,7 +4,7 @@ import { createClient as createServiceClient } from "@supabase/supabase-js"
 
 export async function POST(request: Request) {
   try {
-    const { groupId, memberMobiles } = await request.json()
+    const { groupId, mobile_number } = await request.json()
 
     const supabase = createClient()
 
@@ -23,63 +23,54 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
     )
 
-    if (!memberMobiles || memberMobiles.length === 0) {
-      return NextResponse.json({ error: "No members to add" }, { status: 400 })
+    if (!mobile_number) {
+      return NextResponse.json({ error: "Mobile number is required" }, { status: 400 })
     }
 
-    // Get user profiles for selected mobile numbers from user_profiles table
-    const { data: selectedUsers, error: usersError } = await serviceClient
+    // Get user profile for the mobile number from user_profiles table
+    const { data: selectedUser, error: userError } = await serviceClient
       .from("user_profiles")
       .select("user_id, full_name, mobile_number")
-      .in("mobile_number", memberMobiles)
+      .eq("mobile_number", mobile_number)
+      .single()
 
-    if (usersError) {
-      console.error("Users fetch error:", usersError)
-      return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 })
+    if (userError || !selectedUser) {
+      console.error("User fetch error:", userError)
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    if (!selectedUsers || selectedUsers.length === 0) {
-      return NextResponse.json({ error: "No valid users found" }, { status: 400 })
-    }
-
-    // Check if users are already members
-    const { data: existingMembers } = await serviceClient
+    // Check if user is already a member
+    const { data: existingMember } = await serviceClient
       .from("split_group_members")
       .select("user_id")
       .eq("group_id", groupId)
-      .in(
-        "user_id",
-        selectedUsers.map((u) => u.user_id),
-      )
+      .eq("user_id", selectedUser.user_id)
+      .single()
 
-    const existingUserIds = new Set(existingMembers?.map((m) => m.user_id) || [])
-
-    // Filter out existing members and prepare new members
-    const newMembers = selectedUsers
-      .filter((selectedUser) => !existingUserIds.has(selectedUser.user_id))
-      .map((selectedUser) => ({
-        group_id: groupId,
-        user_id: selectedUser.user_id,
-        user_name: selectedUser.full_name,
-        mobile_number: selectedUser.mobile_number,
-        added_by: user.id,
-      }))
-
-    if (newMembers.length === 0) {
-      return NextResponse.json({ error: "All selected users are already members" }, { status: 400 })
+    if (existingMember) {
+      return NextResponse.json({ error: "User is already a member of this group" }, { status: 400 })
     }
 
-    // Insert new members
-    const { error: insertError } = await serviceClient.from("split_group_members").insert(newMembers)
+    // Prepare new member data
+    const newMember = {
+      group_id: groupId,
+      user_id: selectedUser.user_id,
+      user_name: selectedUser.full_name,
+      mobile_number: selectedUser.mobile_number,
+      added_by: user.id,
+    }
+
+    // Insert new member
+    const { error: insertError } = await serviceClient.from("split_group_members").insert(newMember)
 
     if (insertError) {
       console.error("Add member error:", insertError)
-      return NextResponse.json({ error: "Failed to add members" }, { status: 500 })
+      return NextResponse.json({ error: "Failed to add member" }, { status: 500 })
     }
 
     return NextResponse.json({
       success: true,
-      addedCount: newMembers.length,
+      message: "Member added successfully",
     })
   } catch (error) {
     console.error("Add member error:", error)
