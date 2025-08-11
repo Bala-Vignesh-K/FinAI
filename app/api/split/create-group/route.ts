@@ -54,8 +54,7 @@ export async function POST(req: Request) {
       .limit(1)
       .maybeSingle()
 
-    const creatorName =
-      creatorProfile?.full_name ?? (user.user_metadata?.full_name as string | undefined) ?? user.email ?? "Member"
+    const creatorName = creatorProfile?.full_name ?? "Member"
     const creatorMobile = creatorProfile?.mobile_number ?? null
 
     // Resolve member profiles by mobile_number
@@ -69,7 +68,7 @@ export async function POST(req: Request) {
       membersProfiles = (profiles ?? []) as Profile[]
     }
 
-    // IMPORTANT: verify each candidate has an auth user to satisfy FK split_group_members.user_id_fkey
+    // Verify each candidate has an auth user to satisfy FK split_group_members.user_id_fkey
     const verifiedProfiles: Profile[] = []
     if (membersProfiles.length > 0) {
       const checks = await Promise.all(
