@@ -10,43 +10,17 @@ export async function POST(request: NextRequest) {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser()
-
     if (userError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const body = await request.json()
-    const { expenseId, description, totalAmount, expenseDate, paidBy, participants } = body
+    const { expenseId, description, amount, paidBy, participants, expenseDate } = await request.json()
 
-    // Validate required fields
-    if (!expenseId || !description || !totalAmount || !expenseDate || !paidBy || !participants?.length) {
+    if (!expenseId || !description || !amount || !paidBy || !participants) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
 
-    // Get the existing expense to verify permissions
-    const { data: existingExpense, error: expenseError } = await supabase
-      .from("split_expenses")
-      .select("group_id, created_by")
-      .eq("id", expenseId)
-      .single()
-
-    if (expenseError || !existingExpense) {
-      return NextResponse.json({ error: "Expense not found" }, { status: 404 })
-    }
-
-    // Verify user is a member of the group
-    const { data: membership, error: membershipError } = await supabase
-      .from("split_group_members")
-      .select("id")
-      .eq("group_id", existingExpense.group_id)
-      .eq("user_id", user.id)
-      .single()
-
-    if (membershipError || !membership) {
-      return NextResponse.json({ error: "You are not a member of this group" }, { status: 403 })
-    }
-
-    // Get payer profile to get the name
+    // Get payer profile using user_id instead of id
     const { data: payerProfile, error: payerError } = await supabase
       .from("user_profiles")
       .select("user_id, full_name")
@@ -57,54 +31,56 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Payer not found" }, { status: 400 })
     }
 
-    // Update the expense record
-    const { error: updateExpenseError } = await supabase
+    // Update the expense
+    const { error: expenseError } = await supabase
       .from("split_expenses")
       .update({
         description,
-        total_amount: totalAmount,
-        expense_date: expenseDate,
+        total_amount: Number.parseFloat(amount),
         paid_by: payerProfile.user_id, // Use user_id instead of id
         paid_by_name: payerProfile.full_name,
-        original_expense_id: expenseId,
+        expense_date: expenseDate || new Date().toISOString().split("T")[0],
       })
       .eq("id", expenseId)
 
-    if (updateExpenseError) {
-      console.error("Error updating expense:", updateExpenseError)
+    if (expenseError) {
+      console.error("Error updating expense:", expenseError)
       return NextResponse.json({ error: "Failed to update expense" }, { status: 500 })
     }
 
     // Delete existing participants
-    const { error: deleteParticipantsError } = await supabase
+    const { error: deleteError } = await supabase
       .from("split_expense_participants")
       .delete()
       .eq("split_expense_id", expenseId)
 
-    if (deleteParticipantsError) {
-      console.error("Error deleting participants:", deleteParticipantsError)
+    if (deleteError) {
+      console.error("Error deleting participants:", deleteError)
       return NextResponse.json({ error: "Failed to update participants" }, { status: 500 })
     }
 
-    // Create new participant records
-    const participantRecords = participants.map((participant: any) => ({
+    // Create new participants
+    const participantData = participants.map((participant: any) => ({
       split_expense_id: expenseId,
-      user_id: participant.userId,
-      user_name: participant.userName,
-      amount_owed: participant.amount,
+      user_id: participant.user_id,
+      user_name: participant.user_name,
+      amount_owed: Number.parseFloat(participant.amount_owed),
       is_settled: false,
     }))
 
-    const { error: participantsError } = await supabase.from("split_expense_participants").insert(participantRecords)
+    const { error: participantsError } = await supabase.from("split_expense_participants").insert(participantData)
 
     if (participantsError) {
-      console.error("Error creating participants:", participantsError)
+      console.error("Participants creation error:", participantsError)
       return NextResponse.json({ error: "Failed to update split shares" }, { status: 500 })
     }
 
-    return NextResponse.json({ success: true })
-  } catch (error: any) {
-    console.error("Error in update-split:", error)
-    return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 })
+    return NextResponse.json({
+      success: true,
+      message: "Expense updated successfully",
+    })
+  } catch (error) {
+    console.error("Update split error:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }
