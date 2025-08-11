@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Users, Loader2, Plus, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
@@ -111,16 +110,34 @@ export default function SplitPage() {
       }))
       setGroups(processedGroups)
 
-      // 5) Overall balance for current user
-      const { data: parts, error: pErr } = await supabase
+      // 5) Calculate overall balance with correct logic - net amounts (what they paid - what they owe)
+      const { data: participantsData, error: participantsError } = await supabase
         .from("split_expense_participants")
-        .select("amount_owed,is_settled,user_id")
+        .select(`
+          user_id,
+          amount_owed,
+          is_settled,
+          split_expenses!inner(paid_by, total_amount)
+        `)
         .eq("user_id", user.id)
-      if (pErr) throw pErr
-      const balance = (parts || []).reduce((sum: number, r: any) => {
-        return sum + (r.is_settled ? 0 : Number(r.amount_owed || 0))
-      }, 0)
-      setTotalBalance(balance)
+        .in("split_expenses.group_id", groupIds)
+
+      if (participantsError) throw participantsError
+
+      let totalPaid = 0
+      let totalOwed = 0
+      ;(participantsData || []).forEach((participant: any) => {
+        // Add what they owe for this expense
+        totalOwed += participant.is_settled ? 0 : participant.amount_owed
+
+        // Add what they paid if they were the payer
+        if (participant.split_expenses.paid_by === participant.user_id) {
+          totalPaid += participant.split_expenses.total_amount
+        }
+      })
+
+      const netBalance = totalPaid - totalOwed
+      setTotalBalance(netBalance)
 
       // 6) Recent splits across user's groups
       const { data: splits, error: sErr } = await supabase
@@ -193,7 +210,7 @@ export default function SplitPage() {
             <div className="text-center">
               <p className="text-sm text-muted-foreground mb-1">Your Overall Balance</p>
               <p className={`text-2xl font-bold ${totalBalance >= 0 ? "text-green-500" : "text-red-500"}`}>
-                {totalBalance >= 0 ? "+" : "-"}₹{Math.abs(totalBalance).toLocaleString("en-IN")}
+                {totalBalance >= 0 ? "+" : ""}₹{Math.abs(totalBalance).toLocaleString("en-IN")}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
                 {totalBalance >= 0 ? "You are owed" : "You owe"} across all groups
@@ -244,24 +261,22 @@ export default function SplitPage() {
             {recentSplits.length === 0 ? (
               <div className="text-sm text-muted-foreground">No recent splits</div>
             ) : (
-              <ScrollArea className="max-h-80">
-                <div className="space-y-3">
-                  {recentSplits.map((s) => (
-                    <div key={s.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/20">
-                      <div>
-                        <div className="font-medium text-sm">{s.description}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {s.group_name} • Paid by {s.paid_by_name || "—"}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-semibold text-sm">₹{s.total_amount.toLocaleString("en-IN")}</div>
-                        <div className="text-xs text-muted-foreground">{formatDate(s.expense_date)}</div>
+              <div className="space-y-3">
+                {recentSplits.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/20">
+                    <div>
+                      <div className="font-medium text-sm">{s.description}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {s.group_name} • Paid by {s.paid_by_name || "—"}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </ScrollArea>
+                    <div className="text-right">
+                      <div className="font-semibold text-sm">₹{s.total_amount.toLocaleString("en-IN")}</div>
+                      <div className="text-xs text-muted-foreground">{formatDate(s.expense_date)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
