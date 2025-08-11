@@ -1,11 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 
-export async function PUT(request: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     const supabase = createClient()
 
-    // Get the current user
+    // Get current user
     const {
       data: { user },
       error: userError,
@@ -16,18 +16,29 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { expenseId, groupId, description, total_amount, expense_date, paid_by_mobile, participants } = body
+    const { expenseId, description, totalAmount, expenseDate, paidBy, participants } = body
 
     // Validate required fields
-    if (!expenseId || !groupId || !description || !total_amount || !expense_date || !paid_by_mobile || !participants) {
+    if (!expenseId || !description || !totalAmount || !expenseDate || !paidBy || !participants?.length) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    }
+
+    // Get the existing expense to verify permissions
+    const { data: existingExpense, error: expenseError } = await supabase
+      .from("split_expenses")
+      .select("group_id, created_by")
+      .eq("id", expenseId)
+      .single()
+
+    if (expenseError || !existingExpense) {
+      return NextResponse.json({ error: "Expense not found" }, { status: 404 })
     }
 
     // Verify user is a member of the group
     const { data: membership, error: membershipError } = await supabase
       .from("split_group_members")
       .select("id")
-      .eq("group_id", groupId)
+      .eq("group_id", existingExpense.group_id)
       .eq("user_id", user.id)
       .single()
 
@@ -35,38 +46,27 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "You are not a member of this group" }, { status: 403 })
     }
 
-    // Verify the expense exists and belongs to the group
-    const { data: existingExpense, error: expenseCheckError } = await supabase
-      .from("split_expenses")
-      .select("id")
-      .eq("id", expenseId)
-      .eq("group_id", groupId)
-      .single()
-
-    if (expenseCheckError || !existingExpense) {
-      return NextResponse.json({ error: "Expense not found" }, { status: 404 })
-    }
-
-    // Get the payer's user_id and name from mobile number - use user_id not id
+    // Get payer profile to get the name
     const { data: payerProfile, error: payerError } = await supabase
       .from("user_profiles")
       .select("user_id, full_name")
-      .eq("mobile_number", paid_by_mobile)
+      .eq("user_id", paidBy)
       .single()
 
     if (payerError || !payerProfile) {
       return NextResponse.json({ error: "Payer not found" }, { status: 400 })
     }
 
-    // Update the expense - use user_id for paid_by field
+    // Update the expense record
     const { error: updateExpenseError } = await supabase
       .from("split_expenses")
       .update({
         description,
-        total_amount,
-        expense_date,
+        total_amount: totalAmount,
+        expense_date: expenseDate,
         paid_by: payerProfile.user_id, // Use user_id instead of id
         paid_by_name: payerProfile.full_name,
+        original_expense_id: expenseId,
       })
       .eq("id", expenseId)
 
@@ -82,48 +82,29 @@ export async function PUT(request: NextRequest) {
       .eq("split_expense_id", expenseId)
 
     if (deleteParticipantsError) {
-      console.error("Error deleting existing participants:", deleteParticipantsError)
+      console.error("Error deleting participants:", deleteParticipantsError)
       return NextResponse.json({ error: "Failed to update participants" }, { status: 500 })
     }
 
-    // Create new participants
-    const participantRecords = []
-    for (const [mobile_number, amount_owed] of Object.entries(participants)) {
-      // Get user details for this mobile number - use user_id not id
-      const { data: userProfile, error: userError } = await supabase
-        .from("user_profiles")
-        .select("user_id, full_name")
-        .eq("mobile_number", mobile_number)
-        .single()
-
-      if (userError || !userProfile) {
-        console.error(`User not found for mobile: ${mobile_number}`)
-        continue
-      }
-
-      participantRecords.push({
-        split_expense_id: expenseId,
-        user_id: userProfile.user_id, // Use user_id instead of id
-        user_name: userProfile.full_name,
-        amount_owed: Number(amount_owed),
-        is_settled: false,
-      })
-    }
-
-    if (participantRecords.length === 0) {
-      return NextResponse.json({ error: "No valid participants found" }, { status: 400 })
-    }
+    // Create new participant records
+    const participantRecords = participants.map((participant: any) => ({
+      split_expense_id: expenseId,
+      user_id: participant.userId,
+      user_name: participant.userName,
+      amount_owed: participant.amount,
+      is_settled: false,
+    }))
 
     const { error: participantsError } = await supabase.from("split_expense_participants").insert(participantRecords)
 
     if (participantsError) {
-      console.error("Error creating new participants:", participantsError)
-      return NextResponse.json({ error: "Failed to update participants" }, { status: 500 })
+      console.error("Error creating participants:", participantsError)
+      return NextResponse.json({ error: "Failed to update split shares" }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
-  } catch (error) {
-    console.error("Error updating split:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  } catch (error: any) {
+    console.error("Error in update-split:", error)
+    return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 })
   }
 }

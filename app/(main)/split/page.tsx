@@ -1,253 +1,234 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { Users, Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { useEffect, useMemo, useState, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Users, Loader2, Plus, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
 import { CreateGroupDialog } from "@/components/main/create-group-dialog"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
+import { useRouter } from "next/navigation"
 
-interface Group {
+type Group = {
   id: string
   name: string
-  created_by: string
-  created_at: string
+  description: string | null
   member_count: number
-  total_amount: number
-  user_balance: number
+  total_expenses: number
 }
 
 export default function SplitPage() {
+  const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
-  const supabase = createClient()
 
-  const [groups, setGroups] = useState<Group[]>([])
   const [loading, setLoading] = useState(true)
-  const [showCreateGroup, setShowCreateGroup] = useState(false)
-  const [showAddSplit, setShowAddSplit] = useState(false)
-  const [overallBalance, setOverallBalance] = useState(0)
+  const [groups, setGroups] = useState<Group[]>([])
+  const [totalBalance, setTotalBalance] = useState(0)
 
-  useEffect(() => {
-    loadGroups()
-  }, [])
+  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false)
+  const [isCreateSplitOpen, setIsCreateSplitOpen] = useState(false)
 
-  const loadGroups = async () => {
+  const fetchAll = useCallback(async () => {
+    setLoading(true)
     try {
-      setLoading(true)
       const {
         data: { user },
-        error: userError,
+        error: userErr,
       } = await supabase.auth.getUser()
-      if (userError || !user) {
-        toast.error("Please log in to view your groups")
+      if (userErr) throw userErr
+      if (!user) {
+        setGroups([])
+        setTotalBalance(0)
+        setLoading(false)
         return
       }
 
-      // Get groups where user is a member
-      const { data: membershipData, error: membershipError } = await supabase
+      // 1) Find groups where current user is a member
+      const { data: membershipRows, error: mErr } = await supabase
         .from("split_group_members")
+        .select("group_id")
+        .eq("user_id", user.id)
+      if (mErr) throw mErr
+
+      const groupIds = (membershipRows || []).map((r: any) => r.group_id)
+      if (groupIds.length === 0) {
+        setGroups([])
+        setTotalBalance(0)
+        setLoading(false)
+        return
+      }
+
+      // 2) Load group info
+      const { data: groupRows, error: gErr } = await supabase
+        .from("split_groups")
+        .select("id,name,description")
+        .in("id", groupIds)
+        .order("name", { ascending: true })
+      if (gErr) throw gErr
+
+      // 3) Count members per group
+      const { data: allMembers, error: cErr } = await supabase
+        .from("split_group_members")
+        .select("group_id")
+        .in("group_id", groupIds)
+      if (cErr) throw cErr
+      const memberCount = new Map<string, number>()
+      ;(allMembers || []).forEach((r: any) => {
+        memberCount.set(r.group_id, (memberCount.get(r.group_id) || 0) + 1)
+      })
+
+      // 4) Totals per group
+      const { data: groupTotals, error: tErr } = await supabase
+        .from("split_expenses")
+        .select("group_id,total_amount")
+        .in("group_id", groupIds)
+      if (tErr) throw tErr
+      const totals = new Map<string, number>()
+      ;(groupTotals || []).forEach((r: any) => {
+        totals.set(r.group_id, (totals.get(r.group_id) || 0) + Number(r.total_amount || 0))
+      })
+
+      const processedGroups: Group[] = (groupRows || []).map((g: any) => ({
+        id: g.id,
+        name: g.name,
+        description: g.description ?? null,
+        member_count: memberCount.get(g.id) || 0,
+        total_expenses: totals.get(g.id) || 0,
+      }))
+      setGroups(processedGroups)
+
+      // 5) Calculate overall balance with correct logic - net amounts (what they paid - what they owe)
+      const { data: participantsData, error: participantsError } = await supabase
+        .from("split_expense_participants")
         .select(`
-          group_id,
-          split_groups!inner(
-            id,
-            name,
-            created_by,
-            created_at
-          )
+          user_id,
+          amount_owed,
+          is_settled,
+          split_expenses!inner(paid_by, total_amount, group_id)
         `)
         .eq("user_id", user.id)
+        .in("split_expenses.group_id", groupIds)
 
-      if (membershipError) throw membershipError
+      if (participantsError) throw participantsError
 
-      // Calculate stats for each group and overall balance
-      let totalOverallBalance = 0
-      const groupsWithStats = await Promise.all(
-        (membershipData || []).map(async (membership: any) => {
-          const group = membership.split_groups
+      let totalPaid = 0
+      let totalOwed = 0
+      ;(participantsData || []).forEach((participant: any) => {
+        // Add what they owe for this expense
+        totalOwed += participant.is_settled ? 0 : participant.amount_owed
 
-          // Get member count
-          const { count: memberCount } = await supabase
-            .from("split_group_members")
-            .select("*", { count: "exact", head: true })
-            .eq("group_id", group.id)
+        // Add what they paid if they were the payer
+        if (participant.split_expenses.paid_by === participant.user_id) {
+          totalPaid += participant.split_expenses.total_amount
+        }
+      })
 
-          // Get total expenses amount
-          const { data: expenses, error: expensesError } = await supabase
-            .from("split_expenses")
-            .select("total_amount")
-            .eq("group_id", group.id)
-
-          if (expensesError) throw expensesError
-
-          const totalAmount = (expenses || []).reduce((sum: number, expense: any) => sum + expense.total_amount, 0)
-
-          // Calculate user's balance in this group
-          // Get total amount paid by user
-          const { data: paidExpenses, error: paidError } = await supabase
-            .from("split_expenses")
-            .select("total_amount")
-            .eq("group_id", group.id)
-            .eq("paid_by", user.id)
-
-          if (paidError) throw paidError
-
-          const totalPaid = (paidExpenses || []).reduce((sum: number, expense: any) => sum + expense.total_amount, 0)
-
-          // Get total amount owed by user
-          const { data: owedExpenses, error: owedError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed, split_expenses!inner(group_id)")
-            .eq("user_id", user.id)
-            .eq("split_expenses.group_id", group.id)
-
-          if (owedError) throw owedError
-
-          const totalOwed = (owedExpenses || []).reduce((sum: number, expense: any) => sum + expense.amount_owed, 0)
-
-          // Net balance = totalPaid - totalOwed
-          const userBalance = totalPaid - totalOwed
-          totalOverallBalance += userBalance
-
-          return {
-            id: group.id,
-            name: group.name,
-            created_by: group.created_by,
-            created_at: group.created_at,
-            member_count: memberCount || 0,
-            total_amount: totalAmount,
-            user_balance: Math.round(userBalance * 100) / 100, // Round to 2 decimal places
-          }
-        }),
-      )
-
-      setGroups(groupsWithStats)
-      setOverallBalance(Math.round(totalOverallBalance * 100) / 100)
-    } catch (error: any) {
-      console.error("Error loading groups:", error)
-      toast.error(error.message || "Failed to load groups")
+      const netBalance = totalPaid - totalOwed
+      setTotalBalance(netBalance)
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.message || "Failed to load Split data")
     } finally {
       setLoading(false)
     }
-  }
+  }, [supabase])
 
-  const handleGroupClick = (groupId: string) => {
-    router.push(`/split/group/${groupId}`)
-  }
+  useEffect(() => {
+    fetchAll()
+  }, [fetchAll])
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading your groups...</p>
-        </div>
+      <div className="container mx-auto p-4 flex items-center justify-center h-[calc(100vh-5rem)]">
+        <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="sticky top-0 z-10 bg-background border-b border-gray-800 px-4 py-4">
+    <>
+      <main className="p-4 max-w-3xl mx-auto space-y-6">
+        {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Split Expenses</h1>
-            <p className="text-muted-foreground">Manage shared expenses with groups</p>
+            <h1 className="text-2xl font-semibold">Split Expenses</h1>
+            <p className="text-sm text-muted-foreground">Manage shared expenses with groups</p>
           </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setShowCreateGroup(true)}
-              className="bg-transparent border-gray-800"
-            >
-              <Users className="h-4 w-4 mr-2" />
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => setIsCreateGroupOpen(true)} className="flex items-center gap-2">
+              <UserPlus className="h-4 w-4" />
               Create Group
             </Button>
-            <Button onClick={() => setShowAddSplit(true)} className="bg-purple-600 hover:bg-purple-700">
-              <Plus className="h-4 w-4 mr-2" />
+            <Button onClick={() => setIsCreateSplitOpen(true)} className="bg-purple-600 hover:bg-purple-700">
+              <Plus className="h-4 w-4 mr-1" />
               Add Split
             </Button>
           </div>
         </div>
-      </div>
 
-      <div className="p-4 space-y-6">
         {/* Overall Balance */}
-        <Card className="bg-background border-gray-800">
-          <CardContent className="p-6 text-center">
-            <h2 className="text-lg font-medium text-muted-foreground mb-2">Your Overall Balance</h2>
-            <p className={`text-3xl font-bold ${overallBalance >= 0 ? "text-green-600" : "text-red-600"}`}>
-              {overallBalance >= 0 ? "+" : ""}₹{overallBalance}
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {overallBalance >= 0 ? "You are owed across all groups" : "You owe across all groups"}
-            </p>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-center">
+              <p className="text-sm text-muted-foreground mb-1">Your Overall Balance</p>
+              <p className={`text-2xl font-bold ${totalBalance >= 0 ? "text-green-500" : "text-red-500"}`}>
+                {totalBalance >= 0 ? "+" : ""}₹{Math.abs(totalBalance).toLocaleString("en-IN")}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {totalBalance >= 0 ? "You are owed" : "You owe"} across all groups
+              </p>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Groups */}
-        <Card className="bg-background border-gray-800">
+        {/* Groups list */}
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
+              <Users className="h-5 w-5 text-purple-500" />
               Your Groups
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent>
             {groups.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No groups yet</p>
-                <p className="text-sm">Create your first group to start splitting expenses</p>
-              </div>
+              <div className="text-sm text-muted-foreground">No groups yet — create one to get started.</div>
             ) : (
-              groups.map((group) => (
-                <div
-                  key={group.id}
-                  onClick={() => handleGroupClick(group.id)}
-                  className="p-4 rounded-md bg-muted/20 hover:bg-muted/30 cursor-pointer transition-colors"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium text-foreground">{group.name}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        {group.member_count} members • ₹{group.total_amount} total
-                      </p>
+              <div className="space-y-3">
+                {groups.map((g) => (
+                  <button
+                    key={g.id}
+                    onClick={() => router.push(`/split/group/${g.id}`)}
+                    className="w-full text-left p-4 rounded-lg bg-muted/20 hover:bg-muted/40 transition-colors"
+                  >
+                    <div className="font-medium">{g.name}</div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {g.member_count} members • ₹{g.total_expenses.toLocaleString("en-IN")} total
                     </div>
-                    <div className="text-right">
-                      <p className={`font-semibold ${group.user_balance >= 0 ? "text-green-600" : "text-red-600"}`}>
-                        {group.user_balance >= 0 ? "+" : ""}₹{group.user_balance}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {group.user_balance >= 0 ? "you get back" : "you owe"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))
+                    {g.description ? (
+                      <div className="text-xs text-muted-foreground mt-1 line-clamp-1">{g.description}</div>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
-      </div>
+      </main>
 
-      {/* Create Group Dialog */}
+      {/* Modals */}
       <CreateGroupDialog
-        isOpen={showCreateGroup}
-        onClose={() => setShowCreateGroup(false)}
-        onGroupCreated={loadGroups}
+        isOpen={isCreateGroupOpen}
+        onClose={() => setIsCreateGroupOpen(false)}
+        onGroupCreated={fetchAll}
       />
-
-      {/* Add Split Dialog */}
       <SplitExpenseDialog
-        isOpen={showAddSplit}
-        onClose={() => setShowAddSplit(false)}
-        onCreated={loadGroups}
+        isOpen={isCreateSplitOpen}
+        onClose={() => setIsCreateSplitOpen(false)}
+        onCreated={fetchAll}
         transaction={null}
         selectedGroupId={null}
       />
-    </div>
+    </>
   )
 }
