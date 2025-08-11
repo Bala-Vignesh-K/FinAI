@@ -27,6 +27,18 @@ type TransactionLite = {
   date: string
 } | null
 
+interface GroupExpense {
+  id: string
+  description: string
+  total_amount: number
+  paid_by: string
+  paid_by_name: string
+  expense_date: string
+  participants_count: number
+  created_at: string
+  original_expense_id: string | null
+}
+
 interface SplitExpenseDialogProps {
   isOpen: boolean
   onClose: () => void
@@ -35,6 +47,8 @@ interface SplitExpenseDialogProps {
   transaction: TransactionLite
   // Optional preselected group id; if null we auto-pick first group the user is in
   selectedGroupId: string | null
+  // For editing existing expenses
+  editingExpense?: GroupExpense | null
 }
 
 export function SplitExpenseDialog({
@@ -43,6 +57,7 @@ export function SplitExpenseDialog({
   onCreated,
   transaction,
   selectedGroupId,
+  editingExpense,
 }: SplitExpenseDialogProps) {
   const supabase = createClient()
 
@@ -73,13 +88,23 @@ export function SplitExpenseDialog({
   // Loading state
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Prefill from transaction safely
+  // Prefill from transaction or editing expense
   useEffect(() => {
     if (!isOpen) return
-    if (transaction) {
+
+    if (editingExpense) {
+      // Editing mode - prefill with expense data
+      setDescription(editingExpense.description)
+      setAmount(editingExpense.total_amount)
+      setDate(editingExpense.expense_date)
+      setGroupId(selectedGroupId)
+
+      // Load existing participants for editing
+      loadExistingParticipants(editingExpense.id)
+    } else if (transaction) {
+      // From transaction
       setDescription(transaction.description || "")
       setAmount(transaction.amount || 0)
-      // transaction.date expected ISO. Fallback to today if invalid.
       const d = (() => {
         try {
           return new Date(transaction.date)
@@ -89,11 +114,55 @@ export function SplitExpenseDialog({
       })()
       setDate(d.toISOString().slice(0, 10))
     } else {
+      // New expense
       setDescription("")
       setAmount(0)
       setDate(new Date().toISOString().slice(0, 10))
     }
-  }, [isOpen, transaction])
+  }, [isOpen, transaction, editingExpense, selectedGroupId])
+
+  const loadExistingParticipants = async (expenseId: string) => {
+    try {
+      const { data: participants, error } = await supabase
+        .from("split_expense_participants")
+        .select("user_name, amount_owed")
+        .eq("split_expense_id", expenseId)
+
+      if (error) throw error
+
+      // Find the mobile numbers for these participants
+      const userNames = participants?.map((p) => p.user_name) || []
+      const { data: profiles, error: profilesError } = await supabase
+        .from("user_profiles")
+        .select("full_name, mobile_number")
+        .in("full_name", userNames)
+
+      if (profilesError) throw profilesError
+
+      // Set up the amounts map and selected mobiles
+      const amounts: Record<string, number> = {}
+      const mobiles: string[] = []
+
+      profiles?.forEach((profile) => {
+        const participant = participants?.find((p) => p.user_name === profile.full_name)
+        if (participant) {
+          amounts[profile.mobile_number] = participant.amount_owed
+          mobiles.push(profile.mobile_number)
+        }
+      })
+
+      setAmountMap(amounts)
+      setSelectedMobiles(mobiles)
+
+      // Find who paid by matching paid_by_name with mobile
+      const payer = profiles?.find((p) => p.full_name === editingExpense?.paid_by_name)
+      if (payer) {
+        setPaidByMobile(payer.mobile_number)
+      }
+    } catch (error) {
+      console.error("Error loading existing participants:", error)
+    }
+  }
 
   // Load groups when opened
   useEffect(() => {
@@ -153,9 +222,11 @@ export function SplitExpenseDialog({
     const loadMembers = async () => {
       if (!isOpen || !groupId) {
         setMembers([])
-        setPaidByMobile("")
-        setSelectedMobiles([])
-        setAmountMap({})
+        if (!editingExpense) {
+          setPaidByMobile("")
+          setSelectedMobiles([])
+          setAmountMap({})
+        }
         return
       }
       setMembersLoading(true)
@@ -171,27 +242,29 @@ export function SplitExpenseDialog({
         const list: Member[] = (data || []) as any
         setMembers(list)
 
-        // Default: everyone selected
-        const mobiles = list.map((m) => m.mobile_number)
-        setSelectedMobiles(mobiles)
+        if (!editingExpense) {
+          // Default: everyone selected (only for new expenses)
+          const mobiles = list.map((m) => m.mobile_number)
+          setSelectedMobiles(mobiles)
 
-        // Default paidBy = current user (by matching their mobile), else first member
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        let myMobile = ""
-        if (user) {
-          const { data: me, error: meErr } = await supabase
-            .from("user_profiles")
-            .select("mobile_number")
-            .eq("id", user.id)
-            .maybeSingle()
-          if (!meErr && me?.mobile_number) myMobile = me.mobile_number as string
+          // Default paidBy = current user (by matching their mobile), else first member
+          const {
+            data: { user },
+          } = await supabase.auth.getUser()
+          let myMobile = ""
+          if (user) {
+            const { data: me, error: meErr } = await supabase
+              .from("user_profiles")
+              .select("mobile_number")
+              .eq("id", user.id)
+              .maybeSingle()
+            if (!meErr && me?.mobile_number) myMobile = me.mobile_number as string
+          }
+          setPaidByMobile(myMobile || mobiles[0] || "")
+
+          // Reset individual amounts
+          setAmountMap({})
         }
-        setPaidByMobile(myMobile || mobiles[0] || "")
-
-        // Reset individual amounts
-        setAmountMap({})
       } catch (e: any) {
         console.error(e)
         toast.error(e?.message || "Failed to load group members")
@@ -201,7 +274,7 @@ export function SplitExpenseDialog({
     }
 
     loadMembers()
-  }, [isOpen, groupId])
+  }, [isOpen, groupId, editingExpense])
 
   // Equal split recompute
   useEffect(() => {
@@ -274,29 +347,53 @@ export function SplitExpenseDialog({
         throw new Error("At least one participant must have an amount greater than 0")
       }
 
-      const res = await fetch("/api/split/create-split", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          groupId,
-          description: description.trim(),
-          total_amount: amount,
-          expense_date: date,
-          paid_by_mobile: paidByMobile,
-          participants: validParticipants, // { mobile_number: amount }
-          original_expense_id: transaction?.id ?? null,
-        }),
-      })
+      if (editingExpense) {
+        // Update existing expense
+        const res = await fetch(`/api/split/update-split`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expenseId: editingExpense.id,
+            groupId,
+            description: description.trim(),
+            total_amount: amount,
+            expense_date: date,
+            paid_by_mobile: paidByMobile,
+            participants: validParticipants,
+          }),
+        })
 
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(json?.error || "Failed to create split")
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(json?.error || "Failed to update split")
 
-      toast.success("Split created successfully")
+        toast.success("Split updated successfully")
+      } else {
+        // Create new expense
+        const res = await fetch("/api/split/create-split", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            groupId,
+            description: description.trim(),
+            total_amount: amount,
+            expense_date: date,
+            paid_by_mobile: paidByMobile,
+            participants: validParticipants,
+            original_expense_id: transaction?.id ?? null,
+          }),
+        })
+
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(json?.error || "Failed to create split")
+
+        toast.success("Split created successfully")
+      }
+
       onClose()
       onCreated?.()
     } catch (e: any) {
       console.error(e)
-      toast.error(e?.message || "Failed to create split")
+      toast.error(e?.message || "Failed to save split")
     } finally {
       setIsSubmitting(false)
     }
@@ -308,7 +405,7 @@ export function SplitExpenseDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
-            {transaction ? "Split This Expense" : "Create a Split"}
+            {editingExpense ? "Edit Split" : transaction ? "Split This Expense" : "Create a Split"}
           </DialogTitle>
         </DialogHeader>
 
@@ -325,7 +422,7 @@ export function SplitExpenseDialog({
                 You are not a member of any group yet. Create a group first to split expenses.
               </div>
             ) : (
-              <Select value={groupId ?? undefined} onValueChange={(v) => setGroupId(v)}>
+              <Select value={groupId ?? undefined} onValueChange={(v) => setGroupId(v)} disabled={!!editingExpense}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a group" />
                 </SelectTrigger>
@@ -494,8 +591,10 @@ export function SplitExpenseDialog({
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                Creating...
+                {editingExpense ? "Updating..." : "Creating..."}
               </>
+            ) : editingExpense ? (
+              "Update Split"
             ) : (
               "Save Split"
             )}
