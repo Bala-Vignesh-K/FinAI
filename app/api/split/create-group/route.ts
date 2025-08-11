@@ -1,8 +1,8 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
     const { name, description, memberMobiles } = await request.json()
 
@@ -48,15 +48,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Prepare members array starting with creator
-    const members = [
-      {
-        group_id: group.id,
-        user_id: user.id,
-        user_name: creatorProfile?.full_name || "Unknown",
-        mobile_number: creatorProfile?.mobile_number || "",
-        added_by: user.id,
-      },
-    ]
+    const members = []
+
+    // Add creator first
+    members.push({
+      group_id: group.id,
+      user_id: user.id,
+      user_name: creatorProfile?.full_name || "Unknown",
+      mobile_number: creatorProfile?.mobile_number || "",
+      added_by: user.id,
+    })
 
     // Add selected members
     if (memberMobiles && memberMobiles.length > 0) {
@@ -71,24 +72,58 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 })
       }
 
-      // Add each selected user to members array
-      selectedUsers?.forEach((user) => {
-        members.push({
-          group_id: group.id,
-          user_id: user.id,
-          user_name: user.full_name,
-          mobile_number: user.mobile_number,
-          added_by: user.id,
-        })
+      // Add each selected user to members array (avoid duplicating creator)
+      selectedUsers?.forEach((selectedUser) => {
+        if (selectedUser.id !== user.id) {
+          members.push({
+            group_id: group.id,
+            user_id: selectedUser.id,
+            user_name: selectedUser.full_name,
+            mobile_number: selectedUser.mobile_number,
+            added_by: user.id,
+          })
+        }
       })
     }
 
-    // Insert all members
+    // Insert all members with error handling
     const { error: membersError } = await serviceClient.from("split_group_members").insert(members)
 
     if (membersError) {
       console.error("Members insert error:", membersError)
-      return NextResponse.json({ error: "Failed to add members" }, { status: 500 })
+
+      // If it's a foreign key constraint error, provide a more specific message
+      if (membersError.code === "23503" && membersError.message.includes("user_id_fkey")) {
+        // Try to insert only the creator to see if that works
+        const { error: creatorOnlyError } = await serviceClient.from("split_group_members").insert([
+          {
+            group_id: group.id,
+            user_id: user.id,
+            user_name: creatorProfile?.full_name || "Unknown",
+            mobile_number: creatorProfile?.mobile_number || "",
+            added_by: user.id,
+          },
+        ])
+
+        if (creatorOnlyError) {
+          return NextResponse.json(
+            { error: "Database constraint error. Please run the FK update script first." },
+            { status: 500 },
+          )
+        }
+
+        return NextResponse.json({
+          success: true,
+          group: {
+            id: group.id,
+            name: group.name,
+            description: group.description,
+          },
+          warning: "Group created but some members could not be added due to database constraints.",
+        })
+      }
+
+      return NextResponse.json({ error: "Failed to add members to group" }, { status: 500 })
     }
 
     return NextResponse.json({

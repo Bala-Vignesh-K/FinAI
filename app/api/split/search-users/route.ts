@@ -1,10 +1,11 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { createClient as createServiceClient } from "@supabase/supabase-js"
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
-    const query = searchParams.get("q")
+    const query = searchParams.get("q")?.trim()
 
     if (!query) {
       return NextResponse.json({ users: [] })
@@ -21,25 +22,25 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Search users by mobile number (partial match)
-    const { data: users, error } = await supabase
+    // Create service role client for database operations
+    const serviceClient = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    )
+
+    // Search for users by mobile number (partial match)
+    const { data: users, error: searchError } = await serviceClient
       .from("user_profiles")
-      .select("id, full_name, mobile_number")
+      .select("full_name, mobile_number")
       .ilike("mobile_number", `%${query}%`)
-      .neq("id", user.id) // Exclude current user
       .limit(10)
 
-    if (error) {
-      console.error("Search error:", error)
+    if (searchError) {
+      console.error("Search error:", searchError)
       return NextResponse.json({ error: "Search failed" }, { status: 500 })
     }
 
-    return NextResponse.json({
-      users: users.map((user) => ({
-        full_name: user.full_name,
-        mobile_number: user.mobile_number,
-      })),
-    })
+    return NextResponse.json({ users: users || [] })
   } catch (error) {
     console.error("Search users error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

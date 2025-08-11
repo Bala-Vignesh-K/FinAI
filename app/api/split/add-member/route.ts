@@ -23,6 +23,10 @@ export async function POST(request: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
     )
 
+    if (!memberMobiles || memberMobiles.length === 0) {
+      return NextResponse.json({ error: "No members to add" }, { status: 400 })
+    }
+
     // Get user profiles for selected mobile numbers
     const { data: selectedUsers, error: usersError } = await serviceClient
       .from("user_profiles")
@@ -35,30 +39,55 @@ export async function POST(request: NextRequest) {
     }
 
     if (!selectedUsers || selectedUsers.length === 0) {
-      return NextResponse.json({ error: "No users found" }, { status: 404 })
+      return NextResponse.json({ error: "No valid users found" }, { status: 400 })
     }
 
-    // Prepare members array
-    const members = selectedUsers.map((selectedUser) => ({
-      group_id: groupId,
-      user_id: selectedUser.id,
-      user_name: selectedUser.full_name,
-      mobile_number: selectedUser.mobile_number,
-      added_by: user.id,
-      joined_at: new Date().toISOString(),
-    }))
+    // Check if users are already members
+    const { data: existingMembers } = await serviceClient
+      .from("split_group_members")
+      .select("user_id")
+      .eq("group_id", groupId)
+      .in(
+        "user_id",
+        selectedUsers.map((u) => u.id),
+      )
 
-    // Insert members
-    const { error: membersError } = await serviceClient.from("split_group_members").insert(members)
+    const existingUserIds = new Set(existingMembers?.map((m) => m.user_id) || [])
 
-    if (membersError) {
-      console.error("Members insert error:", membersError)
+    // Filter out existing members
+    const newMembers = selectedUsers
+      .filter((user) => !existingUserIds.has(user.id))
+      .map((user) => ({
+        group_id: groupId,
+        user_id: user.id,
+        user_name: user.full_name,
+        mobile_number: user.mobile_number,
+        added_by: user.id,
+      }))
+
+    if (newMembers.length === 0) {
+      return NextResponse.json({ error: "All selected users are already members" }, { status: 400 })
+    }
+
+    // Insert new members
+    const { error: insertError } = await serviceClient.from("split_group_members").insert(newMembers)
+
+    if (insertError) {
+      console.error("Add member error:", insertError)
+
+      if (insertError.code === "23503" && insertError.message.includes("user_id_fkey")) {
+        return NextResponse.json(
+          { error: "Database constraint error. Please run the FK update script first." },
+          { status: 500 },
+        )
+      }
+
       return NextResponse.json({ error: "Failed to add members" }, { status: 500 })
     }
 
     return NextResponse.json({
       success: true,
-      message: `Added ${selectedUsers.length} member(s) to group`,
+      addedCount: newMembers.length,
     })
   } catch (error) {
     console.error("Add member error:", error)
