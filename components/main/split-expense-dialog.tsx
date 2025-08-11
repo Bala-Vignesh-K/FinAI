@@ -70,6 +70,9 @@ export function SplitExpenseDialog({
   const [amount, setAmount] = useState<number>(0)
   const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 10))
 
+  // Loading state
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
   // Prefill from transaction safely
   useEffect(() => {
     if (!isOpen) return
@@ -253,9 +256,24 @@ export function SplitExpenseDialog({
   }
 
   const handleSubmit = async () => {
-    if (!canSubmit || !groupId) return
+    if (!canSubmit || !groupId || isSubmitting) return
+
+    setIsSubmitting(true)
     try {
       const participants = computeAmounts()
+
+      // Validate participants have amounts > 0
+      const validParticipants: Record<string, number> = {}
+      for (const [mobile, amt] of Object.entries(participants)) {
+        if (amt > 0) {
+          validParticipants[mobile] = amt
+        }
+      }
+
+      if (Object.keys(validParticipants).length === 0) {
+        throw new Error("At least one participant must have an amount greater than 0")
+      }
+
       const res = await fetch("/api/split/create-split", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -265,19 +283,22 @@ export function SplitExpenseDialog({
           total_amount: amount,
           expense_date: date,
           paid_by_mobile: paidByMobile,
-          participants, // { mobile_number: amount }
+          participants: validParticipants, // { mobile_number: amount }
           original_expense_id: transaction?.id ?? null,
         }),
       })
+
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json?.error || "Failed to create split")
 
-      toast.success("Split created")
+      toast.success("Split created successfully")
       onClose()
       onCreated?.()
     } catch (e: any) {
       console.error(e)
       toast.error(e?.message || "Failed to create split")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -430,6 +451,7 @@ export function SplitExpenseDialog({
                                   [m.mobile_number]: Number.parseFloat(e.target.value) || 0,
                                 }))
                               }
+                              disabled={!checked}
                             />
                             <span className="text-xs text-muted-foreground">%</span>
                           </div>
@@ -445,6 +467,7 @@ export function SplitExpenseDialog({
                                 [m.mobile_number]: Number.parseFloat(e.target.value) || 0,
                               }))
                             }
+                            disabled={!checked || method === "equal"}
                           />
                         )}
                       </div>
@@ -460,11 +483,22 @@ export function SplitExpenseDialog({
         </ScrollArea>
 
         <div className="flex gap-2 pt-3 border-t">
-          <Button variant="outline" onClick={onClose} className="flex-1 bg-transparent">
+          <Button variant="outline" onClick={onClose} className="flex-1 bg-transparent" disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={!canSubmit} className="flex-1 bg-purple-600 hover:bg-purple-700">
-            Save Split
+          <Button
+            onClick={handleSubmit}
+            disabled={!canSubmit || isSubmitting}
+            className="flex-1 bg-purple-600 hover:bg-purple-700"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Creating...
+              </>
+            ) : (
+              "Save Split"
+            )}
           </Button>
         </div>
       </DialogContent>

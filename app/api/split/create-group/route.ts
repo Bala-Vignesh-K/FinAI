@@ -1,99 +1,94 @@
-import { NextResponse } from "next/server"
+import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { createClient as createServiceClient } from "@supabase/supabase-js"
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const { name, description, memberMobiles } = await request.json()
-
     const supabase = createClient()
 
     // Get current user
     const {
       data: { user },
-      error: authError,
+      error: userError,
     } = await supabase.auth.getUser()
-    if (authError || !user) {
+    if (userError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Create service role client for database operations
-    const serviceClient = createServiceClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    )
+    const { name, memberMobiles } = await request.json()
 
-    // Get creator's profile from user_profiles table
-    const { data: creatorProfile, error: creatorError } = await serviceClient
+    if (!name?.trim()) {
+      return NextResponse.json({ error: "Group name is required" }, { status: 400 })
+    }
+
+    // Get current user's profile
+    const { data: currentUserProfile, error: profileError } = await supabase
       .from("user_profiles")
       .select("user_id, full_name, mobile_number")
-      .eq("user_id", user.id)
+      .eq("id", user.id)
       .single()
 
-    if (creatorError || !creatorProfile) {
-      console.error("Creator profile error:", creatorError)
-      return NextResponse.json({ error: "Creator profile not found" }, { status: 400 })
+    if (profileError || !currentUserProfile) {
+      return NextResponse.json({ error: "User profile not found" }, { status: 400 })
     }
 
     // Create the group
-    const { data: group, error: groupError } = await serviceClient
+    const { data: group, error: groupError } = await supabase
       .from("split_groups")
       .insert({
         name: name.trim(),
-        description: description?.trim() || null,
         created_by: user.id,
       })
       .select()
       .single()
 
-    if (groupError || !group) {
+    if (groupError) {
       console.error("Group creation error:", groupError)
       return NextResponse.json({ error: "Failed to create group" }, { status: 500 })
     }
 
-    // Prepare members array starting with creator
-    const members = [
+    // Add creator as first member
+    const membersToAdd = [
       {
         group_id: group.id,
-        user_id: creatorProfile.user_id,
-        user_name: creatorProfile.full_name,
-        mobile_number: creatorProfile.mobile_number,
-        added_by: user.id,
+        user_id: currentUserProfile.user_id,
+        user_name: currentUserProfile.full_name,
+        mobile_number: currentUserProfile.mobile_number,
       },
     ]
 
     // Add selected members if any
     if (memberMobiles && memberMobiles.length > 0) {
-      // Get user profiles for selected mobile numbers
-      const { data: selectedUsers, error: usersError } = await serviceClient
+      const { data: selectedUsers, error: usersError } = await supabase
         .from("user_profiles")
         .select("user_id, full_name, mobile_number")
         .in("mobile_number", memberMobiles)
 
       if (usersError) {
-        console.error("Selected users fetch error:", usersError)
-        // Continue with just creator if member fetch fails
-      } else if (selectedUsers && selectedUsers.length > 0) {
-        // Add selected members to the members array
-        selectedUsers.forEach((selectedUser) => {
-          members.push({
-            group_id: group.id,
-            user_id: selectedUser.user_id,
-            user_name: selectedUser.full_name,
-            mobile_number: selectedUser.mobile_number,
-            added_by: user.id,
-          })
-        })
+        console.error("Users fetch error:", usersError)
+        return NextResponse.json({ error: "Failed to fetch selected users" }, { status: 500 })
       }
+
+      // Add selected users to members list
+      selectedUsers?.forEach((userProfile) => {
+        // Don't add creator twice
+        if (userProfile.user_id !== currentUserProfile.user_id) {
+          membersToAdd.push({
+            group_id: group.id,
+            user_id: userProfile.user_id,
+            user_name: userProfile.full_name,
+            mobile_number: userProfile.mobile_number,
+          })
+        }
+      })
     }
 
     // Insert all members
-    const { error: membersError } = await serviceClient.from("split_group_members").insert(members)
+    const { error: membersError } = await supabase.from("split_group_members").insert(membersToAdd)
 
     if (membersError) {
-      console.error("Members insert error:", membersError)
-      // Try to delete the created group if member insertion fails
-      await serviceClient.from("split_groups").delete().eq("id", group.id)
+      console.error("Members insertion error:", membersError)
+      // Try to clean up the group if member insertion fails
+      await supabase.from("split_groups").delete().eq("id", group.id)
       return NextResponse.json({ error: "Failed to add members to group" }, { status: 500 })
     }
 
@@ -102,8 +97,7 @@ export async function POST(request: Request) {
       group: {
         id: group.id,
         name: group.name,
-        description: group.description,
-        memberCount: members.length,
+        memberCount: membersToAdd.length,
       },
     })
   } catch (error) {
