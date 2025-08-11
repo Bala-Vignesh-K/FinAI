@@ -262,8 +262,15 @@ export function SplitExpenseDialog({
           }
           setPaidByMobile(myMobile || mobiles[0] || "")
 
-          // Reset individual amounts
-          setAmountMap({})
+          // Reset individual amounts - for percentage, set equal percentages
+          if (method === "percent") {
+            const equalPercent = Math.round((100 / mobiles.length) * 100) / 100
+            const percentMap: Record<string, number> = {}
+            mobiles.forEach((m) => (percentMap[m] = equalPercent))
+            setAmountMap(percentMap)
+          } else {
+            setAmountMap({})
+          }
         }
       } catch (e: any) {
         console.error(e)
@@ -274,7 +281,7 @@ export function SplitExpenseDialog({
     }
 
     loadMembers()
-  }, [isOpen, groupId, editingExpense])
+  }, [isOpen, groupId, editingExpense, method])
 
   // Equal split recompute
   useEffect(() => {
@@ -282,11 +289,24 @@ export function SplitExpenseDialog({
     if (method !== "equal") return
     if (amount <= 0) return
     if (selectedMobiles.length === 0) return
+
     const each = Math.round((amount / selectedMobiles.length) * 100) / 100
     const next: Record<string, number> = {}
     selectedMobiles.forEach((m) => (next[m] = each))
     setAmountMap(next)
   }, [isOpen, method, amount, selectedMobiles])
+
+  // Percentage split initialization
+  useEffect(() => {
+    if (!isOpen) return
+    if (method !== "percent") return
+    if (selectedMobiles.length === 0) return
+
+    const equalPercent = Math.round((100 / selectedMobiles.length) * 100) / 100
+    const next: Record<string, number> = {}
+    selectedMobiles.forEach((m) => (next[m] = equalPercent))
+    setAmountMap(next)
+  }, [isOpen, method, selectedMobiles])
 
   const canSubmit = useMemo(() => {
     if (!groupId) return false
@@ -322,10 +342,22 @@ export function SplitExpenseDialog({
 
   const handleToggleMobile = (mobile: string, checked: boolean) => {
     setSelectedMobiles((prev) => {
-      if (checked) return prev.includes(mobile) ? prev : [...prev, mobile]
-      return prev.filter((m) => m !== mobile)
+      const newSelected = checked
+        ? prev.includes(mobile)
+          ? prev
+          : [...prev, mobile]
+        : prev.filter((m) => m !== mobile)
+
+      // Recalculate percentages if in percent mode
+      if (method === "percent" && newSelected.length > 0) {
+        const equalPercent = Math.round((100 / newSelected.length) * 100) / 100
+        const percentMap: Record<string, number> = {}
+        newSelected.forEach((m) => (percentMap[m] = equalPercent))
+        setAmountMap(percentMap)
+      }
+
+      return newSelected
     })
-    // When switching back to equal, values will be recomputed by effect
   }
 
   const handleSubmit = async () => {
