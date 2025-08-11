@@ -38,16 +38,28 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "At least one participant is required" }, { status: 400 })
     }
 
-    // Verify expense exists and user has access
+    // Verify expense exists
     const { data: existingExpense, error: expenseCheckError } = await supabase
       .from("split_expenses")
-      .select("id, group_id, split_group_members!inner(user_id)")
+      .select("id, group_id")
       .eq("id", expenseId)
-      .eq("split_group_members.user_id", user.id)
+      .eq("group_id", groupId)
       .single()
 
     if (expenseCheckError || !existingExpense) {
-      return NextResponse.json({ error: "Expense not found or access denied" }, { status: 404 })
+      return NextResponse.json({ error: "Expense not found" }, { status: 404 })
+    }
+
+    // Verify user is a member of the group
+    const { data: membership, error: membershipError } = await supabase
+      .from("split_group_members")
+      .select("id")
+      .eq("group_id", groupId)
+      .eq("user_id", user.id)
+      .single()
+
+    if (membershipError || !membership) {
+      return NextResponse.json({ error: "You are not a member of this group" }, { status: 403 })
     }
 
     // Get user_id for the person who paid
@@ -70,6 +82,7 @@ export async function PUT(request: NextRequest) {
         expense_date,
         paid_by: paidByUser.user_id,
         paid_by_name: paidByUser.full_name,
+        original_expense_id: expenseId,
       })
       .eq("id", expenseId)
 
@@ -111,7 +124,7 @@ export async function PUT(request: NextRequest) {
         user_id: participant.user_id,
         user_name: participant.full_name,
         amount_owed: amount,
-        is_settled: participant.user_id === paidByUser.user_id, // Auto-settle for the person who paid
+        is_settled: false,
       })
     }
 
