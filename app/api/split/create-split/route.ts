@@ -74,8 +74,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create expense" }, { status: 500 })
     }
 
-    // Create split expense participants for each participant
-    const participantRows = []
+    // Create split participants for each participant
+    const participants_data = []
     for (const [mobile_number, amount] of Object.entries(participants)) {
       if (typeof amount !== "number" || amount <= 0) continue
 
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
         continue
       }
 
-      participantRows.push({
+      participants_data.push({
         split_expense_id: expense.id,
         user_id: participant.user_id,
         user_name: participant.full_name,
@@ -100,14 +100,14 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    if (participantRows.length === 0) {
+    if (participants_data.length === 0) {
       // Clean up the expense if no valid participants
       await supabase.from("split_expenses").delete().eq("id", expense.id)
       return NextResponse.json({ error: "No valid participants found" }, { status: 400 })
     }
 
-    // Insert all participant rows
-    const { error: participantsError } = await supabase.from("split_expense_participants").insert(participantRows)
+    // Insert all participants - using the correct table name
+    const { error: participantsError } = await supabase.from("split_expense_participants").insert(participants_data)
 
     if (participantsError) {
       console.error("Participants creation error:", participantsError)
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
         id: expense.id,
         description: expense.description,
         total_amount: expense.total_amount,
-        participants: participantRows.length,
+        participants: participants_data.length,
       },
     })
   } catch (error) {
