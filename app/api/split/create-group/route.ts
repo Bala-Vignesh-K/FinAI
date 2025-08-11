@@ -23,19 +23,17 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
     )
 
-    // Verify current user exists in auth.users
-    const { data: currentAuthUser, error: currentAuthError } = await serviceClient.auth.admin.getUserById(user.id)
-    if (currentAuthError || !currentAuthUser?.user) {
-      return NextResponse.json({ error: "Current user not found in auth system" }, { status: 401 })
-    }
-
-    // Get creator's profile
-    const { data: creatorProfile } = await serviceClient
+    // Get creator's profile from user_profiles table
+    const { data: creatorProfile, error: creatorError } = await serviceClient
       .from("user_profiles")
-      .select("id, full_name, mobile_number")
-      .eq("id", user.id)
-      .limit(1)
-      .maybeSingle()
+      .select("user_id, full_name, mobile_number")
+      .eq("user_id", user.id)
+      .single()
+
+    if (creatorError || !creatorProfile) {
+      console.error("Creator profile error:", creatorError)
+      return NextResponse.json({ error: "Creator profile not found" }, { status: 404 })
+    }
 
     // Create the group
     const { data: group, error: groupError } = await serviceClient
@@ -59,18 +57,18 @@ export async function POST(request: Request) {
     // Add creator first
     members.push({
       group_id: group.id,
-      user_id: user.id,
-      user_name: creatorProfile?.full_name || "Unknown",
-      mobile_number: creatorProfile?.mobile_number || "",
-      added_by: user.id,
+      user_id: creatorProfile.user_id,
+      user_name: creatorProfile.full_name,
+      mobile_number: creatorProfile.mobile_number,
+      added_by: creatorProfile.user_id,
     })
 
     // Add selected members
     if (memberMobiles && memberMobiles.length > 0) {
-      // Get user profiles for selected mobile numbers
+      // Get user profiles for selected mobile numbers from user_profiles table
       const { data: selectedUsers, error: usersError } = await serviceClient
         .from("user_profiles")
-        .select("id, full_name, mobile_number")
+        .select("user_id, full_name, mobile_number")
         .in("mobile_number", memberMobiles)
 
       if (usersError) {
@@ -78,30 +76,21 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 })
       }
 
-      // Verify each selected user exists in auth.users before adding
-      for (const selectedUser of selectedUsers || []) {
-        if (selectedUser.id !== user.id) {
-          try {
-            const { data: authUser, error: authUserError } = await serviceClient.auth.admin.getUserById(selectedUser.id)
-            if (!authUserError && authUser?.user) {
-              members.push({
-                group_id: group.id,
-                user_id: selectedUser.id,
-                user_name: selectedUser.full_name,
-                mobile_number: selectedUser.mobile_number,
-                added_by: user.id,
-              })
-            } else {
-              console.log(`User ${selectedUser.id} not found in auth.users, skipping`)
-            }
-          } catch (error) {
-            console.log(`Error verifying user ${selectedUser.id}, skipping:`, error)
-          }
+      // Add each selected user to members array (avoid duplicating creator)
+      selectedUsers?.forEach((selectedUser) => {
+        if (selectedUser.user_id !== user.id) {
+          members.push({
+            group_id: group.id,
+            user_id: selectedUser.user_id,
+            user_name: selectedUser.full_name,
+            mobile_number: selectedUser.mobile_number,
+            added_by: creatorProfile.user_id,
+          })
         }
-      }
+      })
     }
 
-    // Insert all verified members
+    // Insert all members
     const { error: membersError } = await serviceClient.from("split_group_members").insert(members)
 
     if (membersError) {
