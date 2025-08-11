@@ -1,50 +1,58 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Loader2, Plus, Search, Users } from "lucide-react"
-import { useToast } from "@/hooks/use-toast"
+import { Users, Search, X, Loader2 } from "lucide-react"
+import { toast } from "sonner"
 
-type PublicUser = { full_name: string; mobile_number: string }
+type UserHit = {
+  full_name: string
+  mobile_number: string
+}
 
-export function CreateGroupDialog({
-  open,
-  onOpenChange,
-  onCreated,
-}: {
-  open: boolean
-  onOpenChange: (v: boolean) => void
-  onCreated?: (groupId: string) => void
-}) {
+interface Props {
+  isOpen: boolean
+  onClose: () => void
+  onGroupCreated: () => void
+}
+
+export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
   const [step, setStep] = useState<"details" | "members">("details")
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [query, setQuery] = useState("")
   const [searching, setSearching] = useState(false)
-  const [results, setResults] = useState<PublicUser[]>([])
-  const [selected, setSelected] = useState<PublicUser[]>([])
-  const [submitting, setSubmitting] = useState(false)
-  const { toast } = useToast()
+  const [results, setResults] = useState<UserHit[]>([])
+  const [selected, setSelected] = useState<UserHit[]>([])
+  const [creating, setCreating] = useState(false)
 
-  useEffect(() => {
-    if (!open) {
-      setStep("details")
-      setName("")
-      setDescription("")
-      setQuery("")
-      setResults([])
-      setSelected([])
-      setSubmitting(false)
-      setSearching(false)
-    }
-  }, [open])
+  const initials = useMemo(
+    () => (n: string) =>
+      n
+        .split(" ")
+        .filter(Boolean)
+        .map((p) => p[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2),
+    [],
+  )
 
-  const selectedMobiles = useMemo(() => new Set(selected.map((u) => u.mobile_number)), [selected])
+  const handleClose = () => {
+    setStep("details")
+    setName("")
+    setDescription("")
+    setQuery("")
+    setResults([])
+    setSelected([])
+    onClose()
+  }
 
   async function search() {
     const q = query.trim()
@@ -56,181 +64,190 @@ export function CreateGroupDialog({
     try {
       const res = await fetch(`/api/split/search-users?q=${encodeURIComponent(q)}`, {
         method: "GET",
-        credentials: "include",
+        credentials: "include", // IMPORTANT: send session cookies
         cache: "no-store",
       })
-      if (res.status === 401) {
-        toast({ title: "Unauthorized", description: "Please log in again.", variant: "destructive" })
-        setResults([])
-        return
-      }
-      const data = (await res.json()) as { users?: PublicUser[]; error?: string }
-      if (data.error) throw new Error(data.error)
-      setResults(data.users || [])
-      if (!data.users || data.users.length === 0) {
-        toast({ title: "No matching users", description: "No mobile numbers matched your search." })
-      }
+      const json = await res.json()
+      if (!res.ok) throw new Error(json?.error || "Search failed")
+      const hits = (json?.users || []) as UserHit[]
+      setResults(hits.filter((h) => !selected.some((s) => s.mobile_number === h.mobile_number)))
+      if (hits.length === 0) toast.info("No matching users")
     } catch (e: any) {
-      toast({
-        title: "Search failed",
-        description: e?.message || "Could not search users",
-        variant: "destructive",
-      })
+      toast.error(e?.message || "Failed to search")
     } finally {
       setSearching(false)
     }
   }
 
-  function addUser(u: PublicUser) {
-    if (selectedMobiles.has(u.mobile_number)) return
-    setSelected((prev) => [...prev, u])
+  function add(u: UserHit) {
+    setSelected((prev) => (prev.some((p) => p.mobile_number === u.mobile_number) ? prev : [...prev, u]))
+    setQuery("")
+    setResults([])
   }
 
-  function removeUser(mobile: string) {
+  function remove(mobile: string) {
     setSelected((prev) => prev.filter((u) => u.mobile_number !== mobile))
   }
 
-  async function createGroup() {
+  async function create() {
     if (!name.trim()) {
-      toast({ title: "Name required", description: "Please enter a group name.", variant: "destructive" })
+      toast.error("Please enter a group name")
       return
     }
-    setSubmitting(true)
+    setCreating(true)
     try {
       const res = await fetch("/api/split/create-group", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
+        credentials: "include", // IMPORTANT: send session cookies
         body: JSON.stringify({
           name: name.trim(),
-          description: description.trim() || undefined,
-          member_mobiles: selected.map((u) => u.mobile_number),
+          description: description.trim() || null,
+          // API accepts memberMobiles or member_mobiles (handles both)
+          memberMobiles: selected.map((u) => u.mobile_number),
         }),
       })
-      const payload = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(payload?.error || "Failed to create group")
-      toast({ title: "Group created" })
-      onOpenChange(false)
-      if (payload?.groupId && onCreated) onCreated(payload.groupId)
+      const json = await res.json()
+      if (!res.ok) throw new Error(json?.error || "Failed to create group")
+      toast.success("Group created")
+      onGroupCreated()
+      handleClose()
     } catch (e: any) {
-      toast({ title: "Create group failed", description: e?.message || "Try again", variant: "destructive" })
+      toast.error(e?.message || "Failed to create group")
     } finally {
-      setSubmitting(false)
+      setCreating(false)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-background">
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="max-w-lg mx-auto bg-background border border-gray-800 max-h-[90vh]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
-            Create group
+            {step === "details" ? "Create New Group" : "Add Members"}
           </DialogTitle>
         </DialogHeader>
 
-        {step === "details" && (
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="name">Group name</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Goa Trip" />
-            </div>
-            <div>
-              <Label htmlFor="desc">Description (optional)</Label>
-              <Input
-                id="desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g., Friends trip in Sep"
-              />
-            </div>
-            <div className="flex justify-end">
-              <Button
-                className="bg-purple-600 hover:bg-purple-700"
-                onClick={() => setStep("members")}
-                disabled={!name.trim()}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {step === "members" && (
-          <div className="space-y-4">
-            <div>
-              <Label>Search members by mobile number</Label>
-              <div className="mt-1 flex gap-2">
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Type digits e.g. 899"
-                  inputMode="numeric"
+        <ScrollArea className="max-h-[70vh] pr-1">
+          {step === "details" ? (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="name">Group Name *</Label>
+                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1" />
+              </div>
+              <div>
+                <Label htmlFor="desc">Description (Optional)</Label>
+                <Textarea
+                  id="desc"
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="mt-1"
+                  placeholder="What's this group for?"
                 />
-                <Button onClick={search} disabled={searching} variant="outline">
-                  {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                </Button>
               </div>
             </div>
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="mobile">Search by Mobile Number</Label>
+                <div className="flex gap-2 mt-1">
+                  <Input
+                    id="mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Type any part of the number (e.g., 899)"
+                  />
+                  <Button onClick={search} size="icon" disabled={searching} aria-label="Search users">
+                    {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">Partial search is supported</p>
+              </div>
 
-            {results.length > 0 && (
-              <div className="space-y-2">
-                <Label>Results</Label>
-                <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+              {results.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Results</Label>
                   {results.map((u) => (
-                    <div key={u.mobile_number} className="flex items-center justify-between p-2 rounded-md bg-muted/40">
+                    <div key={u.mobile_number} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
                       <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9">
-                          <AvatarFallback>{(u.full_name || "U").slice(0, 2).toUpperCase()}</AvatarFallback>
+                        <Avatar className="h-8 w-8">
+                          <AvatarFallback className="bg-purple-500/20 text-purple-600">
+                            {initials(u.full_name || "U")}
+                          </AvatarFallback>
                         </Avatar>
                         <div>
-                          <div className="font-medium">{u.full_name}</div>
-                          <div className="text-sm text-muted-foreground">{u.mobile_number}</div>
+                          <div className="text-sm font-medium">{u.full_name}</div>
+                          <div className="text-xs text-muted-foreground">{u.mobile_number}</div>
                         </div>
                       </div>
-                      <Button size="sm" onClick={() => addUser(u)} disabled={selectedMobiles.has(u.mobile_number)}>
-                        <Plus className="h-4 w-4 mr-1" />
+                      <Button size="sm" className="bg-purple-600 hover:bg-purple-700" onClick={() => add(u)}>
                         Add
                       </Button>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
 
-            <div>
-              <Separator className="my-2" />
-              <Label>Selected members</Label>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {selected.map((u) => (
-                  <button
-                    key={u.mobile_number}
-                    type="button"
-                    className="px-2 py-1 rounded-full bg-purple-600/15 text-purple-600 text-sm"
-                    onClick={() => removeUser(u.mobile_number)}
-                    title="Remove"
-                  >
-                    {u.full_name} · {u.mobile_number}
-                  </button>
-                ))}
-                {selected.length === 0 && (
-                  <span className="text-sm text-muted-foreground">
-                    No members selected yet. You can add them later too.
-                  </span>
-                )}
-              </div>
+              {selected.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Selected ({selected.length})</Label>
+                  <div className="space-y-2">
+                    {selected.map((u) => (
+                      <div
+                        key={u.mobile_number}
+                        className="flex items-center justify-between p-3 rounded-lg border border-green-500/20 bg-green-500/10"
+                      >
+                        <div className="text-sm">
+                          <div className="font-medium">{u.full_name}</div>
+                          <div className="text-xs text-muted-foreground">{u.mobile_number}</div>
+                        </div>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                          onClick={() => remove(u.mobile_number)}
+                          aria-label={`Remove ${u.full_name}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+          )}
+        </ScrollArea>
 
-            <div className="flex justify-between">
-              <Button variant="outline" onClick={() => setStep("details")}>
+        <div className="flex gap-2 pt-3 border-t">
+          {step === "details" ? (
+            <>
+              <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => setStep("members")}
+                disabled={!name.trim()}
+                className="flex-1 bg-purple-600 hover:bg-purple-700"
+              >
+                Next: Add Members
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => setStep("details")} className="flex-1">
                 Back
               </Button>
-              <Button className="bg-purple-600 hover:bg-purple-700" onClick={createGroup} disabled={submitting}>
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create group"}
+              <Button onClick={create} disabled={creating} className="flex-1 bg-purple-600 hover:bg-purple-700">
+                {creating ? "Creating..." : "Create Group"}
               </Button>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   )

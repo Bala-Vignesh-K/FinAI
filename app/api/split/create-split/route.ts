@@ -1,120 +1,95 @@
 import { NextResponse } from "next/server"
-import { createClient as createServerSupabase } from "@/lib/supabase/server"
-import { createClient as createAdminClient } from "@supabase/supabase-js"
+import { cookies } from "next/headers"
+import { createClient } from "@supabase/supabase-js"
 
-// POST /api/split/create-split
-// Body: {
-//   group_id: string,
-//   original_expense_id?: string | null,
-//   description: string,
-//   total_amount: number,
-//   expense_date: string, // ISO date
-//   paid_by_mobile: string,
-//   participants: Array<{ mobile_number: string; amount_owed: number }>
-// }
+const supabaseUrl = process.env.SUPABASE_URL as string
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string
+const admin = createClient(supabaseUrl, serviceKey)
+
+type ParticipantInput = { mobile_number: string; amount_owed: number }
+
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as {
-      group_id?: string
-      original_expense_id?: string | null
-      description?: string
-      total_amount?: number
-      expense_date?: string
-      paid_by_mobile?: string
-      participants?: { mobile_number: string; amount_owed: number }[]
+    const body = await req.json()
+    const group_id: string = body?.group_id
+    const description: string = (body?.description || "").trim()
+    const total_amount: number = Number(body?.total_amount || 0)
+    const expense_date: string = body?.expense_date
+    const paid_by_mobile: string = body?.paid_by_mobile
+    const original_expense_id: string | null = body?.original_expense_id ?? null
+    const participants: ParticipantInput[] = Array.isArray(body?.participants) ? body.participants : []
+
+    if (!group_id || !description || !total_amount || !expense_date || !paid_by_mobile || participants.length === 0) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
 
-    const groupId = body.group_id?.trim()
-    const description = (body.description || "").trim()
-    const totalAmount = Number(body.total_amount || 0)
-    const expenseDate = body.expense_date || new Date().toISOString().slice(0, 10)
-    const paidByMobile = (body.paid_by_mobile || "").trim()
-    const parts = body.participants || []
-
-    if (!groupId || !description || !totalAmount || !paidByMobile || parts.length === 0) {
-      return NextResponse.json({ error: "Missing fields" }, { status: 400 })
-    }
-
-    const supa = createServerSupabase()
-    const {
-      data: { user },
-      error: authErr,
-    } = await supa.auth.getUser()
-    if (authErr || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-    const admin = createAdminClient(process.env.SUPABASE_URL as string, process.env.SUPABASE_SERVICE_ROLE_KEY as string)
-
-    // Ensure requester is a member of the group
-    const { data: requesterIsMember, error: requesterErr } = await admin
-      .from("split_group_members")
-      .select("id")
-      .eq("group_id", groupId)
-      .eq("user_id", user.id)
-      .maybeSingle()
-    if (requesterErr) throw requesterErr
-    if (!requesterIsMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    // Auth
+    const accessToken =
+      cookies().get("sb-access-token")?.value ||
+      cookies().get("supabase-auth-token")?.value ||
+      cookies().get("sb-access-token.0")?.value ||
+      ""
+    if (!accessToken) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const { data: auth, error: authErr } = await admin.auth.getUser(accessToken)
+    if (authErr || !auth?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const currentUserId = auth.user.id
 
     // Resolve paid_by
-    const { data: paidByProfile, error: paidByErr } = await admin
+    const { data: payer } = await admin
       .from("user_profiles")
       .select("id,full_name")
-      .eq("mobile_number", paidByMobile)
+      .eq("mobile_number", paid_by_mobile)
       .single()
-    if (paidByErr) return NextResponse.json({ error: "Payer not found" }, { status: 400 })
+    if (!payer) return NextResponse.json({ error: "Payer not found" }, { status: 404 })
 
     // Insert split_expenses
-    const { data: splitExpense, error: splitErr } = await admin
+    const { data: split, error: sErr } = await admin
       .from("split_expenses")
       .insert({
-        group_id: groupId,
-        original_expense_id: body.original_expense_id || null,
+        group_id,
+        original_expense_id: original_expense_id || null,
         description,
-        total_amount: totalAmount,
-        paid_by: paidByProfile.id,
-        paid_by_name: paidByProfile.full_name,
-        expense_date: expenseDate,
-        created_by: user.id,
+        total_amount,
+        paid_by: payer.id,
+        paid_by_name: payer.full_name,
+        expense_date,
+        created_by: currentUserId,
       })
       .select("id")
       .single()
-    if (splitErr) throw splitErr
+    if (sErr) throw sErr
 
-    const splitExpenseId = splitExpense.id as string
-
-    // Resolve participant profiles by mobile
-    const mobileList = parts.map((p) => p.mobile_number)
-    const { data: participantProfiles, error: partProfilesErr } = await admin
+    // Resolve participants by mobile and insert rows
+    const mobiles = participants.map((p) => p.mobile_number)
+    const { data: users, error: uErr } = await admin
       .from("user_profiles")
       .select("id,full_name,mobile_number")
-      .in("mobile_number", mobileList)
-    if (partProfilesErr) throw partProfilesErr
+      .in("mobile_number", mobiles)
+    if (uErr) throw uErr
 
-    // Map mobile -> profile
-    const map = new Map(participantProfiles.map((p) => [p.mobile_number, p]))
-
-    // Build participant rows
-    const participantRows = parts
+    const lookup = new Map(users?.map((u) => [u.mobile_number, u]) || [])
+    const rows = participants
       .map((p) => {
-        const prof = map.get(p.mobile_number)
-        if (!prof) return null
+        const u = lookup.get(p.mobile_number)
+        if (!u) return null
         return {
-          split_expense_id: splitExpenseId,
-          user_id: prof.id,
-          user_name: prof.full_name,
+          split_expense_id: split.id,
+          user_id: u.id,
+          user_name: u.full_name,
           amount_owed: Number(p.amount_owed || 0),
           is_settled: false,
         }
       })
-      .filter(Boolean) as any[]
+      .filter(Boolean)
 
-    if (participantRows.length === 0) {
+    if ((rows as any[]).length === 0) {
       return NextResponse.json({ error: "No valid participants" }, { status: 400 })
     }
 
-    const { error: insertPartsErr } = await admin.from("split_expense_participants").insert(participantRows)
-    if (insertPartsErr) throw insertPartsErr
+    const { error: prErr } = await admin.from("split_expense_participants").insert(rows as any[])
+    if (prErr) throw prErr
 
-    return NextResponse.json({ ok: true, split_expense_id: splitExpenseId }, { status: 200 })
+    return NextResponse.json({ ok: true, split_expense_id: split.id }, { status: 200 })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Failed to create split" }, { status: 500 })
   }

@@ -9,25 +9,34 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Search, UserPlus, Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
-type PublicUser = { full_name: string; mobile_number: string }
+interface UserPublic {
+  full_name: string
+  mobile_number: string
+}
 
-export function AddMemberDialog({
-  isOpen,
-  onClose,
-  groupId,
-  onMemberAdded,
-}: {
+interface AddMemberDialogProps {
   isOpen: boolean
   onClose: () => void
   groupId: string
   onMemberAdded: () => void
-}) {
+}
+
+export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: AddMemberDialogProps) {
   const [searchQuery, setSearchQuery] = useState("")
-  const [searchResults, setSearchResults] = useState<PublicUser[]>([])
+  const [searchResults, setSearchResults] = useState<UserPublic[]>([])
   const [loading, setLoading] = useState(false)
   const [addingMobile, setAddingMobile] = useState<string | null>(null)
   const [unauthorized, setUnauthorized] = useState(false)
   const { toast } = useToast()
+
+  const getInitials = (name: string) =>
+    name
+      .split(" ")
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
 
   async function handleSearch() {
     const q = searchQuery.trim()
@@ -40,7 +49,7 @@ export function AddMemberDialog({
     try {
       const res = await fetch(`/api/split/search-users?q=${encodeURIComponent(q)}`, {
         method: "GET",
-        credentials: "include",
+        credentials: "include", // ensure auth cookies are sent
         cache: "no-store",
       })
       if (res.status === 401) {
@@ -48,14 +57,14 @@ export function AddMemberDialog({
         setSearchResults([])
         return
       }
-      const data = (await res.json()) as { users?: PublicUser[]; error?: string }
-      if (data.error) throw new Error(data.error)
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}))
+        throw new Error(payload?.error || "Search failed")
+      }
+      const data = (await res.json()) as { users: UserPublic[] }
       setSearchResults(data.users || [])
       if (!data.users || data.users.length === 0) {
-        toast({
-          title: "No matching users",
-          description: "We search user_profiles.mobile_number with a partial match.",
-        })
+        toast({ title: "No matches", description: "No users matched those digits.", variant: "default" })
       }
     } catch (e: any) {
       toast({ title: "Search error", description: e?.message || "Failed to search users", variant: "destructive" })
@@ -75,13 +84,13 @@ export function AddMemberDialog({
       })
       const payload = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(payload?.error || "Failed to add member")
-      toast({ title: "Member added" })
+      toast({ title: "Member added", description: "The member has been added to the group." })
       setSearchQuery("")
       setSearchResults([])
       onMemberAdded()
       onClose()
     } catch (e: any) {
-      toast({ title: "Add member failed", description: e?.message || "Try again", variant: "destructive" })
+      toast({ title: "Add member failed", description: e?.message || "Unable to add member", variant: "destructive" })
     } finally {
       setAddingMobile(null)
     }
@@ -122,11 +131,11 @@ export function AddMemberDialog({
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              We search user_profiles.mobile_number using a partial match.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">Partial search is supported.</p>
             {unauthorized && (
-              <p className="mt-2 text-sm text-destructive">You’re not signed in. Please log in and retry.</p>
+              <p className="mt-2 text-sm text-destructive">
+                You are not signed in. Please log in again and retry the search.
+              </p>
             )}
           </div>
 
@@ -134,11 +143,14 @@ export function AddMemberDialog({
             <div className="space-y-2">
               <Label>Search Results</Label>
               {searchResults.map((u) => (
-                <div key={u.mobile_number} className="flex items-center justify-between p-3 bg-muted/40 rounded-lg">
+                <div
+                  key={`${u.mobile_number}`}
+                  className="flex items-center justify-between p-3 bg-muted/40 rounded-lg"
+                >
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
                       <AvatarFallback className="bg-purple-500/20 text-purple-600">
-                        {(u.full_name || "U").slice(0, 2).toUpperCase()}
+                        {getInitials(u.full_name || "U")}
                       </AvatarFallback>
                     </Avatar>
                     <div>
@@ -158,6 +170,12 @@ export function AddMemberDialog({
               ))}
             </div>
           )}
+
+          <div className="bg-muted/20 p-3 rounded-lg">
+            <p className="text-xs text-muted-foreground">
+              Privacy: We don{"'"}t expose user IDs in the browser. IDs are resolved securely on the server.
+            </p>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

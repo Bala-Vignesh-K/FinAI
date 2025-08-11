@@ -28,8 +28,6 @@ type RecentSplit = {
   group_name: string
 }
 
-type GroupRow = { id: string; name: string; description: string | null }
-
 export default function SplitPage() {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
@@ -38,7 +36,8 @@ export default function SplitPage() {
   const [groups, setGroups] = useState<Group[]>([])
   const [recentSplits, setRecentSplits] = useState<RecentSplit[]>([])
   const [totalBalance, setTotalBalance] = useState(0)
-  const [openCreate, setOpenCreate] = useState(false)
+
+  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false)
   const [isCreateSplitOpen, setIsCreateSplitOpen] = useState(false)
 
   const fetchAll = useCallback(async () => {
@@ -159,18 +158,6 @@ export default function SplitPage() {
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
   }
 
-  const loadGroups = async () => {
-    // Fetch groups where current user is a member
-    const res = await fetch("/api/split/my-groups", { credentials: "include", cache: "no-store" })
-    if (!res.ok) return
-    const data = (await res.json()) as { groups: GroupRow[] }
-    setGroups(data.groups || [])
-  }
-
-  useEffect(() => {
-    loadGroups()
-  }, [])
-
   if (loading) {
     return (
       <div className="container mx-auto p-4 flex items-center justify-center h-[calc(100vh-5rem)]">
@@ -189,7 +176,7 @@ export default function SplitPage() {
             <p className="text-sm text-muted-foreground">Manage shared expenses with groups</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setOpenCreate(true)} className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => setIsCreateGroupOpen(true)} className="flex items-center gap-2">
               <UserPlus className="h-4 w-4" />
               Create Group
             </Button>
@@ -224,21 +211,27 @@ export default function SplitPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-3">
-              {groups.map((g) => (
-                <Card key={g.id} className="bg-card">
-                  <CardHeader>
-                    <CardTitle className="text-base">{g.name}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">{g.description || "No description"}</p>
-                  </CardContent>
-                </Card>
-              ))}
-              {groups.length === 0 && (
-                <div className="text-sm text-muted-foreground">No groups yet. Create one to get started.</div>
-              )}
-            </div>
+            {groups.length === 0 ? (
+              <div className="text-sm text-muted-foreground">No groups yet — create one to get started.</div>
+            ) : (
+              <div className="space-y-3">
+                {groups.map((g) => (
+                  <button
+                    key={g.id}
+                    onClick={() => router.push(`/split/group/${g.id}`)}
+                    className="w-full text-left p-4 rounded-lg bg-muted/20 hover:bg-muted/40 transition-colors"
+                  >
+                    <div className="font-medium">{g.name}</div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {g.member_count} members • ₹{g.total_expenses.toLocaleString("en-IN")} total
+                    </div>
+                    {g.description ? (
+                      <div className="text-xs text-muted-foreground mt-1 line-clamp-1">{g.description}</div>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -275,7 +268,11 @@ export default function SplitPage() {
       </main>
 
       {/* Modals */}
-      <CreateGroupDialog isOpen={openCreate} onClose={() => setOpenCreate(false)} onGroupCreated={fetchAll} />
+      <CreateGroupDialog
+        isOpen={isCreateGroupOpen}
+        onClose={() => setIsCreateGroupOpen(false)}
+        onGroupCreated={fetchAll}
+      />
       <SplitExpenseDialog
         isOpen={isCreateSplitOpen}
         onClose={() => setIsCreateSplitOpen(false)}
