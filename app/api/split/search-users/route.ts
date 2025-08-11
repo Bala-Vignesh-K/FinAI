@@ -5,9 +5,9 @@ import { createClient as createServiceClient } from "@supabase/supabase-js"
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
-    const query = searchParams.get("q")?.trim()
+    const query = searchParams.get("q")
 
-    if (!query) {
+    if (!query || query.length < 1) {
       return NextResponse.json({ users: [] })
     }
 
@@ -28,19 +28,37 @@ export async function GET(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
     )
 
-    // Search for users by mobile number (partial match)
-    const { data: users, error: searchError } = await serviceClient
+    // Search for users by mobile number in user_profiles
+    const { data: profiles, error: profilesError } = await serviceClient
       .from("user_profiles")
-      .select("full_name, mobile_number")
+      .select("id, full_name, mobile_number")
       .ilike("mobile_number", `%${query}%`)
+      .neq("id", user.id) // Exclude current user
       .limit(10)
 
-    if (searchError) {
-      console.error("Search error:", searchError)
+    if (profilesError) {
+      console.error("Profiles search error:", profilesError)
       return NextResponse.json({ error: "Search failed" }, { status: 500 })
     }
 
-    return NextResponse.json({ users: users || [] })
+    // Verify these users exist in auth.users to avoid FK constraint issues
+    const validUsers = []
+    for (const profile of profiles || []) {
+      try {
+        const { data: authUser, error: authUserError } = await serviceClient.auth.admin.getUserById(profile.id)
+        if (!authUserError && authUser?.user) {
+          validUsers.push({
+            full_name: profile.full_name,
+            mobile_number: profile.mobile_number,
+          })
+        }
+      } catch (error) {
+        // Skip users that don't exist in auth.users
+        console.log(`User ${profile.id} not found in auth.users, skipping`)
+      }
+    }
+
+    return NextResponse.json({ users: validUsers })
   } catch (error) {
     console.error("Search users error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

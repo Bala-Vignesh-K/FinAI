@@ -1,8 +1,8 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createClient as createServiceClient } from "@supabase/supabase-js"
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
     const { groupId, memberMobiles } = await request.json()
 
@@ -23,6 +23,19 @@ export async function POST(request: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
     )
 
+    // Verify user has permission to add members to this group
+    const { data: groupMember, error: memberError } = await serviceClient
+      .from("split_group_members")
+      .select("group_id")
+      .eq("group_id", groupId)
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle()
+
+    if (memberError || !groupMember) {
+      return NextResponse.json({ error: "You are not a member of this group" }, { status: 403 })
+    }
+
     if (!memberMobiles || memberMobiles.length === 0) {
       return NextResponse.json({ error: "No members to add" }, { status: 400 })
     }
@@ -38,50 +51,54 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 })
     }
 
-    if (!selectedUsers || selectedUsers.length === 0) {
-      return NextResponse.json({ error: "No valid users found" }, { status: 400 })
-    }
-
-    // Check if users are already members
-    const { data: existingMembers } = await serviceClient
+    // Check which users are already members
+    const { data: existingMembers, error: existingError } = await serviceClient
       .from("split_group_members")
       .select("user_id")
       .eq("group_id", groupId)
-      .in(
-        "user_id",
-        selectedUsers.map((u) => u.id),
-      )
+      .in("user_id", selectedUsers?.map((u) => u.id) || [])
+
+    if (existingError) {
+      console.error("Existing members check error:", existingError)
+      return NextResponse.json({ error: "Failed to check existing members" }, { status: 500 })
+    }
 
     const existingUserIds = new Set(existingMembers?.map((m) => m.user_id) || [])
 
-    // Filter out existing members
-    const newMembers = selectedUsers
-      .filter((user) => !existingUserIds.has(user.id))
-      .map((user) => ({
-        group_id: groupId,
-        user_id: user.id,
-        user_name: user.full_name,
-        mobile_number: user.mobile_number,
-        added_by: user.id,
-      }))
+    // Prepare new members array
+    const newMembers = []
+
+    // Verify each selected user exists in auth.users and is not already a member
+    for (const selectedUser of selectedUsers || []) {
+      if (!existingUserIds.has(selectedUser.id)) {
+        try {
+          const { data: authUser, error: authUserError } = await serviceClient.auth.admin.getUserById(selectedUser.id)
+          if (!authUserError && authUser?.user) {
+            newMembers.push({
+              group_id: groupId,
+              user_id: selectedUser.id,
+              user_name: selectedUser.full_name,
+              mobile_number: selectedUser.mobile_number,
+              added_by: user.id,
+            })
+          } else {
+            console.log(`User ${selectedUser.id} not found in auth.users, skipping`)
+          }
+        } catch (error) {
+          console.log(`Error verifying user ${selectedUser.id}, skipping:`, error)
+        }
+      }
+    }
 
     if (newMembers.length === 0) {
-      return NextResponse.json({ error: "All selected users are already members" }, { status: 400 })
+      return NextResponse.json({ error: "No new members to add" }, { status: 400 })
     }
 
     // Insert new members
     const { error: insertError } = await serviceClient.from("split_group_members").insert(newMembers)
 
     if (insertError) {
-      console.error("Add member error:", insertError)
-
-      if (insertError.code === "23503" && insertError.message.includes("user_id_fkey")) {
-        return NextResponse.json(
-          { error: "Database constraint error. Please run the FK update script first." },
-          { status: 500 },
-        )
-      }
-
+      console.error("Members insert error:", insertError)
       return NextResponse.json({ error: "Failed to add members" }, { status: 500 })
     }
 

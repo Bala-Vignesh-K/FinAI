@@ -23,6 +23,12 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
     )
 
+    // Verify current user exists in auth.users
+    const { data: currentAuthUser, error: currentAuthError } = await serviceClient.auth.admin.getUserById(user.id)
+    if (currentAuthError || !currentAuthUser?.user) {
+      return NextResponse.json({ error: "Current user not found in auth system" }, { status: 401 })
+    }
+
     // Get creator's profile
     const { data: creatorProfile } = await serviceClient
       .from("user_profiles")
@@ -72,57 +78,34 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 })
       }
 
-      // Add each selected user to members array (avoid duplicating creator)
-      selectedUsers?.forEach((selectedUser) => {
+      // Verify each selected user exists in auth.users before adding
+      for (const selectedUser of selectedUsers || []) {
         if (selectedUser.id !== user.id) {
-          members.push({
-            group_id: group.id,
-            user_id: selectedUser.id,
-            user_name: selectedUser.full_name,
-            mobile_number: selectedUser.mobile_number,
-            added_by: user.id,
-          })
+          try {
+            const { data: authUser, error: authUserError } = await serviceClient.auth.admin.getUserById(selectedUser.id)
+            if (!authUserError && authUser?.user) {
+              members.push({
+                group_id: group.id,
+                user_id: selectedUser.id,
+                user_name: selectedUser.full_name,
+                mobile_number: selectedUser.mobile_number,
+                added_by: user.id,
+              })
+            } else {
+              console.log(`User ${selectedUser.id} not found in auth.users, skipping`)
+            }
+          } catch (error) {
+            console.log(`Error verifying user ${selectedUser.id}, skipping:`, error)
+          }
         }
-      })
+      }
     }
 
-    // Insert all members with error handling
+    // Insert all verified members
     const { error: membersError } = await serviceClient.from("split_group_members").insert(members)
 
     if (membersError) {
       console.error("Members insert error:", membersError)
-
-      // If it's a foreign key constraint error, provide a more specific message
-      if (membersError.code === "23503" && membersError.message.includes("user_id_fkey")) {
-        // Try to insert only the creator to see if that works
-        const { error: creatorOnlyError } = await serviceClient.from("split_group_members").insert([
-          {
-            group_id: group.id,
-            user_id: user.id,
-            user_name: creatorProfile?.full_name || "Unknown",
-            mobile_number: creatorProfile?.mobile_number || "",
-            added_by: user.id,
-          },
-        ])
-
-        if (creatorOnlyError) {
-          return NextResponse.json(
-            { error: "Database constraint error. Please run the FK update script first." },
-            { status: 500 },
-          )
-        }
-
-        return NextResponse.json({
-          success: true,
-          group: {
-            id: group.id,
-            name: group.name,
-            description: group.description,
-          },
-          warning: "Group created but some members could not be added due to database constraints.",
-        })
-      }
-
       return NextResponse.json({ error: "Failed to add members to group" }, { status: 500 })
     }
 
