@@ -1,87 +1,55 @@
-import crypto from "crypto"
+import { createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto"
 
-const ALGORITHM = "aes-256-cbc"
-const KEY_LENGTH = 32 // 256 bits
-const IV_LENGTH = 16 // 128 bits
+const ALGO = "aes-256-gcm"
+const KEY_LEN = 32 // 256-bit
+const IV_LEN = 12 // GCM recommend 12 bytes
+const TAG_LEN = 16 // Auth tag length (bytes)
 
-// Get encryption key from environment variable
-function getEncryptionKey(): Buffer {
-  const key = process.env.TOKEN_ENCRYPTION_KEY
-  if (!key) {
-    throw new Error("TOKEN_ENCRYPTION_KEY environment variable is required")
-  }
+function getKey(): Buffer {
+  const raw = process.env.TOKEN_ENCRYPTION_KEY
+  if (!raw) throw new Error("TOKEN_ENCRYPTION_KEY is required")
 
-  // If key is hex string, convert to buffer
-  if (key.length === 64) {
-    return Buffer.from(key, "hex")
-  }
-
-  // Otherwise, hash the key to get consistent 32-byte key
-  return crypto.createHash("sha256").update(key).digest()
+  // If 64-char hex, treat as raw key; else hash to 32 bytes.
+  if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, "hex")
+  return createHash("sha256").update(raw).digest() // 32 bytes
 }
 
 export function encryptToken(plaintext: string): string {
-  try {
-    console.log("Starting token encryption...")
+  if (!plaintext) throw new Error("plaintext required")
+  const key = getKey()
+  const iv = randomBytes(IV_LEN)
 
-    const key = getEncryptionKey()
-    console.log("Encryption key obtained, length:", key.length)
+  const cipher = createCipheriv(ALGO, key, iv)
+  const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()])
+  const tag = cipher.getAuthTag() // 16 bytes
 
-    const iv = crypto.randomBytes(IV_LENGTH)
-    console.log("IV generated, length:", iv.length)
-
-    const cipher = crypto.createCipher(ALGORITHM, key)
-    console.log("Cipher created successfully")
-
-    let encrypted = cipher.update(plaintext, "utf8", "hex")
-    encrypted += cipher.final("hex")
-    console.log("Encryption completed")
-
-    const combined = Buffer.concat([iv, Buffer.from(encrypted, "hex")])
-    const result = combined.toString("base64")
-    console.log("Token encryption successful")
-
-    return result
-  } catch (error) {
-    console.error("Token encryption failed at step:", error)
-    console.error("Error name:", error.name)
-    console.error("Error message:", error.message)
-    console.error("Error stack:", error.stack)
-    throw new Error(`Failed to encrypt token: ${error.message}`)
-  }
+  // Pack as: [iv|tag|ciphertext] -> base64
+  return Buffer.concat([iv, tag, ciphertext]).toString("base64")
 }
 
-export function decryptToken(encryptedData: string): string {
-  try {
-    const key = getEncryptionKey()
-    const combined = Buffer.from(encryptedData, "base64")
+export function decryptToken(encoded: string): string {
+  if (!encoded) throw new Error("encoded required")
+  const key = getKey()
+  const buf = Buffer.from(encoded, "base64")
 
-    const iv = combined.subarray(0, IV_LENGTH)
-    const encrypted = combined.subarray(IV_LENGTH)
+  const iv = buf.subarray(0, IV_LEN)
+  const tag = buf.subarray(IV_LEN, IV_LEN + TAG_LEN)
+  const ciphertext = buf.subarray(IV_LEN + TAG_LEN)
 
-    const decipher = crypto.createDecipher(ALGORITHM, key)
+  const decipher = createDecipheriv(ALGO, key, iv)
+  decipher.setAuthTag(tag)
 
-    let decrypted = decipher.update(encrypted, undefined, "utf8")
-    decrypted += decipher.final("utf8")
-
-    return decrypted
-  } catch (error) {
-    console.error("Token decryption failed:", error)
-    throw new Error("Failed to decrypt token")
-  }
+  const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8")
+  return plaintext
 }
 
-// Utility to check if a token is encrypted (base64 format vs plaintext OAuth token)
 export function isTokenEncrypted(token: string): boolean {
-  // OAuth tokens typically start with specific patterns
-  if (token.startsWith("ya29.") || token.startsWith("1//") || token === "INVALID_TOKEN_NEEDS_REAUTH") {
-    return false
-  }
+  // Obvious OAuth token prefixes -> not encrypted
+  if (token.startsWith("ya29.") || token.startsWith("1//") || token === "INVALID_TOKEN_NEEDS_REAUTH") return false
 
-  // Check if it's valid base64
   try {
-    const decoded = Buffer.from(token, "base64")
-    return decoded.length > IV_LENGTH
+    const buf = Buffer.from(token, "base64")
+    return buf.length > IV_LEN + TAG_LEN // basic sanity
   } catch {
     return false
   }
