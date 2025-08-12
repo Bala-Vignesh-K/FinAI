@@ -1,4 +1,4 @@
-import { createCipherGCM, createDecipherGCM, randomBytes } from "crypto"
+import { createCipherGCM, createDecipherGCM, randomBytes, createHash } from "crypto"
 
 const ALGORITHM = "aes-256-gcm"
 const KEY_LENGTH = 32 // 256 bits
@@ -18,8 +18,7 @@ function getEncryptionKey(): Buffer {
   }
 
   // Otherwise, hash the key to get consistent 32-byte key
-  const crypto = require("crypto")
-  return crypto.createHash("sha256").update(key).digest()
+  return createHash("sha256").update(key).digest()
 }
 
 export function encryptToken(plaintext: string): string {
