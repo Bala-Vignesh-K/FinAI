@@ -1,9 +1,8 @@
 import crypto from "crypto"
 
-const ALGORITHM = "aes-256-gcm"
+const ALGORITHM = "aes-256-cbc"
 const KEY_LENGTH = 32 // 256 bits
 const IV_LENGTH = 16 // 128 bits
-const TAG_LENGTH = 16 // 128 bits
 
 // Get encryption key from environment variable
 function getEncryptionKey(): Buffer {
@@ -31,18 +30,14 @@ export function encryptToken(plaintext: string): string {
     const iv = crypto.randomBytes(IV_LENGTH)
     console.log("IV generated, length:", iv.length)
 
-    const cipher = crypto.createCipherGCM(ALGORITHM, key, iv)
+    const cipher = crypto.createCipher(ALGORITHM, key)
     console.log("Cipher created successfully")
 
     let encrypted = cipher.update(plaintext, "utf8", "hex")
     encrypted += cipher.final("hex")
     console.log("Encryption completed")
 
-    const tag = cipher.getAuthTag()
-    console.log("Auth tag obtained")
-
-    // Combine iv + tag + encrypted data
-    const combined = Buffer.concat([iv, tag, Buffer.from(encrypted, "hex")])
+    const combined = Buffer.concat([iv, Buffer.from(encrypted, "hex")])
     const result = combined.toString("base64")
     console.log("Token encryption successful")
 
@@ -61,13 +56,10 @@ export function decryptToken(encryptedData: string): string {
     const key = getEncryptionKey()
     const combined = Buffer.from(encryptedData, "base64")
 
-    // Extract iv, tag, and encrypted data
     const iv = combined.subarray(0, IV_LENGTH)
-    const tag = combined.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH)
-    const encrypted = combined.subarray(IV_LENGTH + TAG_LENGTH)
+    const encrypted = combined.subarray(IV_LENGTH)
 
-    const decipher = crypto.createDecipherGCM(ALGORITHM, key, iv)
-    decipher.setAuthTag(tag)
+    const decipher = crypto.createDecipher(ALGORITHM, key)
 
     let decrypted = decipher.update(encrypted, undefined, "utf8")
     decrypted += decipher.final("utf8")
@@ -89,7 +81,7 @@ export function isTokenEncrypted(token: string): boolean {
   // Check if it's valid base64
   try {
     const decoded = Buffer.from(token, "base64")
-    return decoded.length > IV_LENGTH + TAG_LENGTH
+    return decoded.length > IV_LENGTH
   } catch {
     return false
   }
