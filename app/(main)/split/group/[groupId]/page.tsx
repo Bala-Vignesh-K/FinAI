@@ -256,6 +256,10 @@ export default function GroupDetailPage() {
     setEditingExpense(null)
   }
 
+  const handleBalanceSettled = () => {
+    loadGroupData() // Reload data after settlement
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background p-4">
@@ -355,9 +359,12 @@ export default function GroupDetailPage() {
         {/* Group Expenses */}
         <Card className="cred-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-money-green-500" />
-              Group Expenses ({groupData.expenses.length})
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-money-green-500" />
+                Group Expenses ({groupData.expenses.length})
+              </div>
+              <p className="text-xs text-muted-foreground font-normal">Swipe left to edit expenses</p>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -395,6 +402,7 @@ export default function GroupDetailPage() {
           onClose={() => setShowBalanceDialog(false)}
           groupId={groupId}
           groupName={groupData.name}
+          onBalanceSettled={handleBalanceSettled}
         />
       </div>
     </div>
