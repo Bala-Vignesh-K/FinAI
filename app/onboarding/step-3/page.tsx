@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { Mail, Shield, CheckCircle, Loader2, X } from 'lucide-react'
+import { Mail, Shield, CheckCircle, Loader2, X } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Browser } from "@capacitor/browser"
@@ -51,12 +51,16 @@ export default function GmailIntegrationPage() {
     // Check for OAuth callback parameters
     const successParam = searchParams.get("success")
     const errorParam = searchParams.get("error")
+    const errorMessage = searchParams.get("message")
 
     if (successParam === "connected") {
       setIsConnected(true)
       setLoading(false)
     } else if (errorParam) {
-      setError("Failed to connect Gmail. Please try again.")
+      const specificError = errorMessage
+        ? decodeURIComponent(errorMessage)
+        : "Failed to connect Gmail. Please try again."
+      setError(specificError)
       setLoading(false)
     } else {
       checkGmailConnection()
@@ -92,8 +96,8 @@ export default function GmailIntegrationPage() {
   }, [showPopup, countdown])
 
   const handleConnectGmail = async () => {
-    const isAndroid = /Android/i.test(navigator.userAgent) && window.location.protocol === 'capacitor:'
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && window.location.protocol === 'capacitor:'
+    const isAndroid = /Android/i.test(navigator.userAgent) && window.location.protocol === "capacitor:"
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && window.location.protocol === "capacitor:"
 
     let url = "/api/auth/google"
     if (isAndroid) url += "?platform=android"
@@ -225,16 +229,12 @@ export default function GmailIntegrationPage() {
             {/* Floating title and close button */}
             <div className="flex-shrink-0 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
               <div className="flex items-center justify-between">
-                <h3 className="text-white text-sm font-semibold">
-                  Please check these boxes for Gmail Connection
-                </h3>
+                <h3 className="text-white text-sm font-semibold">Please check these boxes for Gmail Connection</h3>
                 <button
                   onClick={handleClosePopup}
                   disabled={!canClose}
                   className={`flex items-center justify-center w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm ${
-                    canClose 
-                      ? 'hover:bg-white/30 cursor-pointer' 
-                      : 'cursor-not-allowed opacity-50'
+                    canClose ? "hover:bg-white/30 cursor-pointer" : "cursor-not-allowed opacity-50"
                   }`}
                 >
                   {countdown > 0 ? (
@@ -247,7 +247,7 @@ export default function GmailIntegrationPage() {
                 </button>
               </div>
             </div>
-            
+
             {/* Video container */}
             <div className="flex-1 rounded-b-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl min-h-0">
               <img

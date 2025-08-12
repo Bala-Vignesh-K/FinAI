@@ -9,6 +9,8 @@ export async function GET(request: NextRequest) {
   const state = searchParams.get("state")
   const platform = searchParams.get("platform")
 
+  console.log("Gmail OAuth callback received:", { code: !!code, error, platform })
+
   if (error) {
     console.error("OAuth error:", error)
     return NextResponse.redirect(new URL("/onboarding/step-3?error=access_denied", request.url))
@@ -36,6 +38,8 @@ export async function GET(request: NextRequest) {
       throw new Error("Google OAuth credentials not configured")
     }
 
+    console.log("Exchanging code for tokens...")
+
     // Exchange authorization code for tokens
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -60,6 +64,8 @@ export async function GET(request: NextRequest) {
       console.error("Token exchange failed:", tokens)
       throw new Error(tokens.error_description || "Failed to exchange code for tokens")
     }
+
+    console.log("Tokens received, encrypting...")
 
     // IMPORTANT: Check if we received a refresh token
     if (!tokens.refresh_token) {
@@ -96,12 +102,29 @@ export async function GET(request: NextRequest) {
     // Calculate token expiration time (usually 1 hour from now)
     const expiresAt = new Date(Date.now() + (tokens.expires_in || 3600) * 1000)
 
+    let encryptedAccessToken: string
+    let encryptedRefreshToken: string | null = null
+
+    try {
+      console.log("Encrypting access token...")
+      encryptedAccessToken = encryptToken(tokens.access_token)
+
+      if (tokens.refresh_token) {
+        console.log("Encrypting refresh token...")
+        encryptedRefreshToken = encryptToken(tokens.refresh_token)
+      }
+      console.log("Token encryption successful")
+    } catch (encryptionError) {
+      console.error("Token encryption failed:", encryptionError)
+      throw new Error(`Token encryption failed: ${encryptionError.message}`)
+    }
+
     // Store credentials in Supabase with enhanced data
     const credentialData = {
       user_id: user.id,
       provider: "gmail",
-      access_token: encryptToken(tokens.access_token), // Store encrypted access token
-      refresh_token: tokens.refresh_token ? encryptToken(tokens.refresh_token) : null, // Store encrypted refresh token
+      access_token: encryptedAccessToken,
+      refresh_token: encryptedRefreshToken,
       token_type: tokens.token_type || "Bearer",
       expires_at: expiresAt.toISOString(),
       scope:
@@ -111,6 +134,8 @@ export async function GET(request: NextRequest) {
       last_refreshed: new Date().toISOString(),
       is_offline_access: !!tokens.refresh_token, // Track if we have offline access
     }
+
+    console.log("Storing credentials in database...")
 
     const { error: insertError } = await supabase.from("user_credentials").upsert(credentialData, {
       onConflict: "user_id,provider",
@@ -128,11 +153,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/onboarding/step-3?success=connected", request.url))
   } catch (error: any) {
     console.error("OAuth callback error:", error)
+    const errorMessage = error.message || "Unknown error occurred"
     return NextResponse.redirect(
-      new URL(
-        `/onboarding/step-3?error=token_exchange_failed&message=${encodeURIComponent(error.message)}`,
-        request.url,
-      ),
+      new URL(`/onboarding/step-3?error=connection_failed&message=${encodeURIComponent(errorMessage)}`, request.url),
     )
   }
 }
