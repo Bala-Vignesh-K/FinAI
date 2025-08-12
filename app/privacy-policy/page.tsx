@@ -516,7 +516,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Grievance Officer:</strong> Bala Vignesh K
               </p>
               <p className="mb-2">
-                <strong>Email:</strong> contactbalavicky@gmail.com
+                <strong>Email:</strong> bala.vignesh@unmay.in
               </p>
               <p>
                 <strong>Response Time:</strong> Within 15 business days from the date of receipt of your grievance.
@@ -534,7 +534,7 @@ export default function PrivacyPolicyPage() {
                 <strong>UnMay Global Private Limited - Privacy Team</strong>
               </p>
               <p className="mb-2">
-                <strong>Email:</strong> contactbalavicky@gmail.com
+                <strong>Email:</strong> bala.vignesh@unmay.in
               </p>
               <p className="mb-2">
                 <strong>Phone:</strong> +91 8973810362
