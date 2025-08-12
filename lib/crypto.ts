@@ -23,21 +23,36 @@ function getEncryptionKey(): Buffer {
 
 export function encryptToken(plaintext: string): string {
   try {
+    console.log("Starting token encryption...")
+
     const key = getEncryptionKey()
+    console.log("Encryption key obtained, length:", key.length)
+
     const iv = randomBytes(IV_LENGTH)
+    console.log("IV generated, length:", iv.length)
+
     const cipher = createCipherGCM(ALGORITHM, key, iv)
+    console.log("Cipher created successfully")
 
     let encrypted = cipher.update(plaintext, "utf8", "hex")
     encrypted += cipher.final("hex")
+    console.log("Encryption completed")
 
     const tag = cipher.getAuthTag()
+    console.log("Auth tag obtained")
 
     // Combine iv + tag + encrypted data
     const combined = Buffer.concat([iv, tag, Buffer.from(encrypted, "hex")])
-    return combined.toString("base64")
+    const result = combined.toString("base64")
+    console.log("Token encryption successful")
+
+    return result
   } catch (error) {
-    console.error("Token encryption failed:", error)
-    throw new Error("Failed to encrypt token")
+    console.error("Token encryption failed at step:", error)
+    console.error("Error name:", error.name)
+    console.error("Error message:", error.message)
+    console.error("Error stack:", error.stack)
+    throw new Error(`Failed to encrypt token: ${error.message}`)
   }
 }
 
