@@ -1,4 +1,4 @@
-import { createCipherGCM, createDecipherGCM, randomBytes, createHash } from "crypto"
+import crypto from "crypto"
 
 const ALGORITHM = "aes-256-gcm"
 const KEY_LENGTH = 32 // 256 bits
@@ -18,7 +18,7 @@ function getEncryptionKey(): Buffer {
   }
 
   // Otherwise, hash the key to get consistent 32-byte key
-  return createHash("sha256").update(key).digest()
+  return crypto.createHash("sha256").update(key).digest()
 }
 
 export function encryptToken(plaintext: string): string {
@@ -28,10 +28,10 @@ export function encryptToken(plaintext: string): string {
     const key = getEncryptionKey()
     console.log("Encryption key obtained, length:", key.length)
 
-    const iv = randomBytes(IV_LENGTH)
+    const iv = crypto.randomBytes(IV_LENGTH)
     console.log("IV generated, length:", iv.length)
 
-    const cipher = createCipherGCM(ALGORITHM, key, iv)
+    const cipher = crypto.createCipherGCM(ALGORITHM, key, iv)
     console.log("Cipher created successfully")
 
     let encrypted = cipher.update(plaintext, "utf8", "hex")
@@ -66,7 +66,7 @@ export function decryptToken(encryptedData: string): string {
     const tag = combined.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH)
     const encrypted = combined.subarray(IV_LENGTH + TAG_LENGTH)
 
-    const decipher = createDecipherGCM(ALGORITHM, key, iv)
+    const decipher = crypto.createDecipherGCM(ALGORITHM, key, iv)
     decipher.setAuthTag(tag)
 
     let decrypted = decipher.update(encrypted, undefined, "utf8")
