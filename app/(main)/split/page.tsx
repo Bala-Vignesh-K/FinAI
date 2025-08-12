@@ -246,7 +246,7 @@ export default function SplitPage() {
         <CreateGroupDialog
           isOpen={showCreateGroup}
           onClose={() => setShowCreateGroup(false)}
-          onCreated={handleGroupCreated}
+          onGroupCreated={handleGroupCreated}
         />
 
         <SplitExpenseDialog
