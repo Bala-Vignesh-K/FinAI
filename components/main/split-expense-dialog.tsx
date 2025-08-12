@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { useEffect, useMemo, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -82,7 +84,7 @@ export function SplitExpenseDialog({
 
   // Expense fields
   const [description, setDescription] = useState<string>("")
-  const [amount, setAmount] = useState<number>(0)
+  const [amount, setAmount] = useState<string>("")
   const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 10))
 
   // Loading state
@@ -98,7 +100,7 @@ export function SplitExpenseDialog({
     if (editingExpense) {
       // Editing mode - prefill with expense data
       setDescription(editingExpense.description)
-      setAmount(editingExpense.total_amount)
+      setAmount(editingExpense.total_amount.toString())
       setDate(editingExpense.expense_date)
       setGroupId(selectedGroupId)
 
@@ -107,7 +109,7 @@ export function SplitExpenseDialog({
     } else if (transaction) {
       // From transaction
       setDescription(transaction.description || "")
-      setAmount(transaction.amount || 0)
+      setAmount(transaction.amount ? transaction.amount.toString() : "")
       const d = (() => {
         try {
           return new Date(transaction.date)
@@ -119,7 +121,7 @@ export function SplitExpenseDialog({
     } else {
       // New expense
       setDescription("")
-      setAmount(0)
+      setAmount("")
       setDate(new Date().toISOString().slice(0, 10))
     }
   }, [isOpen, transaction, editingExpense, selectedGroupId])
@@ -309,10 +311,11 @@ export function SplitExpenseDialog({
   useEffect(() => {
     if (!isOpen) return
     if (method !== "equal") return
-    if (amount <= 0) return
+    const amountNum = Number.parseInt(amount) || 0
+    if (amountNum <= 0) return
     if (selectedMobiles.length === 0) return
 
-    const each = Math.round((amount / selectedMobiles.length) * 100) / 100
+    const each = Math.round(amountNum / selectedMobiles.length)
     const next: Record<string, number> = {}
     selectedMobiles.forEach((m) => (next[m] = each))
     setAmountMap(next)
@@ -333,14 +336,15 @@ export function SplitExpenseDialog({
   const canSubmit = useMemo(() => {
     if (!groupId) return false
     if (!description.trim()) return false
-    if (!amount || amount <= 0) return false
+    const amountNum = Number.parseInt(amount) || 0
+    if (!amountNum || amountNum <= 0) return false
     if (!date) return false
     if (!paidByMobile) return false
     if (selectedMobiles.length === 0) return false
 
     if (method === "amount") {
       const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
-      return Math.abs(sum - amount) < 0.01
+      return Math.abs(sum - amountNum) < 1
     }
     if (method === "percent") {
       const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
@@ -351,13 +355,14 @@ export function SplitExpenseDialog({
   }, [groupId, description, amount, date, paidByMobile, selectedMobiles, method, amountMap])
 
   const computeAmounts = () => {
+    const amountNum = Number.parseInt(amount) || 0
     if (method === "equal") return amountMap
     if (method === "amount") return amountMap
     // percent
     const map: Record<string, number> = {}
     selectedMobiles.forEach((m) => {
       const pct = amountMap[m] || 0
-      map[m] = Math.round(((amount * pct) / 100) * 100) / 100
+      map[m] = Math.round((amountNum * pct) / 100)
     })
     return map
   }
@@ -382,12 +387,21 @@ export function SplitExpenseDialog({
     })
   }
 
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    // Only allow digits
+    if (value === "" || /^\d+$/.test(value)) {
+      setAmount(value)
+    }
+  }
+
   const handleSubmit = async () => {
     if (!canSubmit || !groupId || isSubmitting) return
 
     setIsSubmitting(true)
     try {
       const participants = computeAmounts()
+      const amountNum = Number.parseInt(amount) || 0
 
       // Validate participants have amounts > 0
       const validParticipants: Record<string, number> = {}
@@ -410,7 +424,7 @@ export function SplitExpenseDialog({
             expenseId: editingExpense.id,
             groupId,
             description: description.trim(),
-            total_amount: amount,
+            total_amount: amountNum,
             expense_date: date,
             paid_by_mobile: paidByMobile,
             participants: validParticipants,
@@ -429,7 +443,7 @@ export function SplitExpenseDialog({
           body: JSON.stringify({
             groupId,
             description: description.trim(),
-            total_amount: amount,
+            total_amount: amountNum,
             expense_date: date,
             paid_by_mobile: paidByMobile,
             participants: validParticipants,
@@ -506,13 +520,16 @@ export function SplitExpenseDialog({
             <div className="space-y-1">
               <Label>Amount (₹)</Label>
               <Input
-                type="number"
-                inputMode="decimal"
-                value={Number.isFinite(amount) ? amount : 0}
-                onChange={(e) => setAmount(Number.parseFloat(e.target.value) || 0)}
-                min={0}
-                step={0.01}
+                type="text"
+                inputMode="numeric"
+                value={amount}
+                onChange={handleAmountChange}
+                placeholder="Enter amount"
                 disabled={!!transaction}
+                style={{
+                  MozAppearance: "textfield",
+                }}
+                className="[&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
             <div className="space-y-1">
@@ -610,17 +627,23 @@ export function SplitExpenseDialog({
                           </div>
                         ) : (
                           <Input
-                            type="number"
-                            min={0}
-                            step={0.01}
+                            type="text"
+                            inputMode="numeric"
                             value={amountMap[m.mobile_number] ?? 0}
-                            onChange={(e) =>
-                              setAmountMap((prev) => ({
-                                ...prev,
-                                [m.mobile_number]: Number.parseFloat(e.target.value) || 0,
-                              }))
-                            }
+                            onChange={(e) => {
+                              const value = e.target.value
+                              if (value === "" || /^\d+$/.test(value)) {
+                                setAmountMap((prev) => ({
+                                  ...prev,
+                                  [m.mobile_number]: Number.parseInt(value) || 0,
+                                }))
+                              }
+                            }}
                             disabled={!checked || method === "equal"}
+                            style={{
+                              MozAppearance: "textfield",
+                            }}
+                            className="[&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                         )}
                       </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Users, UserPlus, Trash2 } from "lucide-react"
+import { ArrowLeft, Users, UserPlus, Trash2, UserMinus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -47,7 +47,9 @@ export default function GroupSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [showAddMember, setShowAddMember] = useState(false)
   const [showDeleteGroup, setShowDeleteGroup] = useState(false)
+  const [showRemoveMember, setShowRemoveMember] = useState<GroupMember | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isRemovingMember, setIsRemovingMember] = useState(false)
 
   const loadGroupData = async () => {
     try {
@@ -111,6 +113,32 @@ export default function GroupSettingsPage() {
       loadGroupData()
     }
   }, [groupId])
+
+  const handleRemoveMember = async (member: GroupMember) => {
+    if (!member) return
+
+    try {
+      setIsRemovingMember(true)
+
+      // Remove member from group
+      const { error } = await supabase.from("split_group_members").delete().eq("id", member.id)
+
+      if (error) {
+        console.error("Error removing member:", error)
+        toast.error("Failed to remove member")
+        return
+      }
+
+      toast.success(`${member.user_name} removed from group`)
+      loadGroupData() // Reload the group data
+    } catch (error) {
+      console.error("Error removing member:", error)
+      toast.error("Failed to remove member")
+    } finally {
+      setIsRemovingMember(false)
+      setShowRemoveMember(null)
+    }
+  }
 
   const handleDeleteGroup = async () => {
     if (!groupData) return
@@ -262,8 +290,18 @@ export default function GroupSettingsPage() {
                     <p className="text-sm text-muted-foreground">{member.mobile_number}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm text-muted-foreground">Joined {formatDate(member.joined_at)}</p>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="text-sm text-muted-foreground">Joined {formatDate(member.joined_at)}</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowRemoveMember(member)}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <UserMinus className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
             ))}
@@ -300,6 +338,29 @@ export default function GroupSettingsPage() {
           groupId={groupId}
           onMemberAdded={loadGroupData}
         />
+
+        {/* Remove Member Confirmation */}
+        <AlertDialog open={!!showRemoveMember} onOpenChange={() => setShowRemoveMember(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove Member</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to remove "{showRemoveMember?.user_name}" from this group? This action cannot be
+                undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isRemovingMember}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => showRemoveMember && handleRemoveMember(showRemoveMember)}
+                disabled={isRemovingMember}
+                className="bg-red-600 hover:bg-red-700"
+              >
+                {isRemovingMember ? "Removing..." : "Remove Member"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Delete Group Confirmation */}
         <AlertDialog open={showDeleteGroup} onOpenChange={setShowDeleteGroup}>
