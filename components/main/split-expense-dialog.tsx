@@ -103,7 +103,7 @@ export function SplitExpenseDialog({
       setGroupId(selectedGroupId)
 
       // Load existing participants for editing
-      loadExistingParticipants(editingExpense.id)
+      loadExistingParticipants(editingExpense.original_expense_id || editingExpense.id)
     } else if (transaction) {
       // From transaction
       setDescription(transaction.description || "")
@@ -142,7 +142,7 @@ export function SplitExpenseDialog({
 
       if (profilesError) throw profilesError
 
-      // Set up the amounts map and selected mobiles
+      // Set up the amounts map and selected mobiles - use "amount" method for editing
       const amounts: Record<string, number> = {}
       const mobiles: string[] = []
 
@@ -156,6 +156,7 @@ export function SplitExpenseDialog({
 
       setAmountMap(amounts)
       setSelectedMobiles(mobiles)
+      setMethod("amount") // Always set to amount method when editing
 
       // Find who paid by matching paid_by_name with mobile
       const payer = profiles?.find((p) => p.full_name === editingExpense?.paid_by_name)
@@ -278,7 +279,7 @@ export function SplitExpenseDialog({
             const { data: me, error: meErr } = await supabase
               .from("user_profiles")
               .select("mobile_number")
-              .eq("id", user.id)
+              .eq("user_id", user.id)
               .maybeSingle()
             if (!meErr && me?.mobile_number) myMobile = me.mobile_number as string
           }
@@ -342,7 +343,7 @@ export function SplitExpenseDialog({
 
     if (method === "amount") {
       const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
-      return Math.abs(sum - amountNum) < 0.01
+      return Math.abs(sum - amountNum) < 1
     }
     if (method === "percent") {
       const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
@@ -353,10 +354,10 @@ export function SplitExpenseDialog({
   }, [groupId, description, amount, date, paidByMobile, selectedMobiles, method, amountMap])
 
   const computeAmounts = () => {
+    const amountNum = Number.parseInt(amount) || 0
     if (method === "equal") return amountMap
     if (method === "amount") return amountMap
-    // percent
-    const amountNum = Number.parseInt(amount) || 0
+    // percent - convert percentages to actual amounts
     const map: Record<string, number> = {}
     selectedMobiles.forEach((m) => {
       const pct = amountMap[m] || 0

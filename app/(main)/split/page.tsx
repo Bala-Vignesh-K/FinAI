@@ -1,37 +1,36 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { Plus, Users } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
+import { Users, Plus, Loader2, ArrowRight } from "lucide-react"
 import { CreateGroupDialog } from "@/components/main/create-group-dialog"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
+import { useRouter } from "next/navigation"
 
 interface Group {
   id: string
   name: string
+  description: string
   member_count: number
-  total_amount: number
-}
-
-interface UserBalance {
-  total_balance: number
+  total_expenses: number
+  user_balance: number
 }
 
 export default function SplitPage() {
-  const router = useRouter()
-  const supabase = createClient()
-
   const [groups, setGroups] = useState<Group[]>([])
-  const [userBalance, setUserBalance] = useState<UserBalance>({ total_balance: 0 })
   const [loading, setLoading] = useState(true)
   const [showCreateGroup, setShowCreateGroup] = useState(false)
   const [showAddSplit, setShowAddSplit] = useState(false)
+  const [overallBalance, setOverallBalance] = useState<number>(0)
+  const [balanceLoading, setBalanceLoading] = useState(true)
 
-  const loadData = async () => {
+  const supabase = createClient()
+  const router = useRouter()
+
+  const loadGroups = async () => {
     try {
       setLoading(true)
 
@@ -42,29 +41,34 @@ export default function SplitPage() {
       } = await supabase.auth.getUser()
       if (userError || !user) {
         toast.error("Please log in to continue")
-        router.push("/login")
         return
       }
 
-      // Get user's groups
-      const { data: userGroups, error: groupsError } = await supabase
+      // Get groups where user is a member
+      const { data: membershipData, error: membershipError } = await supabase
         .from("split_group_members")
-        .select("group_id, split_groups!inner(id, name)")
+        .select(`
+          group_id,
+          split_groups!inner(
+            id,
+            name,
+            description
+          )
+        `)
         .eq("user_id", user.id)
 
-      if (groupsError) {
-        console.error("Error loading groups:", groupsError)
+      if (membershipError) {
+        console.error("Error loading groups:", membershipError)
         toast.error("Failed to load groups")
         return
       }
 
-      // Process groups and calculate totals
+      // Process groups and get additional data
       const groupsData: Group[] = []
       let totalUserBalance = 0
 
-      for (const userGroup of userGroups || []) {
-        const group = userGroup.split_groups
-        if (!group) continue
+      for (const membership of membershipData || []) {
+        const group = membership.split_groups
 
         // Get member count
         const { count: memberCount } = await supabase
@@ -75,87 +79,108 @@ export default function SplitPage() {
         // Get total expenses for this group
         const { data: expenses, error: expensesError } = await supabase
           .from("split_expenses")
-          .select("id, total_amount, paid_by")
+          .select("total_amount")
           .eq("group_id", group.id)
 
-        if (expensesError) {
-          console.error("Error loading expenses:", expensesError)
-          continue
-        }
-
-        const totalAmount = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
+        const totalExpenses = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
         // Calculate user's balance for this group
-        let userPaid = 0
-        let userOwed = 0
-
-        // Calculate what user paid
-        const userPaidExpenses = expenses?.filter((e) => e.paid_by === user.id) || []
-        userPaid = userPaidExpenses.reduce((sum, expense) => sum + expense.total_amount, 0)
-
-        // Calculate what user owes
-        const expenseIds = expenses?.map((e) => e.id) || []
-        if (expenseIds.length > 0) {
-          const { data: participantData, error: participantError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed")
-            .eq("user_id", user.id)
-            .in("split_expense_id", expenseIds)
-
-          if (!participantError && participantData) {
-            userOwed = participantData.reduce((sum, p) => sum + p.amount_owed, 0)
-          }
-        }
-
-        const groupBalance = userPaid - userOwed
-        totalUserBalance += groupBalance
+        const userBalance = await calculateUserBalanceForGroup(user.id, group.id)
+        totalUserBalance += userBalance
 
         groupsData.push({
           id: group.id,
           name: group.name,
+          description: group.description,
           member_count: memberCount || 0,
-          total_amount: totalAmount,
+          total_expenses: totalExpenses,
+          user_balance: userBalance,
         })
       }
 
       setGroups(groupsData)
-      setUserBalance({ total_balance: totalUserBalance })
+      setOverallBalance(totalUserBalance)
     } catch (error) {
-      console.error("Error loading data:", error)
-      toast.error("Failed to load data")
+      console.error("Error loading groups:", error)
+      toast.error("Failed to load groups")
     } finally {
       setLoading(false)
+      setBalanceLoading(false)
+    }
+  }
+
+  const calculateUserBalanceForGroup = async (userId: string, groupId: string): Promise<number> => {
+    try {
+      // Get user's profile to find their name
+      const { data: profile, error: profileError } = await supabase
+        .from("user_profiles")
+        .select("full_name")
+        .eq("user_id", userId)
+        .single()
+
+      if (profileError || !profile) {
+        console.error("Error loading user profile:", profileError)
+        return 0
+      }
+
+      // Calculate what user paid in this group
+      const { data: paidExpenses, error: paidError } = await supabase
+        .from("split_expenses")
+        .select("total_amount")
+        .eq("group_id", groupId)
+        .eq("paid_by_name", profile.full_name)
+
+      const totalPaid = paidExpenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
+
+      // Calculate what user owes in this group
+      const { data: owedExpenses, error: owedError } = await supabase
+        .from("split_expense_participants")
+        .select(`
+          amount_owed,
+          split_expenses!inner(group_id)
+        `)
+        .eq("user_name", profile.full_name)
+        .eq("split_expenses.group_id", groupId)
+
+      const totalOwed = owedExpenses?.reduce((sum, participant) => sum + participant.amount_owed, 0) || 0
+
+      // Balance = what user paid - what user owes
+      return totalPaid - totalOwed
+    } catch (error) {
+      console.error("Error calculating user balance:", error)
+      return 0
     }
   }
 
   useEffect(() => {
-    loadData()
+    loadGroups()
   }, [])
 
   const handleGroupCreated = () => {
     setShowCreateGroup(false)
-    loadData()
+    loadGroups()
   }
 
   const handleSplitCreated = () => {
     setShowAddSplit(false)
-    loadData()
+    loadGroups()
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount)
   }
 
   if (loading) {
     return (
       <div className="min-h-screen bg-background p-4">
         <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <div className="h-8 w-48 bg-muted animate-pulse rounded" />
-            <div className="flex gap-2">
-              <div className="h-10 w-32 bg-muted animate-pulse rounded" />
-              <div className="h-10 w-24 bg-muted animate-pulse rounded" />
-            </div>
-          </div>
-          <div className="space-y-4">
-            <div className="h-32 bg-muted animate-pulse rounded-lg" />
-            <div className="h-64 bg-muted animate-pulse rounded-lg" />
+          <div className="flex items-center justify-center h-64">
+            <Loader2 className="h-8 w-8 animate-spin" />
           </div>
         </div>
       </div>
@@ -168,18 +193,8 @@ export default function SplitPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-3xl font-bold">Split Expenses</h1>
-            <p className="text-muted-foreground">Manage shared expenses with groups</p>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={() => setShowCreateGroup(true)} variant="outline">
-              <Users className="h-4 w-4 mr-2" />
-              Create Group
-            </Button>
-            <Button onClick={() => setShowAddSplit(true)} className="bg-purple-600 hover:bg-purple-700">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Split
-            </Button>
+            <h1 className="text-2xl font-bold">Split Expenses</h1>
+            <p className="text-sm text-muted-foreground">Manage your group expenses and splits</p>
           </div>
         </div>
 
@@ -188,18 +203,47 @@ export default function SplitPage() {
           <CardContent className="p-6">
             <div className="text-center">
               <h2 className="text-lg font-medium text-muted-foreground mb-2">Your Overall Balance</h2>
-              <p className={`text-3xl font-bold ${userBalance.total_balance >= 0 ? "text-green-500" : "text-red-500"}`}>
-                {userBalance.total_balance >= 0 ? "+" : ""}₹
-                {Math.abs(userBalance.total_balance).toLocaleString("en-IN")}
-              </p>
+              {balanceLoading ? (
+                <div className="h-8 w-24 bg-muted animate-pulse rounded mx-auto" />
+              ) : (
+                <div className="text-3xl font-bold">
+                  <span className={overallBalance >= 0 ? "text-green-600" : "text-red-600"}>
+                    {overallBalance >= 0 ? "+" : ""}
+                    {formatCurrency(overallBalance)}
+                  </span>
+                </div>
+              )}
               <p className="text-sm text-muted-foreground mt-1">
-                {userBalance.total_balance >= 0 ? "You are owed across all groups" : "You owe across all groups"}
+                {overallBalance > 0
+                  ? "You are owed overall"
+                  : overallBalance < 0
+                    ? "You owe overall"
+                    : "You are settled up overall"}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        {/* Your Groups */}
+        {/* Action Buttons */}
+        <div className="grid grid-cols-2 gap-4 mb-6">
+          <Button
+            className="flex flex-col items-center gap-2 h-20 bg-purple-600 hover:bg-purple-700"
+            onClick={() => setShowCreateGroup(true)}
+          >
+            <Users className="h-5 w-5" />
+            <span className="text-sm">Create Group</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent"
+            onClick={() => setShowAddSplit(true)}
+          >
+            <Plus className="h-5 w-5" />
+            <span className="text-sm">Add Split</span>
+          </Button>
+        </div>
+
+        {/* Groups List */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -216,27 +260,37 @@ export default function SplitPage() {
               </div>
             ) : (
               groups.map((group) => (
-                <Card
+                <div
                   key={group.id}
-                  className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer"
                   onClick={() => router.push(`/split/group/${group.id}`)}
                 >
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-purple-500/20 rounded-lg">
-                          <Users className="h-5 w-5 text-purple-500" />
-                        </div>
-                        <div>
-                          <h3 className="font-medium">{group.name}</h3>
-                          <p className="text-sm text-muted-foreground">
-                            {group.member_count} members • ₹{group.total_amount.toLocaleString("en-IN")} total
-                          </p>
-                        </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-purple-100 rounded-lg">
+                        <Users className="h-4 w-4 text-purple-600" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold">{group.name}</h3>
+                        <p className="text-sm text-muted-foreground">
+                          {group.member_count} members • {formatCurrency(group.total_expenses)} total
+                        </p>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                  <div className="text-right flex items-center gap-3">
+                    <div>
+                      <p className={`font-bold ${group.user_balance >= 0 ? "text-green-600" : "text-red-600"}`}>
+                        {group.user_balance >= 0 ? "+" : ""}
+                        {formatCurrency(group.user_balance)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {group.user_balance >= 0 ? "you are owed" : "you owe"}
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                </div>
               ))
             )}
           </CardContent>

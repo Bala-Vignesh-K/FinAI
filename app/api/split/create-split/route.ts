@@ -74,7 +74,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create expense" }, { status: 500 })
     }
 
-    // Create participants
+    // If no original_expense_id was provided, use the created expense id
+    const finalOriginalExpenseId = original_expense_id || expense.id
+
+    // Update the split expense with the final original_expense_id
+    const { error: updateError } = await supabase
+      .from("split_expenses")
+      .update({ original_expense_id: finalOriginalExpenseId })
+      .eq("id", expense.id)
+
+    if (updateError) {
+      console.error("Expense update error:", updateError)
+      return NextResponse.json({ error: "Failed to update expense" }, { status: 500 })
+    }
+
+    // Create participants with calculated amounts
     const participants_data = []
     for (const [mobile_number, amount] of Object.entries(participants)) {
       if (typeof amount !== "number" || amount <= 0) continue
@@ -92,7 +106,7 @@ export async function POST(request: NextRequest) {
       }
 
       participants_data.push({
-        split_expense_id: expense.id,
+        split_expense_id: finalOriginalExpenseId,
         user_id: participant.user_id,
         user_name: participant.full_name,
         amount_owed: amount,

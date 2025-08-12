@@ -38,10 +38,10 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "At least one participant is required" }, { status: 400 })
     }
 
-    // Verify expense exists
+    // Verify expense exists and get original_expense_id
     const { data: existingExpense, error: expenseCheckError } = await supabase
       .from("split_expenses")
-      .select("id, group_id")
+      .select("id, group_id, original_expense_id")
       .eq("id", expenseId)
       .eq("group_id", groupId)
       .single()
@@ -82,7 +82,6 @@ export async function PUT(request: NextRequest) {
         expense_date,
         paid_by: paidByUser.user_id,
         paid_by_name: paidByUser.full_name,
-        original_expense_id: expenseId,
       })
       .eq("id", expenseId)
 
@@ -95,14 +94,14 @@ export async function PUT(request: NextRequest) {
     const { error: deleteError } = await supabase
       .from("split_expense_participants")
       .delete()
-      .eq("split_expense_id", expenseId)
+      .eq("split_expense_id", existingExpense.original_expense_id)
 
     if (deleteError) {
       console.error("Delete participants error:", deleteError)
       return NextResponse.json({ error: "Failed to update participants" }, { status: 500 })
     }
 
-    // Create new participants
+    // Create new participants with calculated amounts
     const participants_data = []
     for (const [mobile_number, amount] of Object.entries(participants)) {
       if (typeof amount !== "number" || amount <= 0) continue
@@ -120,7 +119,7 @@ export async function PUT(request: NextRequest) {
       }
 
       participants_data.push({
-        split_expense_id: expenseId,
+        split_expense_id: existingExpense.original_expense_id,
         user_id: participant.user_id,
         user_name: participant.full_name,
         amount_owed: amount,
