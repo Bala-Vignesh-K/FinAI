@@ -96,27 +96,12 @@ export async function GET(request: NextRequest) {
     // Calculate token expiration time (usually 1 hour from now)
     const expiresAt = new Date(Date.now() + (tokens.expires_in || 3600) * 1000)
 
-    let encryptedAccessToken: string
-    let encryptedRefreshToken: string | null = null
-
-    try {
-      encryptedAccessToken = encryptToken(tokens.access_token)
-      if (tokens.refresh_token) {
-        encryptedRefreshToken = encryptToken(tokens.refresh_token)
-      }
-    } catch (encryptionError) {
-      console.error("Token encryption failed, storing as plaintext temporarily:", encryptionError)
-      // Fallback to plaintext if encryption fails (for backward compatibility)
-      encryptedAccessToken = tokens.access_token
-      encryptedRefreshToken = tokens.refresh_token || null
-    }
-
     // Store credentials in Supabase with enhanced data
     const credentialData = {
       user_id: user.id,
       provider: "gmail",
-      access_token: encryptedAccessToken, // Store encrypted access token (or plaintext as fallback)
-      refresh_token: encryptedRefreshToken, // Store encrypted refresh token (or plaintext as fallback)
+      access_token: encryptToken(tokens.access_token), // Store encrypted access token
+      refresh_token: tokens.refresh_token ? encryptToken(tokens.refresh_token) : null, // Store encrypted refresh token
       token_type: tokens.token_type || "Bearer",
       expires_at: expiresAt.toISOString(),
       scope:
