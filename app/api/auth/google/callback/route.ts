@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { encryptToken } from "@/lib/crypto"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -22,11 +23,12 @@ export async function GET(request: NextRequest) {
 
   try {
     // Get Google OAuth credentials
-    const clientId = platform === "android"
-      ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_ANDROID
-      : platform === "ios"
-        ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_IOS
-        : process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+    const clientId =
+      platform === "android"
+        ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_ANDROID
+        : platform === "ios"
+          ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_IOS
+          : process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
 
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET
 
@@ -45,9 +47,10 @@ export async function GET(request: NextRequest) {
         client_secret: clientSecret,
         code,
         grant_type: "authorization_code",
-        redirect_uri: platform === "android" || platform === "ios" 
-          ? "com.unmay.moneypal://oauth"
-          : `${new URL(request.url).origin}/api/auth/google/callback`,
+        redirect_uri:
+          platform === "android" || platform === "ios"
+            ? "com.unmay.moneypal://oauth"
+            : `${new URL(request.url).origin}/api/auth/google/callback`,
       }),
     })
 
@@ -93,12 +96,15 @@ export async function GET(request: NextRequest) {
     // Calculate token expiration time (usually 1 hour from now)
     const expiresAt = new Date(Date.now() + (tokens.expires_in || 3600) * 1000)
 
+    const encryptedAccessToken = encryptToken(tokens.access_token)
+    const encryptedRefreshToken = tokens.refresh_token ? encryptToken(tokens.refresh_token) : null
+
     // Store credentials in Supabase with enhanced data
     const credentialData = {
       user_id: user.id,
       provider: "gmail",
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token || null,
+      access_token: encryptedAccessToken, // Store encrypted access token
+      refresh_token: encryptedRefreshToken, // Store encrypted refresh token
       token_type: tokens.token_type || "Bearer",
       expires_at: expiresAt.toISOString(),
       scope:
