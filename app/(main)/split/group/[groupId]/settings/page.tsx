@@ -47,8 +47,8 @@ export default function GroupSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [showAddMember, setShowAddMember] = useState(false)
   const [showDeleteGroup, setShowDeleteGroup] = useState(false)
-  const [showRemoveMember, setShowRemoveMember] = useState<GroupMember | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [showRemoveMember, setShowRemoveMember] = useState<GroupMember | null>(null)
   const [isRemovingMember, setIsRemovingMember] = useState(false)
 
   const loadGroupData = async () => {
@@ -113,32 +113,6 @@ export default function GroupSettingsPage() {
       loadGroupData()
     }
   }, [groupId])
-
-  const handleRemoveMember = async (member: GroupMember) => {
-    if (!member) return
-
-    try {
-      setIsRemovingMember(true)
-
-      // Remove member from group
-      const { error } = await supabase.from("split_group_members").delete().eq("id", member.id)
-
-      if (error) {
-        console.error("Error removing member:", error)
-        toast.error("Failed to remove member")
-        return
-      }
-
-      toast.success(`${member.user_name} removed from group`)
-      loadGroupData() // Reload the group data
-    } catch (error) {
-      console.error("Error removing member:", error)
-      toast.error("Failed to remove member")
-    } finally {
-      setIsRemovingMember(false)
-      setShowRemoveMember(null)
-    }
-  }
 
   const handleDeleteGroup = async () => {
     if (!groupData) return
@@ -210,6 +184,32 @@ export default function GroupSettingsPage() {
       month: "short",
       year: "numeric",
     })
+  }
+
+  const handleRemoveMember = async (member: GroupMember) => {
+    if (!member) return
+
+    try {
+      setIsRemovingMember(true)
+
+      // Remove member from group
+      const { error } = await supabase.from("split_group_members").delete().eq("id", member.id)
+
+      if (error) {
+        console.error("Error removing member:", error)
+        toast.error("Failed to remove member")
+        return
+      }
+
+      toast.success(`${member.user_name} removed from group`)
+      loadGroupData() // Reload the group data
+    } catch (error) {
+      console.error("Error removing member:", error)
+      toast.error("Failed to remove member")
+    } finally {
+      setIsRemovingMember(false)
+      setShowRemoveMember(null)
+    }
   }
 
   if (loading) {

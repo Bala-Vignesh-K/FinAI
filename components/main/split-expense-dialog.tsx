@@ -1,7 +1,5 @@
 "use client"
 
-import type React from "react"
-
 import { useEffect, useMemo, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -344,7 +342,7 @@ export function SplitExpenseDialog({
 
     if (method === "amount") {
       const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
-      return Math.abs(sum - amountNum) < 1
+      return Math.abs(sum - amountNum) < 0.01
     }
     if (method === "percent") {
       const sum = selectedMobiles.reduce((acc, m) => acc + (amountMap[m] || 0), 0)
@@ -355,10 +353,10 @@ export function SplitExpenseDialog({
   }, [groupId, description, amount, date, paidByMobile, selectedMobiles, method, amountMap])
 
   const computeAmounts = () => {
-    const amountNum = Number.parseInt(amount) || 0
     if (method === "equal") return amountMap
     if (method === "amount") return amountMap
     // percent
+    const amountNum = Number.parseInt(amount) || 0
     const map: Record<string, number> = {}
     selectedMobiles.forEach((m) => {
       const pct = amountMap[m] || 0
@@ -387,21 +385,12 @@ export function SplitExpenseDialog({
     })
   }
 
-  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    // Only allow digits
-    if (value === "" || /^\d+$/.test(value)) {
-      setAmount(value)
-    }
-  }
-
   const handleSubmit = async () => {
     if (!canSubmit || !groupId || isSubmitting) return
 
     setIsSubmitting(true)
     try {
       const participants = computeAmounts()
-      const amountNum = Number.parseInt(amount) || 0
 
       // Validate participants have amounts > 0
       const validParticipants: Record<string, number> = {}
@@ -414,6 +403,8 @@ export function SplitExpenseDialog({
       if (Object.keys(validParticipants).length === 0) {
         throw new Error("At least one participant must have an amount greater than 0")
       }
+
+      const amountNum = Number.parseInt(amount) || 0
 
       if (editingExpense) {
         // Update existing expense
@@ -523,7 +514,13 @@ export function SplitExpenseDialog({
                 type="text"
                 inputMode="numeric"
                 value={amount}
-                onChange={handleAmountChange}
+                onChange={(e) => {
+                  const value = e.target.value
+                  // Only allow digits
+                  if (value === "" || /^\d+$/.test(value)) {
+                    setAmount(value)
+                  }
+                }}
                 placeholder="Enter amount"
                 disabled={!!transaction}
                 style={{
