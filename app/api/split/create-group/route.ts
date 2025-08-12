@@ -20,14 +20,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Group name is required" }, { status: 400 })
     }
 
-    // Get current user's profile
+    // Get current user's profile - fix the query to use correct field
     const { data: currentUserProfile, error: profileError } = await supabase
       .from("user_profiles")
       .select("user_id, full_name, mobile_number")
-      .eq("id", user.id)
+      .eq("user_id", user.id)
       .single()
 
     if (profileError || !currentUserProfile) {
+      console.error("Profile error:", profileError)
       return NextResponse.json({ error: "User profile not found" }, { status: 400 })
     }
 
