@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto"
+import { createCipheriv, createDecipheriv, randomBytes, createHash } from "crypto"
 
 const ALGO = "aes-256-gcm"
 const KEY_LEN = 32 // 256-bit
