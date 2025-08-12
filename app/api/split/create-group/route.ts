@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
         user_id: user.id,
         user_name: currentUserProfile.full_name,
         mobile_number: currentUserProfile.mobile_number,
-        is_admin: true,
+        added_by: user.id,
       },
     ]
 
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
           user_id: profile.user_id,
           user_name: profile.full_name,
           mobile_number: profile.mobile_number,
-          is_admin: false,
+          added_by: user.id,
         })
       }
     }

@@ -218,7 +218,6 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                     {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                   </Button>
                 </div>
-                {/* Removed "Partial search is supported" text per request */}
               </div>
 
               {results.length > 0 && (
@@ -228,7 +227,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                     <div key={u.mobile_number} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-8 w-8">
-                          <AvatarFallback className="bg-purple-500/20 text-purple-600">
+                          <AvatarFallback className="bg-money-green-100 dark:bg-money-green-900 text-money-green-600 dark:text-money-green-400">
                             {initials(u.full_name || "U")}
                           </AvatarFallback>
                         </Avatar>
@@ -237,7 +236,11 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                           <div className="text-xs text-muted-foreground">{u.mobile_number}</div>
                         </div>
                       </div>
-                      <Button size="sm" className="bg-purple-600 hover:bg-purple-700" onClick={() => add(u)}>
+                      <Button
+                        size="sm"
+                        className="bg-money-green-500 hover:bg-money-green-600 text-white"
+                        onClick={() => add(u)}
+                      >
                         Add
                       </Button>
                     </div>
@@ -252,7 +255,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                     {selected.map((u) => (
                       <div
                         key={u.mobile_number}
-                        className="flex items-center justify-between p-3 rounded-lg border border-green-500/20 bg-green-500/10"
+                        className="flex items-center justify-between p-3 rounded-lg border border-money-green-200 dark:border-money-green-800 bg-money-green-50 dark:bg-money-green-950"
                       >
                         <div className="text-sm">
                           <div className="font-medium">{u.full_name}</div>
@@ -285,7 +288,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
               <Button
                 onClick={() => setStep("members")}
                 disabled={!name.trim()}
-                className="flex-1 bg-purple-600 hover:bg-purple-700"
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white"
               >
                 Next: Add Members
               </Button>
@@ -295,7 +298,11 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
               <Button variant="outline" onClick={() => setStep("details")} className="flex-1">
                 Back
               </Button>
-              <Button onClick={create} disabled={creating} className="flex-1 bg-purple-600 hover:bg-purple-700">
+              <Button
+                onClick={create}
+                disabled={creating}
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white"
+              >
                 {creating ? "Creating..." : "Create Group"}
               </Button>
             </>
