@@ -309,11 +309,13 @@ export default function GroupDetailPage() {
         </div>
 
         {/* Group Balance */}
-        <Card className="mb-6">
+        <Card className="mb-6 cred-card">
           <CardContent className="p-6">
             <div className="text-center">
               <h2 className="text-lg font-medium text-muted-foreground mb-2">Your Balance in {groupData.name}</h2>
-              <p className={`text-3xl font-bold ${groupData.userBalance >= 0 ? "text-green-500" : "text-red-500"}`}>
+              <p
+                className={`text-3xl font-bold ${groupData.userBalance >= 0 ? "text-money-green-500" : "text-red-500"}`}
+              >
                 {groupData.userBalance >= 0 ? "+" : ""}₹{Math.abs(groupData.userBalance).toLocaleString("en-IN")}
               </p>
               <p className="text-sm text-muted-foreground mt-1">
@@ -327,15 +329,14 @@ export default function GroupDetailPage() {
         <div className="grid grid-cols-3 gap-4 mb-6">
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-50 cred-button"
             onClick={() => setShowBalanceDialog(true)}
           >
             <Users className="h-5 w-5" />
             <span className="text-sm">Balances</span>
           </Button>
           <Button
-            variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent"
+            className="flex flex-col items-center gap-2 h-20 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
             onClick={() => setShowSplitDialog(true)}
           >
             <Plus className="h-5 w-5" />
@@ -343,7 +344,7 @@ export default function GroupDetailPage() {
           </Button>
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-50 cred-button"
             onClick={() => router.push(`/split/group/${groupId}/settings`)}
           >
             <Settings className="h-5 w-5" />
@@ -352,10 +353,10 @@ export default function GroupDetailPage() {
         </div>
 
         {/* Group Expenses */}
-        <Card>
+        <Card className="cred-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
+              <Users className="h-5 w-5 text-money-green-500" />
               Group Expenses ({groupData.expenses.length})
             </CardTitle>
           </CardHeader>
@@ -392,7 +393,7 @@ export default function GroupDetailPage() {
         <BalanceDialog
           isOpen={showBalanceDialog}
           onClose={() => setShowBalanceDialog(false)}
-          balances={groupData.balances}
+          groupId={groupId}
           groupName={groupData.name}
         />
       </div>

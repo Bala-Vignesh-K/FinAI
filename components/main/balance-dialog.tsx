@@ -5,15 +5,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { TrendingUp, TrendingDown, Users, Loader2 } from 'lucide-react'
+import { TrendingUp, TrendingDown, Users, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
-interface GroupBalance {
+interface MemberBalance {
   user_id: string
   user_name: string
-  total_owed: number
-  total_owes: number
-  net_balance: number
+  mobile_number: string
+  relationship: "owes_you" | "you_owe" | "settled"
+  amount: number
 }
 
 interface BalanceDialogProps {
@@ -24,111 +24,176 @@ interface BalanceDialogProps {
 }
 
 export function BalanceDialog({ isOpen, onClose, groupId, groupName }: BalanceDialogProps) {
-  const [balances, setBalances] = useState<GroupBalance[]>([])
+  const [memberBalances, setMemberBalances] = useState<MemberBalance[]>([])
   const [loading, setLoading] = useState(false)
-  const [totalGroupExpenses, setTotalGroupExpenses] = useState(0)
+  const [currentUserName, setCurrentUserName] = useState<string>("")
 
   const supabase = createClient()
 
   useEffect(() => {
     if (isOpen && groupId) {
-      fetchGroupBalances()
+      fetchMemberBalances()
     }
   }, [isOpen, groupId])
 
-  const fetchGroupBalances = async () => {
+  const fetchMemberBalances = async () => {
     setLoading(true)
     try {
+      // Get current user
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+      if (userError || !user) {
+        console.error("Error getting user:", userError)
+        return
+      }
+
+      // Get current user's profile
+      const { data: currentUserProfile, error: profileError } = await supabase
+        .from("user_profiles")
+        .select("full_name")
+        .eq("user_id", user.id)
+        .single()
+
+      if (profileError || !currentUserProfile) {
+        console.error("Error getting user profile:", profileError)
+        return
+      }
+
+      setCurrentUserName(currentUserProfile.full_name)
+
       // Get all group members
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
-        .select("user_id, user_name")
+        .select("user_id, user_name, mobile_number")
         .eq("group_id", groupId)
+        .neq("user_name", currentUserProfile.full_name) // Exclude current user
 
-      if (membersError) throw membersError
+      if (membersError) {
+        console.error("Error loading members:", membersError)
+        return
+      }
 
       // Get all expenses for this group
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
-        .select("total_amount")
+        .select("id, total_amount, paid_by_name")
         .eq("group_id", groupId)
 
-      if (expensesError) throw expensesError
+      if (expensesError) {
+        console.error("Error loading expenses:", expensesError)
+        return
+      }
 
-      const totalExpenses = expenses?.reduce((sum, exp) => sum + exp.total_amount, 0) || 0
-      setTotalGroupExpenses(totalExpenses)
+      const expenseIds = expenses?.map((e) => e.id) || []
 
-      // Get participant data for balance calculation
-      const { data: participants, error: participantsError } = await supabase
-        .from("split_expense_participants")
-        .select(`
-          user_id,
-          user_name,
-          amount_owed,
-          is_settled,
-          split_expenses!inner(group_id)
-        `)
-        .eq("split_expenses.group_id", groupId)
+      // Calculate balances for each member relative to current user
+      const balances: MemberBalance[] = []
 
-      if (participantsError) throw participantsError
+      for (const member of members || []) {
+        // Calculate what current user paid for this member
+        let currentUserPaidForMember = 0
 
-      // Calculate balances for each member
-      const balanceMap = new Map<string, GroupBalance>()
+        // Get expenses paid by current user where this member participated
+        const currentUserExpenses = expenses?.filter((e) => e.paid_by_name === currentUserProfile.full_name) || []
 
-      // Initialize all members
-      members?.forEach(member => {
-        balanceMap.set(member.user_id, {
-          user_id: member.user_id,
-          user_name: member.user_name,
-          total_owed: 0,
-          total_owes: 0,
-          net_balance: 0
-        })
-      })
+        for (const expense of currentUserExpenses) {
+          const { data: participation, error: participationError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("split_expense_id", expense.id)
+            .eq("user_name", member.user_name)
+            .single()
 
-      // Calculate amounts owed by each participant
-      participants?.forEach(participant => {
-        if (!participant.is_settled) {
-          const balance = balanceMap.get(participant.user_id)
-          if (balance) {
-            balance.total_owes += participant.amount_owed
+          if (!participationError && participation) {
+            currentUserPaidForMember += participation.amount_owed
           }
         }
-      })
 
-      // Get amounts paid by each member
-      const { data: paidExpenses, error: paidError } = await supabase
-        .from("split_expenses")
-        .select("paid_by, total_amount")
-        .eq("group_id", groupId)
+        // Calculate what this member paid for current user
+        let memberPaidForCurrentUser = 0
 
-      if (paidError) throw paidError
+        // Get expenses paid by this member where current user participated
+        const memberExpenses = expenses?.filter((e) => e.paid_by_name === member.user_name) || []
 
-      paidExpenses?.forEach(expense => {
-        const balance = balanceMap.get(expense.paid_by)
-        if (balance) {
-          balance.total_owed += expense.total_amount
+        for (const expense of memberExpenses) {
+          const { data: participation, error: participationError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("split_expense_id", expense.id)
+            .eq("user_name", currentUserProfile.full_name)
+            .single()
+
+          if (!participationError && participation) {
+            memberPaidForCurrentUser += participation.amount_owed
+          }
         }
-      })
 
-      // Calculate net balances
-      balanceMap.forEach(balance => {
-        balance.net_balance = balance.total_owed - balance.total_owes
-      })
+        // Calculate net balance
+        const netBalance = currentUserPaidForMember - memberPaidForCurrentUser
 
-      // Convert to array and sort by net balance (highest to lowest)
-      const balanceArray = Array.from(balanceMap.values()).sort((a, b) => b.net_balance - a.net_balance)
-      setBalances(balanceArray)
+        let relationship: "owes_you" | "you_owe" | "settled"
+        if (netBalance > 0) {
+          relationship = "owes_you"
+        } else if (netBalance < 0) {
+          relationship = "you_owe"
+        } else {
+          relationship = "settled"
+        }
 
+        balances.push({
+          user_id: member.user_id,
+          user_name: member.user_name,
+          mobile_number: member.mobile_number,
+          relationship,
+          amount: Math.abs(netBalance),
+        })
+      }
+
+      // Sort by amount (highest first)
+      balances.sort((a, b) => b.amount - a.amount)
+      setMemberBalances(balances)
     } catch (error) {
-      console.error("Error fetching group balances:", error)
+      console.error("Error fetching member balances:", error)
     } finally {
       setLoading(false)
     }
   }
 
   const getInitials = (name: string) => {
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
+  }
+
+  const getRelationshipText = (relationship: string) => {
+    switch (relationship) {
+      case "owes_you":
+        return "owes you"
+      case "you_owe":
+        return "you owe"
+      case "settled":
+        return "settled up"
+      default:
+        return ""
+    }
+  }
+
+  const getRelationshipColor = (relationship: string) => {
+    switch (relationship) {
+      case "owes_you":
+        return "text-money-green-500"
+      case "you_owe":
+        return "text-red-500"
+      case "settled":
+        return "text-muted-foreground"
+      default:
+        return "text-muted-foreground"
+    }
   }
 
   return (
@@ -136,72 +201,82 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName }: BalanceDi
       <DialogContent className="max-w-md mx-auto bg-background border border-gray-800">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Group Balances
-            <Badge variant="outline">{groupName}</Badge>
+            <Users className="h-5 w-5 text-money-green-500" />
+            Member Balances
+            <Badge variant="outline" className="border-money-green-500 text-money-green-500">
+              {groupName}
+            </Badge>
           </DialogTitle>
         </DialogHeader>
 
         {loading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
+            <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Group Summary */}
-            <div className="bg-muted/20 p-4 rounded-lg text-center">
-              <p className="text-sm text-muted-foreground mb-1">Total Group Expenses</p>
-              <p className="text-xl font-bold">₹{totalGroupExpenses.toLocaleString("en-IN")}</p>
+            {/* Current User Info */}
+            <div className="bg-money-green-50 p-4 rounded-lg text-center border border-money-green-200">
+              <p className="text-sm text-money-green-700 mb-1">Your balances with each member</p>
+              <p className="text-lg font-bold text-money-green-600">{currentUserName}</p>
             </div>
 
-            {/* Individual Balances */}
+            {/* Individual Member Balances */}
             <div>
-              <h4 className="font-medium mb-3">Member Balances</h4>
+              <h4 className="font-medium mb-3">Individual Balances</h4>
               <ScrollArea className="max-h-80">
                 <div className="space-y-3">
-                  {balances.map((balance) => (
-                    <div key={balance.user_id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
+                  {memberBalances.map((member) => (
+                    <div key={member.user_id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-purple-500/20 text-purple-600">
-                            {getInitials(balance.user_name)}
+                          <AvatarFallback className="bg-money-green-100 text-money-green-600">
+                            {getInitials(member.user_name)}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <p className="font-medium">{balance.user_name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            Paid: ₹{balance.total_owed.toFixed(2)} • Owes: ₹{balance.total_owes.toFixed(2)}
-                          </p>
+                          <p className="font-medium">{member.user_name}</p>
+                          <p className="text-xs text-muted-foreground">{member.mobile_number}</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="flex items-center gap-1">
-                          {balance.net_balance > 0 ? (
-                            <TrendingUp className="h-4 w-4 text-green-500" />
-                          ) : balance.net_balance < 0 ? (
-                            <TrendingDown className="h-4 w-4 text-red-500" />
-                          ) : null}
-                          <span className={`font-bold ${
-                            balance.net_balance > 0 ? "text-green-500" : 
-                            balance.net_balance < 0 ? "text-red-500" : 
-                            "text-muted-foreground"
-                          }`}>
-                            {balance.net_balance > 0 ? "+" : ""}₹{Math.abs(balance.net_balance).toFixed(2)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {balance.net_balance > 0 ? "is owed" : balance.net_balance < 0 ? "owes" : "settled"}
-                        </p>
+                        {member.amount > 0 ? (
+                          <>
+                            <div className="flex items-center gap-1">
+                              {member.relationship === "owes_you" ? (
+                                <TrendingUp className="h-4 w-4 text-money-green-500" />
+                              ) : (
+                                <TrendingDown className="h-4 w-4 text-red-500" />
+                              )}
+                              <span className={`font-bold ${getRelationshipColor(member.relationship)}`}>
+                                ₹{member.amount.toFixed(2)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{getRelationshipText(member.relationship)}</p>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-bold text-muted-foreground">₹0.00</span>
+                            <p className="text-xs text-muted-foreground">settled up</p>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}
+
+                  {memberBalances.length === 0 && (
+                    <div className="text-center py-4 text-muted-foreground">
+                      <p>No other members in this group</p>
+                    </div>
+                  )}
                 </div>
               </ScrollArea>
             </div>
 
             <div className="bg-muted/20 p-3 rounded-lg">
               <p className="text-xs text-muted-foreground">
-                <strong>Green</strong> means they are owed money, <strong>Red</strong> means they owe money.
+                <strong className="text-money-green-500">Green</strong> means they owe you money,{" "}
+                <strong className="text-red-500">Red</strong> means you owe them money.
               </p>
             </div>
           </div>

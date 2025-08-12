@@ -263,14 +263,18 @@ export default function GroupSettingsPage() {
         </div>
 
         {/* Members Section */}
-        <Card className="mb-6">
+        <Card className="mb-6 cred-card">
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" />
+                <Users className="h-5 w-5 text-money-green-500" />
                 Members ({groupData.members.length})
               </CardTitle>
-              <Button onClick={() => setShowAddMember(true)} size="sm" className="bg-purple-600 hover:bg-purple-700">
+              <Button
+                onClick={() => setShowAddMember(true)}
+                size="sm"
+                className="bg-money-green-500 hover:bg-money-green-600 cred-button"
+              >
                 <UserPlus className="h-4 w-4 mr-2" />
                 Add Member
               </Button>
@@ -281,7 +285,7 @@ export default function GroupSettingsPage() {
               <div key={member.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
                 <div className="flex items-center gap-3">
                   <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-purple-500/20 text-purple-600">
+                    <AvatarFallback className="bg-money-green-100 text-money-green-600">
                       {getInitials(member.user_name)}
                     </AvatarFallback>
                   </Avatar>
@@ -298,7 +302,7 @@ export default function GroupSettingsPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => setShowRemoveMember(member)}
-                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
                   >
                     <UserMinus className="h-4 w-4" />
                   </Button>
@@ -309,7 +313,7 @@ export default function GroupSettingsPage() {
         </Card>
 
         {/* Delete Group Section */}
-        <Card className="border-red-200">
+        <Card className="border-red-200 cred-card">
           <CardContent className="p-6">
             <div className="flex items-center justify-between p-4 bg-red-50 rounded-lg">
               <div>
@@ -322,7 +326,7 @@ export default function GroupSettingsPage() {
                 variant="destructive"
                 onClick={() => setShowDeleteGroup(true)}
                 disabled={isDeleting}
-                className="bg-red-600 hover:bg-red-700"
+                className="bg-red-600 hover:bg-red-700 cred-button"
               >
                 <Trash2 className="h-4 w-4 mr-2" />
                 Delete Group

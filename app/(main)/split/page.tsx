@@ -180,7 +180,7 @@ export default function SplitPage() {
       <div className="min-h-screen bg-background p-4">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-center h-64">
-            <Loader2 className="h-8 w-8 animate-spin" />
+            <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
           </div>
         </div>
       </div>
@@ -199,7 +199,7 @@ export default function SplitPage() {
         </div>
 
         {/* Overall Balance */}
-        <Card className="mb-6">
+        <Card className="mb-6 cred-card">
           <CardContent className="p-6">
             <div className="text-center">
               <h2 className="text-lg font-medium text-muted-foreground mb-2">Your Overall Balance</h2>
@@ -207,7 +207,7 @@ export default function SplitPage() {
                 <div className="h-8 w-24 bg-muted animate-pulse rounded mx-auto" />
               ) : (
                 <div className="text-3xl font-bold">
-                  <span className={overallBalance >= 0 ? "text-green-600" : "text-red-600"}>
+                  <span className={overallBalance >= 0 ? "text-money-green-500" : "text-red-500"}>
                     {overallBalance >= 0 ? "+" : ""}
                     {formatCurrency(overallBalance)}
                   </span>
@@ -227,7 +227,7 @@ export default function SplitPage() {
         {/* Action Buttons */}
         <div className="grid grid-cols-2 gap-4 mb-6">
           <Button
-            className="flex flex-col items-center gap-2 h-20 bg-purple-600 hover:bg-purple-700"
+            className="flex flex-col items-center gap-2 h-20 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
             onClick={() => setShowCreateGroup(true)}
           >
             <Users className="h-5 w-5" />
@@ -235,7 +235,7 @@ export default function SplitPage() {
           </Button>
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-50 cred-button"
             onClick={() => setShowAddSplit(true)}
           >
             <Plus className="h-5 w-5" />
@@ -244,10 +244,10 @@ export default function SplitPage() {
         </div>
 
         {/* Groups List */}
-        <Card>
+        <Card className="cred-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
+              <Users className="h-5 w-5 text-money-green-500" />
               Your Groups ({groups.length})
             </CardTitle>
           </CardHeader>
@@ -262,13 +262,13 @@ export default function SplitPage() {
               groups.map((group) => (
                 <div
                   key={group.id}
-                  className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer"
+                  className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-money-green-50 transition-colors cursor-pointer border border-transparent hover:border-money-green-200"
                   onClick={() => router.push(`/split/group/${group.id}`)}
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 bg-purple-100 rounded-lg">
-                        <Users className="h-4 w-4 text-purple-600" />
+                      <div className="p-2 bg-money-green-100 rounded-lg">
+                        <Users className="h-4 w-4 text-money-green-600" />
                       </div>
                       <div>
                         <h3 className="font-semibold">{group.name}</h3>
@@ -280,7 +280,7 @@ export default function SplitPage() {
                   </div>
                   <div className="text-right flex items-center gap-3">
                     <div>
-                      <p className={`font-bold ${group.user_balance >= 0 ? "text-green-600" : "text-red-600"}`}>
+                      <p className={`font-bold ${group.user_balance >= 0 ? "text-money-green-500" : "text-red-500"}`}>
                         {group.user_balance >= 0 ? "+" : ""}
                         {formatCurrency(group.user_balance)}
                       </p>
