@@ -235,7 +235,7 @@ export default function SplitPage() {
           </Button>
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-50 cred-button"
+            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
             onClick={() => setShowAddSplit(true)}
           >
             <Plus className="h-5 w-5" />
@@ -262,13 +262,13 @@ export default function SplitPage() {
               groups.map((group) => (
                 <div
                   key={group.id}
-                  className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-money-green-50 transition-colors cursor-pointer border border-transparent hover:border-money-green-200"
+                  className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-money-green-100 dark:hover:bg-money-green-950 transition-colors cursor-pointer border border-transparent hover:border-money-green-300 dark:hover:border-money-green-700"
                   onClick={() => router.push(`/split/group/${group.id}`)}
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 bg-money-green-100 rounded-lg">
-                        <Users className="h-4 w-4 text-money-green-600" />
+                      <div className="p-2 bg-money-green-100 dark:bg-money-green-900 rounded-lg">
+                        <Users className="h-4 w-4 text-money-green-600 dark:text-money-green-400" />
                       </div>
                       <div>
                         <h3 className="font-semibold">{group.name}</h3>
