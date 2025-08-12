@@ -75,7 +75,7 @@ export default function SplitPage() {
         // Get total expenses for this group
         const { data: expenses, error: expensesError } = await supabase
           .from("split_expenses")
-          .select("total_amount, paid_by")
+          .select("id, total_amount, paid_by")
           .eq("group_id", group.id)
 
         if (expensesError) {

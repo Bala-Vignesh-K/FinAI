@@ -88,6 +88,9 @@ export function SplitExpenseDialog({
   // Loading state
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  // Check if we're inside a group (group is pre-selected and should not be editable)
+  const isInsideGroup = !!selectedGroupId
+
   // Prefill from transaction or editing expense
   useEffect(() => {
     if (!isOpen) return
@@ -181,6 +184,25 @@ export function SplitExpenseDialog({
           return
         }
 
+        // If we're inside a group, just set that group and skip loading others
+        if (isInsideGroup) {
+          const { data: group, error: groupError } = await supabase
+            .from("split_groups")
+            .select("id, name")
+            .eq("id", selectedGroupId)
+            .single()
+
+          if (groupError || !group) {
+            toast.error("Group not found")
+            onClose()
+            return
+          }
+
+          setGroups([group])
+          setGroupId(selectedGroupId)
+          return
+        }
+
         // Find groups where the user is a member
         const { data, error } = await supabase
           .from("split_group_members")
@@ -215,7 +237,7 @@ export function SplitExpenseDialog({
     }
 
     loadGroups()
-  }, [isOpen, selectedGroupId])
+  }, [isOpen, selectedGroupId, isInsideGroup])
 
   // Load members whenever groupId changes
   useEffect(() => {
@@ -453,6 +475,8 @@ export function SplitExpenseDialog({
               <div className="text-sm text-muted-foreground">
                 You are not a member of any group yet. Create a group first to split expenses.
               </div>
+            ) : isInsideGroup ? (
+              <div className="p-3 bg-muted/20 rounded-md text-sm">{groups[0]?.name || "Selected Group"}</div>
             ) : (
               <Select value={groupId ?? undefined} onValueChange={(v) => setGroupId(v)} disabled={!!editingExpense}>
                 <SelectTrigger>

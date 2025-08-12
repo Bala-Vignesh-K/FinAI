@@ -45,6 +45,7 @@ interface GroupData {
   expenses: GroupExpense[]
   balances: GroupBalance[]
   totalAmount: number
+  userBalance: number
 }
 
 export default function GroupDetailPage() {
@@ -134,9 +135,10 @@ export default function GroupDetailPage() {
         }
       }
 
-      // Calculate balances for each member
+      // Calculate balances for each member and user's balance
       const balances: GroupBalance[] = []
       const totalAmount = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
+      let userBalance = 0
 
       for (const member of members || []) {
         let totalPaid = 0
@@ -168,6 +170,11 @@ export default function GroupDetailPage() {
           mobile_number: member.mobile_number,
           balance,
         })
+
+        // If this is the current user, store their balance
+        if (member.user_id === user.id) {
+          userBalance = balance
+        }
       }
 
       // Add participant counts to expenses
@@ -186,6 +193,7 @@ export default function GroupDetailPage() {
         expenses: expensesWithCounts,
         balances,
         totalAmount,
+        userBalance,
       })
     } catch (error) {
       console.error("Error loading group data:", error)
@@ -299,6 +307,21 @@ export default function GroupDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Group Balance */}
+        <Card className="mb-6">
+          <CardContent className="p-6">
+            <div className="text-center">
+              <h2 className="text-lg font-medium text-muted-foreground mb-2">Your Balance in {groupData.name}</h2>
+              <p className={`text-3xl font-bold ${groupData.userBalance >= 0 ? "text-green-500" : "text-red-500"}`}>
+                {groupData.userBalance >= 0 ? "+" : ""}₹{Math.abs(groupData.userBalance).toLocaleString("en-IN")}
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                {groupData.userBalance >= 0 ? "You are owed in this group" : "You owe in this group"}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Action Buttons */}
         <div className="grid grid-cols-3 gap-4 mb-6">

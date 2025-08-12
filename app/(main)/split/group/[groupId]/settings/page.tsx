@@ -270,12 +270,9 @@ export default function GroupSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Danger Zone */}
+        {/* Delete Group Section */}
         <Card className="border-red-200">
-          <CardHeader>
-            <CardTitle className="text-red-600">Danger Zone</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-6">
             <div className="flex items-center justify-between p-4 bg-red-50 rounded-lg">
               <div>
                 <h3 className="font-medium text-red-900">Delete Group</h3>
