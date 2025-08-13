@@ -16,6 +16,7 @@ interface MemberBalance {
   mobile_number: string
   amount: number
   relationship: "owes_you" | "you_owe" | "settled"
+  is_current_member: boolean
 }
 
 interface Props {
@@ -71,19 +72,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get all group members except current user
-      const { data: members, error: membersError } = await supabase
-        .from("split_group_members")
-        .select("user_id, user_name, mobile_number")
-        .eq("group_id", groupId)
-        .neq("user_id", user.id)
-
-      if (membersError) {
-        console.error("Error loading members:", membersError)
-        toast.error("Failed to load group members")
-        return
-      }
-
       // Get all expenses in this group
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
@@ -98,61 +86,126 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
 
       const expenseIds = expenses?.map((e) => e.id) || []
 
-      // Calculate balance with each member
-      const memberBalances: MemberBalance[] = []
+      if (expenseIds.length === 0) {
+        setBalances([])
+        return
+      }
 
-      for (const member of members || []) {
-        let currentUserOwedByMember = 0 // What member owes to current user
-        let currentUserOwesMember = 0 // What current user owes to member
+      // Get all unsettled participants (including those from removed members)
+      const { data: allParticipants, error: participantsError } = await supabase
+        .from("split_expense_participants")
+        .select("user_id, user_name, mobile_number, amount_owed, split_expense_id")
+        .in("split_expense_id", expenseIds)
+        .eq("is_settled", false)
 
-        if (expenseIds.length > 0) {
-          // Case 1: Current user paid, member participated (member owes current user)
-          const { data: memberOwesData, error: memberOwesError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed")
-            .eq("user_name", member.user_name)
-            .eq("is_settled", false)
-            .in(
-              "split_expense_id",
-              expenses.filter((e) => e.paid_by_name === currentUserProfile.full_name).map((e) => e.id),
-            )
+      if (participantsError) {
+        console.error("Error loading participants:", participantsError)
+        toast.error("Failed to load participants")
+        return
+      }
 
-          if (!memberOwesError && memberOwesData) {
-            currentUserOwedByMember = memberOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
-          }
+      // Get current group members to check who is still in the group
+      const { data: currentMembers, error: membersError } = await supabase
+        .from("split_group_members")
+        .select("user_name")
+        .eq("group_id", groupId)
 
-          // Case 2: Member paid, current user participated (current user owes member)
-          const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed")
-            .eq("user_name", currentUserProfile.full_name)
-            .eq("is_settled", false)
-            .in(
-              "split_expense_id",
-              expenses.filter((e) => e.paid_by_name === member.user_name).map((e) => e.id),
-            )
+      const currentMemberNames = new Set(currentMembers?.map((m) => m.user_name) || [])
 
-          if (!currentUserOwesError && currentUserOwesData) {
-            currentUserOwesMember = currentUserOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
-          }
+      // Calculate balances with all users (current and removed)
+      const userBalances = new Map<
+        string,
+        {
+          user_id: string
+          user_name: string
+          mobile_number: string
+          owedByUser: number
+          owesToUser: number
+          is_current_member: boolean
+        }
+      >()
+
+      // Process all participants
+      for (const participant of allParticipants || []) {
+        if (participant.user_name === currentUserProfile.full_name) continue
+
+        const expense = expenses?.find((e) => e.id === participant.split_expense_id)
+        if (!expense) continue
+
+        const key = participant.user_name
+        if (!userBalances.has(key)) {
+          userBalances.set(key, {
+            user_id: participant.user_id,
+            user_name: participant.user_name,
+            mobile_number: participant.mobile_number,
+            owedByUser: 0,
+            owesToUser: 0,
+            is_current_member: currentMemberNames.has(participant.user_name),
+          })
         }
 
-        // Net balance: positive means member owes current user, negative means current user owes member
-        const netBalance = currentUserOwedByMember - currentUserOwesMember
+        const balance = userBalances.get(key)!
+
+        if (expense.paid_by_name === currentUserProfile.full_name) {
+          // Current user paid, this participant owes current user
+          balance.owedByUser += participant.amount_owed
+        } else if (expense.paid_by_name === participant.user_name) {
+          // This participant paid, current user owes them
+          balance.owesToUser += participant.amount_owed
+        }
+      }
+
+      // Also check if current user owes others
+      const { data: currentUserParticipants, error: currentUserError } = await supabase
+        .from("split_expense_participants")
+        .select("amount_owed, split_expense_id")
+        .in("split_expense_id", expenseIds)
+        .eq("user_name", currentUserProfile.full_name)
+        .eq("is_settled", false)
+
+      if (!currentUserError && currentUserParticipants) {
+        for (const participation of currentUserParticipants) {
+          const expense = expenses?.find((e) => e.id === participation.split_expense_id)
+          if (!expense || expense.paid_by_name === currentUserProfile.full_name) continue
+
+          const key = expense.paid_by_name
+          if (!userBalances.has(key)) {
+            // This might be a removed member who paid
+            userBalances.set(key, {
+              user_id: expense.paid_by,
+              user_name: expense.paid_by_name,
+              mobile_number: "", // We don't have this for removed members
+              owedByUser: 0,
+              owesToUser: 0,
+              is_current_member: currentMemberNames.has(expense.paid_by_name),
+            })
+          }
+
+          const balance = userBalances.get(key)!
+          balance.owesToUser += participation.amount_owed
+        }
+      }
+
+      // Convert to final balance format
+      const finalBalances: MemberBalance[] = []
+
+      for (const [_, balance] of userBalances) {
+        const netBalance = balance.owedByUser - balance.owesToUser
 
         if (Math.abs(netBalance) > 0.01) {
           // Only show if there's a meaningful balance
-          memberBalances.push({
-            user_id: member.user_id,
-            user_name: member.user_name,
-            mobile_number: member.mobile_number,
+          finalBalances.push({
+            user_id: balance.user_id,
+            user_name: balance.user_name,
+            mobile_number: balance.mobile_number,
             amount: Math.abs(netBalance),
             relationship: netBalance > 0 ? "owes_you" : "you_owe",
+            is_current_member: balance.is_current_member,
           })
         }
       }
 
-      setBalances(memberBalances)
+      setBalances(finalBalances)
     } catch (error) {
       console.error("Error loading balances:", error)
       toast.error("Failed to load balances")
@@ -166,6 +219,10 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
   }, [isOpen, groupId])
 
   const handleSettleUp = (member: MemberBalance) => {
+    if (!member.is_current_member) {
+      toast.error("Cannot settle with a member who is no longer in the group")
+      return
+    }
     setSelectedMember(member)
     setShowSettleDialog(true)
   }
@@ -319,8 +376,15 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <div className="font-medium">{member.user_name}</div>
-                        <div className="text-sm text-muted-foreground">{member.mobile_number}</div>
+                        <div className="font-medium flex items-center gap-2">
+                          {member.user_name}
+                          {!member.is_current_member && (
+                            <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded">Removed</span>
+                          )}
+                        </div>
+                        {member.mobile_number && (
+                          <div className="text-sm text-muted-foreground">{member.mobile_number}</div>
+                        )}
                         <div className="text-xs">
                           {member.relationship === "owes_you" ? (
                             <span className="text-money-green-600">owes you {formatCurrency(member.amount)}</span>
@@ -330,14 +394,22 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                         </div>
                       </div>
                     </div>
-                    <Button
-                      size="sm"
-                      className="bg-orange-500 hover:bg-orange-600 text-white"
-                      onClick={() => handleSettleUp(member)}
-                    >
-                      <HandCoins className="h-4 w-4 mr-1" />
-                      Settle Up!
-                    </Button>
+                    {member.is_current_member ? (
+                      <Button
+                        size="sm"
+                        className="bg-orange-500 hover:bg-orange-600 text-white"
+                        onClick={() => handleSettleUp(member)}
+                      >
+                        <HandCoins className="h-4 w-4 mr-1" />
+                        Settle Up!
+                      </Button>
+                    ) : (
+                      <div className="text-xs text-muted-foreground text-center">
+                        Cannot settle
+                        <br />
+                        (Member removed)
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
