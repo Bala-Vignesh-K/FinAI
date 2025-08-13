@@ -75,6 +75,18 @@ export default function GroupDetailPage() {
         return
       }
 
+      // Get current user's profile
+      const { data: currentUserProfile, error: profileError } = await supabase
+        .from("user_profiles")
+        .select("full_name")
+        .eq("user_id", user.id)
+        .single()
+
+      if (profileError || !currentUserProfile) {
+        toast.error("Failed to load user profile")
+        return
+      }
+
       // Get group basic info
       const { data: group, error: groupError } = await supabase
         .from("split_groups")
@@ -114,8 +126,10 @@ export default function GroupDetailPage() {
         return
       }
 
-      // Get participant counts for each expense
+      // Get all expenses in this group
       const expenseIds = expenses?.map((e) => e.id) || []
+
+      // Get participant counts for each expense
       let participantCounts: Record<string, number> = {}
 
       if (expenseIds.length > 0) {
@@ -135,10 +149,43 @@ export default function GroupDetailPage() {
         }
       }
 
-      // Calculate balances for each member and user's balance
+      // Calculate user's balance using the same logic as balance dialog
+      let userBalance = 0
+
+      if (expenseIds.length > 0) {
+        // Calculate what current user is owed (others owe current user)
+        const { data: currentUserOwedData, error: currentUserOwedError } = await supabase
+          .from("split_expense_participants")
+          .select("amount_owed")
+          .neq("user_name", currentUserProfile.full_name)
+          .eq("is_settled", false)
+          .in(
+            "split_expense_id",
+            expenses.filter((e) => e.paid_by_name === currentUserProfile.full_name).map((e) => e.id),
+          )
+
+        const currentUserOwed = currentUserOwedData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+
+        // Calculate what current user owes (current user owes others)
+        const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
+          .from("split_expense_participants")
+          .select("amount_owed")
+          .eq("user_name", currentUserProfile.full_name)
+          .eq("is_settled", false)
+          .in(
+            "split_expense_id",
+            expenses.filter((e) => e.paid_by_name !== currentUserProfile.full_name).map((e) => e.id),
+          )
+
+        const currentUserOwes = currentUserOwesData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+
+        // Net balance: positive means user is owed, negative means user owes
+        userBalance = currentUserOwed - currentUserOwes
+      }
+
+      // Calculate balances for each member (keeping existing logic for member balances)
       const balances: GroupBalance[] = []
       const totalAmount = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
-      let userBalance = 0
 
       for (const member of members || []) {
         let totalPaid = 0
@@ -148,7 +195,7 @@ export default function GroupDetailPage() {
         const paidExpenses = expenses?.filter((e) => e.paid_by === member.user_id) || []
         totalPaid = paidExpenses.reduce((sum, expense) => sum + expense.total_amount, 0)
 
-        // Calculate total owed by this member
+        // Calculate total owed by this member (only unsettled)
         if (expenseIds.length > 0) {
           const { data: participantData, error: participantError } = await supabase
             .from("split_expense_participants")
@@ -171,11 +218,6 @@ export default function GroupDetailPage() {
           mobile_number: member.mobile_number,
           balance,
         })
-
-        // If this is the current user, store their balance
-        if (member.user_id === user.id) {
-          userBalance = balance
-        }
       }
 
       // Add participant counts to expenses
