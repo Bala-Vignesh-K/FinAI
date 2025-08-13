@@ -1,10 +1,19 @@
-import { createClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient()
+    const body = await request.json()
+    const { group_id, description, amount, paid_by, date, participants, original_expense_id } = body
 
+    // Validate required fields
+    if (!group_id || !description || !amount || !paid_by || !date || !participants || participants.length === 0) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    }
+
+    const supabase = createClient()
+
+    // Get current user
     const {
       data: { user },
       error: userError,
@@ -14,35 +23,39 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const body = await request.json()
-    const { group_id, description, amount, paid_by, date, participants, original_expense_id } = body
+    // Get user profile for paid_by_name
+    const { data: paidByProfile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("full_name")
+      .eq("user_id", paid_by)
+      .single()
 
-    // Validate required fields
-    if (!group_id || !description || !amount || !paid_by || !date || !participants?.length) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    if (profileError) {
+      return NextResponse.json({ error: "Failed to get user profile" }, { status: 400 })
     }
 
-    // Create the split expense record
-    const { data: splitExpense, error: splitError } = await supabase
+    // Create split expense
+    const { data: splitExpense, error: expenseError } = await supabase
       .from("split_expenses")
       .insert({
         group_id,
         description,
         total_amount: Number.parseFloat(amount),
         paid_by,
+        paid_by_name: paidByProfile.full_name,
         expense_date: date,
-        created_by: user.id,
         original_expense_id,
+        created_by: user.id,
       })
       .select()
       .single()
 
-    if (splitError) {
-      console.error("Error creating split expense:", splitError)
+    if (expenseError) {
+      console.error("Error creating split expense:", expenseError)
       return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
     }
 
-    // Create participant records - only store the calculated amount_owed
+    // Create participant records
     const participantRecords = participants.map((participant: any) => ({
       split_expense_id: splitExpense.id,
       user_id: participant.user_id,
@@ -53,9 +66,9 @@ export async function POST(request: NextRequest) {
 
     if (participantsError) {
       console.error("Error creating participants:", participantsError)
-      // Clean up the split expense if participants creation fails
+      // Clean up the expense if participant creation fails
       await supabase.from("split_expenses").delete().eq("id", splitExpense.id)
-      return NextResponse.json({ error: "Failed to create split participants" }, { status: 500 })
+      return NextResponse.json({ error: "Failed to create participants" }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, splitExpense })

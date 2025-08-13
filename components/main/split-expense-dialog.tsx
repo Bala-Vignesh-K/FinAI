@@ -415,12 +415,9 @@ export function SplitExpenseDialog({
         amount: Number.parseFloat(amount),
         paid_by: paidBy,
         date: date,
-        split_method: splitMethod,
         participants: selectedParticipants.map((p) => ({
           user_id: p.userId,
           amount: p.amount,
-          percentage: splitMethod === "percent" ? p.percentage : null,
-          shares: splitMethod === "shares" ? p.shares : null,
         })),
         original_expense_id: transaction?.id || null,
       }
@@ -493,7 +490,7 @@ export function SplitExpenseDialog({
   }
 
   const getTotalShares = () => {
-    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + (p.shares || 0), 0)
+    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + p.shares, 0)
   }
 
   const getValidationMessage = () => {
