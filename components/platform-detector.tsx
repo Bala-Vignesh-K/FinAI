@@ -31,5 +31,6 @@ export function PlatformDetector() {
   }, [])
 
   // This component doesn't render anything visible
+  // Updated to trigger Vercel deployment with correct Git author
   return null
 }
