@@ -154,6 +154,7 @@ export default function GroupDetailPage() {
             .from("split_expense_participants")
             .select("amount_owed")
             .eq("user_id", member.user_id)
+            .eq("is_settled", false)
             .in("split_expense_id", expenseIds)
 
           if (!participantError && participantData) {
