@@ -128,6 +128,32 @@ export default function SplitPage() {
     currentUserName: string,
   ): Promise<number> => {
     try {
+      // Get current group members (excluding removed members)
+      const { data: currentMembers, error: membersError } = await supabase
+        .from("split_group_members")
+        .select("user_id")
+        .eq("group_id", groupId)
+
+      if (membersError) {
+        console.error("Error loading current members:", membersError)
+        return 0
+      }
+
+      const currentMemberIds = currentMembers?.map((member) => member.user_id) || []
+
+      // Get user profiles for current members to get their names
+      const { data: memberProfiles, error: profilesError } = await supabase
+        .from("user_profiles")
+        .select("user_id, full_name")
+        .in("user_id", currentMemberIds)
+
+      if (profilesError) {
+        console.error("Error loading member profiles:", profilesError)
+        return 0
+      }
+
+      const currentMemberNames = memberProfiles?.map((profile) => profile.full_name) || []
+
       // Get all expenses in this group
       const { data: allExpenses, error: expensesError } = await supabase
         .from("split_expenses")
@@ -140,21 +166,31 @@ export default function SplitPage() {
       }
 
       // Calculate what current user is owed (current user paid, others participated - unsettled)
+      // Only include participants who are still current members
       const currentUserPaidExpenseIds =
         allExpenses?.filter((expense) => expense.paid_by_name === currentUserName).map((expense) => expense.id) || []
 
       const { data: currentUserOwedData, error: owedError } = await supabase
         .from("split_expense_participants")
-        .select("amount_owed")
+        .select("amount_owed, user_name")
         .in("split_expense_id", currentUserPaidExpenseIds)
         .neq("user_name", currentUserName)
         .eq("is_settled", false)
 
-      const currentUserOwed = currentUserOwedData?.reduce((sum, participant) => sum + participant.amount_owed, 0) || 0
+      // Filter to only include current members
+      const filteredOwedData =
+        currentUserOwedData?.filter((participant) => currentMemberNames.includes(participant.user_name)) || []
+
+      const currentUserOwed = filteredOwedData.reduce((sum, participant) => sum + participant.amount_owed, 0)
 
       // Calculate what current user owes (others paid, current user participated - unsettled)
+      // Only include expenses paid by current members
       const othersPaidExpenseIds =
-        allExpenses?.filter((expense) => expense.paid_by_name !== currentUserName).map((expense) => expense.id) || []
+        allExpenses
+          ?.filter(
+            (expense) => expense.paid_by_name !== currentUserName && currentMemberNames.includes(expense.paid_by_name),
+          )
+          .map((expense) => expense.id) || []
 
       const { data: currentUserOwesData, error: owesError } = await supabase
         .from("split_expense_participants")
