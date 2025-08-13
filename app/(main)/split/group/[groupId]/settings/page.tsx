@@ -192,7 +192,38 @@ export default function GroupSettingsPage() {
     try {
       setIsRemovingMember(true)
 
-      // Remove member from group
+      // First, settle all balances for this member
+      // Get all expenses in this group where the member is a participant
+      const { data: groupExpenses, error: expensesError } = await supabase
+        .from("split_expenses")
+        .select("id")
+        .eq("group_id", groupId)
+
+      if (expensesError) {
+        console.error("Error fetching group expenses:", expensesError)
+        toast.error("Failed to settle member balances")
+        return
+      }
+
+      const expenseIds = groupExpenses?.map((e) => e.id) || []
+
+      if (expenseIds.length > 0) {
+        // Mark all unsettled participant records for this member as settled
+        const { error: settleError } = await supabase
+          .from("split_expense_participants")
+          .update({ is_settled: true })
+          .eq("user_id", member.user_id)
+          .in("split_expense_id", expenseIds)
+          .eq("is_settled", false)
+
+        if (settleError) {
+          console.error("Error settling member balances:", settleError)
+          toast.error("Failed to settle member balances")
+          return
+        }
+      }
+
+      // Then remove member from group
       const { error } = await supabase.from("split_group_members").delete().eq("id", member.id)
 
       if (error) {
@@ -201,7 +232,7 @@ export default function GroupSettingsPage() {
         return
       }
 
-      toast.success(`${member.user_name} removed from group`)
+      toast.success(`${member.user_name} removed from group and all balances settled`)
       loadGroupData() // Reload the group data
     } catch (error) {
       console.error("Error removing member:", error)
@@ -349,8 +380,15 @@ export default function GroupSettingsPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Remove Member</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to remove "{showRemoveMember?.user_name}" from this group? This action cannot be
-                undone.
+                Are you sure you want to remove "{showRemoveMember?.user_name}" from this group?
+                <br />
+                <br />
+                <strong>Important:</strong> Removing this member will automatically settle all outstanding balances
+                between "{showRemoveMember?.user_name}" and all other members in this group. All their unsettled
+                expenses will be marked as settled.
+                <br />
+                <br />
+                This action cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
