@@ -55,8 +55,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
     }
 
-    // Update the original_expense_id only if it wasn't provided (i.e., not from a transaction)
-    // If original_expense_id was provided, it means user selected an existing transaction
+    // Update the original_expense_id only if it wasn't provided (i.e., not from an expense)
+    // If original_expense_id was provided, it means user selected an existing expense from insights page
     // If not provided, set it to the split expense's own ID
     if (!original_expense_id) {
       const { error: updateError } = await supabase
