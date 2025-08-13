@@ -55,15 +55,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
     }
 
-    // Update the original_expense_id to be the same as the created expense id
-    const { error: updateError } = await supabase
-      .from("split_expenses")
-      .update({ original_expense_id: splitExpense.id })
-      .eq("id", splitExpense.id)
+    // Update the original_expense_id only if it wasn't provided (i.e., not from a transaction)
+    // If original_expense_id was provided, it means user selected an existing transaction
+    // If not provided, set it to the split expense's own ID
+    if (!original_expense_id) {
+      const { error: updateError } = await supabase
+        .from("split_expenses")
+        .update({ original_expense_id: splitExpense.id })
+        .eq("id", splitExpense.id)
 
-    if (updateError) {
-      console.error("Error updating original_expense_id:", updateError)
-      // Don't fail the entire operation for this
+      if (updateError) {
+        console.error("Error updating original_expense_id:", updateError)
+        // Don't fail the entire operation for this
+      }
     }
 
     // Get user profiles for all participants to get their full names
