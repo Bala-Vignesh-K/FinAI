@@ -353,18 +353,26 @@ export function SplitExpenseDialog({
         })),
       )
     } else if (method === "shares") {
-      // Set 1 share for each selected participant
+      // Preserve existing shares for selected participants, set 1 for newly selected ones
       const selectedParticipants = participants.filter((p) => p.isSelected)
-      const totalShares = selectedParticipants.length
-      const totalAmount = Number.parseFloat(amount || "0")
 
-      setParticipants((prev) =>
-        prev.map((p) => ({
+      setParticipants((prev) => {
+        const updated = prev.map((p) => ({
           ...p,
-          shares: p.isSelected ? 1 : 0,
-          amount: p.isSelected && totalShares > 0 ? totalAmount / totalShares : 0,
-        })),
-      )
+          // Keep existing shares if > 0, otherwise set to 1 for selected participants
+          shares: p.isSelected ? (p.shares > 0 ? p.shares : 1) : p.shares,
+        }))
+
+        // Recalculate amounts based on shares
+        const selectedUpdated = updated.filter((p) => p.isSelected)
+        const totalShares = selectedUpdated.reduce((sum, p) => sum + p.shares, 0)
+        const totalAmount = Number.parseFloat(amount || "0")
+
+        return updated.map((p) => ({
+          ...p,
+          amount: p.isSelected && totalShares > 0 ? (totalAmount * p.shares) / totalShares : 0,
+        }))
+      })
     }
   }
 
