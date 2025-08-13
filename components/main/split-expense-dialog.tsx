@@ -452,7 +452,12 @@ export function SplitExpenseDialog({
       }
 
       toast.success(editingExpense ? "Split updated successfully" : "Split created successfully")
-      onCreated()
+
+      // Safety check before calling onCreated
+      if (typeof onCreated === "function") {
+        onCreated()
+      }
+
       handleClose()
     } catch (error) {
       console.error("Error saving split:", error)
