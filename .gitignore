@@ -26,14 +26,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Capacitor platform folders (but allow specific important files)
+# Capacitor platform folders and files (not needed for Vercel web deployment)
 /android/
 /ios/
-
-# Capacitor generated files
+capacitor.config.ts
 capacitor.config.json
-android/app/src/main/assets/public/
-ios/App/App/public/
 
 # SSL certificates
 *.pem
@@ -41,7 +38,3 @@ ios/App/App/public/
 
 # macOS
 .DS_Store
-
-# Allow specific important platform files
-!android/app/src/main/AndroidManifest.xml
-!ios/App/App/Info.plist
