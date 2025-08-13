@@ -82,7 +82,10 @@ export function SplitExpenseDialog({
       if (transaction) {
         setDescription(transaction.description)
         setAmount(transaction.amount.toString())
-        setDate(transaction.date)
+        // Format the date properly for the date input
+        const transactionDate = new Date(transaction.date)
+        const formattedDate = transactionDate.toISOString().split("T")[0]
+        setDate(formattedDate)
       } else if (editingExpense) {
         // When editing, always use amount method and load actual amounts
         setDescription(editingExpense.description)
@@ -262,9 +265,14 @@ export function SplitExpenseDialog({
   }
 
   const handleSharesChange = (userId: string, newShares: string) => {
-    const shares = Number.parseInt(newShares) || 0
+    // Only unselect if the value is explicitly 0, not empty string
+    const shares = newShares === "" ? 1 : Number.parseInt(newShares) || 0
+    const shouldBeSelected = shares > 0
+
     setParticipants((prev) => {
-      const updated = prev.map((p) => (p.userId === userId ? { ...p, shares: shares, isSelected: shares > 0 } : p))
+      const updated = prev.map((p) =>
+        p.userId === userId ? { ...p, shares: shares, isSelected: shouldBeSelected } : p,
+      )
 
       // Recalculate amounts based on new shares
       const selectedParticipants = updated.filter((p) => p.isSelected)

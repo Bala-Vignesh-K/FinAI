@@ -73,9 +73,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
     }
 
-    // Create participant records
+    // Create participant records - use splitExpenseId for the foreign key
     const participantRecords = participants.map((participant: any) => ({
-      split_expense_id: finalOriginalExpenseId, // Use the same ID as original_expense_id
+      split_expense_id: splitExpenseId, // Use the actual split expense ID for foreign key
       user_id: participant.userId,
       user_name: participant.userName,
       amount_owed: participant.amount, // Store the calculated amount, not percentage
