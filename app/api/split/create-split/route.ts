@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       .insert({
         group_id,
         description,
-        amount: Number.parseFloat(amount),
+        total_amount: Number.parseFloat(amount),
         paid_by,
         date,
         split_method,
