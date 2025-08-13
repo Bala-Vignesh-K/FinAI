@@ -707,7 +707,7 @@ export function SplitExpenseDialog({
                             }}
                             className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
-                            step={splitMethod === "percent" ? "0.1" : splitMethod === "shares" ? "1" : "0.01"}
+                            step={splitMethod === "percent" ? "1" : splitMethod === "shares" ? "1" : "0.01"}
                             disabled={splitMethod === "equal"}
                             min={splitMethod === "shares" ? "0" : "0"}
                           />
