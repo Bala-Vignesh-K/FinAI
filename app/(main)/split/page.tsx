@@ -44,6 +44,19 @@ export default function SplitPage() {
         return
       }
 
+      // Get current user's profile
+      const { data: currentUserProfile, error: profileError } = await supabase
+        .from("user_profiles")
+        .select("full_name")
+        .eq("user_id", user.id)
+        .single()
+
+      if (profileError || !currentUserProfile) {
+        console.error("Error loading current user profile:", profileError)
+        toast.error("Failed to load user profile")
+        return
+      }
+
       // Get groups where user is a member
       const { data: membershipData, error: membershipError } = await supabase
         .from("split_group_members")
@@ -84,8 +97,8 @@ export default function SplitPage() {
 
         const totalExpenses = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
-        // Calculate user's balance for this group
-        const userBalance = await calculateUserBalanceForGroup(user.id, group.id)
+        // Calculate user's balance for this group using the corrected logic
+        const userBalance = await calculateUserBalanceForGroup(user.id, group.id, currentUserProfile.full_name)
         totalUserBalance += userBalance
 
         groupsData.push({
@@ -109,44 +122,51 @@ export default function SplitPage() {
     }
   }
 
-  const calculateUserBalanceForGroup = async (userId: string, groupId: string): Promise<number> => {
+  const calculateUserBalanceForGroup = async (
+    userId: string,
+    groupId: string,
+    currentUserName: string,
+  ): Promise<number> => {
     try {
-      // Get user's profile to find their name
-      const { data: profile, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("full_name")
-        .eq("user_id", userId)
-        .single()
+      // Get all expenses in this group
+      const { data: allExpenses, error: expensesError } = await supabase
+        .from("split_expenses")
+        .select("id, paid_by_name")
+        .eq("group_id", groupId)
 
-      if (profileError || !profile) {
-        console.error("Error loading user profile:", profileError)
+      if (expensesError) {
+        console.error("Error loading expenses:", expensesError)
         return 0
       }
 
-      // Calculate what user paid in this group
-      const { data: paidExpenses, error: paidError } = await supabase
-        .from("split_expenses")
-        .select("total_amount")
-        .eq("group_id", groupId)
-        .eq("paid_by_name", profile.full_name)
+      // Calculate what current user is owed (current user paid, others participated - unsettled)
+      const currentUserPaidExpenseIds =
+        allExpenses?.filter((expense) => expense.paid_by_name === currentUserName).map((expense) => expense.id) || []
 
-      const totalPaid = paidExpenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
-
-      // Calculate what user owes in this group (only unsettled)
-      const { data: owedExpenses, error: owedError } = await supabase
+      const { data: currentUserOwedData, error: owedError } = await supabase
         .from("split_expense_participants")
-        .select(`
-          amount_owed,
-          split_expenses!inner(group_id)
-        `)
-        .eq("user_name", profile.full_name)
-        .eq("split_expenses.group_id", groupId)
-        .eq("is_settled", false) // Only include unsettled amounts
+        .select("amount_owed")
+        .in("split_expense_id", currentUserPaidExpenseIds)
+        .neq("user_name", currentUserName)
+        .eq("is_settled", false)
 
-      const totalOwed = owedExpenses?.reduce((sum, participant) => sum + participant.amount_owed, 0) || 0
+      const currentUserOwed = currentUserOwedData?.reduce((sum, participant) => sum + participant.amount_owed, 0) || 0
 
-      // Balance = what user paid - what user owes
-      return totalPaid - totalOwed
+      // Calculate what current user owes (others paid, current user participated - unsettled)
+      const othersPaidExpenseIds =
+        allExpenses?.filter((expense) => expense.paid_by_name !== currentUserName).map((expense) => expense.id) || []
+
+      const { data: currentUserOwesData, error: owesError } = await supabase
+        .from("split_expense_participants")
+        .select("amount_owed")
+        .in("split_expense_id", othersPaidExpenseIds)
+        .eq("user_name", currentUserName)
+        .eq("is_settled", false)
+
+      const currentUserOwes = currentUserOwesData?.reduce((sum, participant) => sum + participant.amount_owed, 0) || 0
+
+      // Net balance = what user is owed - what user owes
+      return currentUserOwed - currentUserOwes
     } catch (error) {
       console.error("Error calculating user balance:", error)
       return 0
