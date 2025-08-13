@@ -55,10 +55,43 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
     }
 
-    // Create participant records
+    // Update the original_expense_id to be the same as the created expense id
+    const { error: updateError } = await supabase
+      .from("split_expenses")
+      .update({ original_expense_id: splitExpense.id })
+      .eq("id", splitExpense.id)
+
+    if (updateError) {
+      console.error("Error updating original_expense_id:", updateError)
+      // Don't fail the entire operation for this
+    }
+
+    // Get user profiles for all participants to get their full names
+    const participantUserIds = participants.map((p: any) => p.user_id)
+    const { data: userProfiles, error: userProfilesError } = await supabase
+      .from("user_profiles")
+      .select("user_id, full_name")
+      .in("user_id", participantUserIds)
+
+    if (userProfilesError) {
+      console.error("Error getting user profiles:", userProfilesError)
+      // Clean up the expense if user profiles fetch fails
+      await supabase.from("split_expenses").delete().eq("id", splitExpense.id)
+      return NextResponse.json({ error: "Failed to get participant profiles" }, { status: 500 })
+    }
+
+    // Create a map of user_id to full_name for quick lookup
+    const userIdToNameMap =
+      userProfiles?.reduce((acc: any, profile: any) => {
+        acc[profile.user_id] = profile.full_name
+        return acc
+      }, {}) || {}
+
+    // Create participant records with user_name populated
     const participantRecords = participants.map((participant: any) => ({
       split_expense_id: splitExpense.id,
       user_id: participant.user_id,
+      user_name: userIdToNameMap[participant.user_id] || "", // Get full_name from user_profiles
       amount_owed: Number.parseFloat(participant.amount),
     }))
 
