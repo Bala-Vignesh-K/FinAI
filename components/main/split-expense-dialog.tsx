@@ -30,6 +30,8 @@ interface Participant {
   userId: string
   userName: string
   amount: number
+  percentage: number
+  shares: number
   isSelected: boolean
 }
 
@@ -65,7 +67,7 @@ export function SplitExpenseDialog({
   const [date, setDate] = useState("")
   const [selectedGroup, setSelectedGroup] = useState<string>("")
   const [paidBy, setPaidBy] = useState<string>("")
-  const [splitMethod, setSplitMethod] = useState<"equal" | "amount" | "percent">("amount")
+  const [splitMethod, setSplitMethod] = useState<"equal" | "amount" | "percent" | "shares">("amount")
   const [participants, setParticipants] = useState<Participant[]>([])
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([])
   const [loading, setLoading] = useState(false)
@@ -152,6 +154,8 @@ export function SplitExpenseDialog({
           userId: p.user_id,
           userName: p.user_name,
           amount: p.amount_owed, // Use actual amount from database
+          percentage: 0,
+          shares: 1,
           isSelected: true,
         })) || []
 
@@ -183,6 +187,8 @@ export function SplitExpenseDialog({
           userId: member.user_id,
           userName: member.user_name,
           amount: 0,
+          percentage: 0,
+          shares: 1,
           isSelected: false,
         }))
         setParticipants(initialParticipants)
@@ -212,6 +218,24 @@ export function SplitExpenseDialog({
           ...p,
           amount: p.isSelected ? amountPerPerson : 0,
         }))
+      } else if (splitMethod === "percent") {
+        const selectedCount = updated.filter((p) => p.isSelected).length
+        const percentPerPerson = selectedCount > 0 ? 100 / selectedCount : 0
+
+        return updated.map((p) => ({
+          ...p,
+          percentage: p.isSelected ? percentPerPerson : 0,
+          amount: p.isSelected ? (Number.parseFloat(amount || "0") * percentPerPerson) / 100 : 0,
+        }))
+      } else if (splitMethod === "shares") {
+        const selectedParticipants = updated.filter((p) => p.isSelected)
+        const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
+        const totalAmount = Number.parseFloat(amount || "0")
+
+        return updated.map((p) => ({
+          ...p,
+          amount: p.isSelected && totalShares > 0 ? (totalAmount * p.shares) / totalShares : 0,
+        }))
       }
 
       return updated
@@ -231,11 +255,30 @@ export function SplitExpenseDialog({
     const calculatedAmount = (percent / 100) * totalAmount
 
     setParticipants((prev) =>
-      prev.map((p) => (p.userId === userId ? { ...p, amount: calculatedAmount, isSelected: calculatedAmount > 0 } : p)),
+      prev.map((p) =>
+        p.userId === userId ? { ...p, percentage: percent, amount: calculatedAmount, isSelected: percent > 0 } : p,
+      ),
     )
   }
 
-  const handleSplitMethodChange = (method: "equal" | "amount" | "percent") => {
+  const handleSharesChange = (userId: string, newShares: string) => {
+    const shares = Number.parseInt(newShares) || 0
+    setParticipants((prev) => {
+      const updated = prev.map((p) => (p.userId === userId ? { ...p, shares: shares, isSelected: shares > 0 } : p))
+
+      // Recalculate amounts based on new shares
+      const selectedParticipants = updated.filter((p) => p.isSelected)
+      const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
+      const totalAmount = Number.parseFloat(amount || "0")
+
+      return updated.map((p) => ({
+        ...p,
+        amount: p.isSelected && totalShares > 0 ? (totalAmount * p.shares) / totalShares : 0,
+      }))
+    })
+  }
+
+  const handleSplitMethodChange = (method: "equal" | "amount" | "percent" | "shares") => {
     setSplitMethod(method)
 
     if (method === "equal") {
@@ -258,12 +301,29 @@ export function SplitExpenseDialog({
         })),
       )
     } else if (method === "percent") {
-      // Convert amounts to percentages
+      // Set equal percentages for selected participants
+      const selectedParticipants = participants.filter((p) => p.isSelected)
+      const percentPerPerson = selectedParticipants.length > 0 ? 100 / selectedParticipants.length : 0
       const totalAmount = Number.parseFloat(amount || "0")
+
       setParticipants((prev) =>
         prev.map((p) => ({
           ...p,
-          amount: totalAmount > 0 ? (p.amount / totalAmount) * 100 : 0,
+          percentage: p.isSelected ? percentPerPerson : 0,
+          amount: p.isSelected ? (totalAmount * percentPerPerson) / 100 : 0,
+        })),
+      )
+    } else if (method === "shares") {
+      // Set 1 share for each selected participant
+      const selectedParticipants = participants.filter((p) => p.isSelected)
+      const totalShares = selectedParticipants.length
+      const totalAmount = Number.parseFloat(amount || "0")
+
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          shares: p.isSelected ? 1 : 0,
+          amount: p.isSelected && totalShares > 0 ? totalAmount / totalShares : 0,
         })),
       )
     }
@@ -281,23 +341,28 @@ export function SplitExpenseDialog({
       return
     }
 
-    // Convert percentages to amounts if needed
-    let finalParticipants = selectedParticipants
+    // Validate based on split method
     if (splitMethod === "percent") {
-      const totalAmount = Number.parseFloat(amount)
-      finalParticipants = selectedParticipants.map((p) => ({
-        ...p,
-        amount: (p.amount / 100) * totalAmount,
-      }))
-    }
+      const totalPercentage = selectedParticipants.reduce((sum, p) => sum + p.percentage, 0)
+      if (Math.abs(totalPercentage - 100) > 0.01) {
+        toast.error("Total percentage must equal 100%")
+        return
+      }
+    } else if (splitMethod === "shares") {
+      const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
+      if (totalShares === 0) {
+        toast.error("Total shares must be greater than 0")
+        return
+      }
+    } else {
+      // For amount and equal methods, validate total amounts
+      const totalParticipantAmount = selectedParticipants.reduce((sum, p) => sum + p.amount, 0)
+      const expenseAmount = Number.parseFloat(amount)
 
-    // Validate total amounts
-    const totalParticipantAmount = finalParticipants.reduce((sum, p) => sum + p.amount, 0)
-    const expenseAmount = Number.parseFloat(amount)
-
-    if (Math.abs(totalParticipantAmount - expenseAmount) > 0.01) {
-      toast.error("Participant amounts must equal the total expense amount")
-      return
+      if (Math.abs(totalParticipantAmount - expenseAmount) > 0.01) {
+        toast.error("Participant amounts must equal the total expense amount")
+        return
+      }
     }
 
     setLoading(true)
@@ -307,12 +372,12 @@ export function SplitExpenseDialog({
 
       const requestBody = {
         description: description.trim(),
-        totalAmount: expenseAmount,
+        totalAmount: Number.parseFloat(amount),
         groupId: selectedGroup,
         paidBy,
         paidByName: paidByMember?.user_name || currentUser?.name || "",
         expenseDate: date,
-        participants: finalParticipants.map((p) => ({
+        participants: selectedParticipants.map((p) => ({
           userId: p.userId,
           userName: p.userName,
           amount: p.amount,
@@ -382,6 +447,39 @@ export function SplitExpenseDialog({
     const allocated = getTotalAmount()
     return total - allocated
   }
+
+  const getTotalPercentage = () => {
+    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + p.percentage, 0)
+  }
+
+  const getTotalShares = () => {
+    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + p.shares, 0)
+  }
+
+  const getValidationMessage = () => {
+    if (splitMethod === "percent") {
+      const totalPercentage = getTotalPercentage()
+      const remaining = 100 - totalPercentage
+      return {
+        isValid: Math.abs(remaining) < 0.01,
+        message: `Total: 100% | Allocated: ${totalPercentage.toFixed(1)}% | Remaining: ${remaining.toFixed(1)}%`,
+      }
+    } else if (splitMethod === "shares") {
+      const totalShares = getTotalShares()
+      return {
+        isValid: totalShares > 0,
+        message: `Total shares: ${totalShares}`,
+      }
+    } else {
+      const remaining = getRemainingAmount()
+      return {
+        isValid: Math.abs(remaining) < 0.01,
+        message: `Total: ₹${Number.parseFloat(amount || "0").toFixed(2)} | Allocated: ₹${getTotalAmount().toFixed(2)} | Remaining: ₹${remaining.toFixed(2)}`,
+      }
+    }
+  }
+
+  const validation = getValidationMessage()
 
   return (
     <>
@@ -503,6 +601,17 @@ export function SplitExpenseDialog({
                 >
                   Percent
                 </Button>
+                <Button
+                  variant={splitMethod === "shares" ? "default" : "outline"}
+                  onClick={() => handleSplitMethodChange("shares")}
+                  className={
+                    splitMethod === "shares"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
+                >
+                  Shares
+                </Button>
               </div>
             </div>
 
@@ -532,21 +641,28 @@ export function SplitExpenseDialog({
                             type="number"
                             value={
                               splitMethod === "percent"
-                                ? (participant.amount || 0).toFixed(1)
-                                : (participant.amount || 0).toFixed(2)
+                                ? (participant.percentage || 0).toFixed(1)
+                                : splitMethod === "shares"
+                                  ? participant.shares || 1
+                                  : (participant.amount || 0).toFixed(2)
                             }
                             onChange={(e) => {
                               if (splitMethod === "percent") {
                                 handlePercentChange(participant.userId, e.target.value)
+                              } else if (splitMethod === "shares") {
+                                handleSharesChange(participant.userId, e.target.value)
                               } else {
                                 handleAmountChange(participant.userId, e.target.value)
                               }
                             }}
                             className="w-20 text-right border-money-green-200 focus:border-money-green-500"
-                            step={splitMethod === "percent" ? "0.1" : "0.01"}
+                            step={splitMethod === "percent" ? "0.1" : splitMethod === "shares" ? "1" : "0.01"}
                             disabled={splitMethod === "equal"}
+                            min={splitMethod === "shares" ? "1" : "0"}
                           />
-                          <span className="text-sm text-muted-foreground">{splitMethod === "percent" ? "%" : "₹"}</span>
+                          <span className="text-sm text-muted-foreground">
+                            {splitMethod === "percent" ? "%" : splitMethod === "shares" ? "shares" : "₹"}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -554,12 +670,12 @@ export function SplitExpenseDialog({
                 </div>
 
                 {/* Summary */}
-                <div className="mt-4 p-3 bg-money-green-50 rounded-lg border border-money-green-200">
-                  <div className="flex justify-between text-sm">
-                    <span>Total: ₹{Number.parseFloat(amount || "0").toFixed(2)}</span>
-                    <span>Allocated: ₹{getTotalAmount().toFixed(2)}</span>
-                    <span className={getRemainingAmount() !== 0 ? "text-red-500" : "text-money-green-600"}>
-                      Remaining: ₹{getRemainingAmount().toFixed(2)}
+                <div
+                  className={`mt-4 p-3 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
+                >
+                  <div className="flex justify-center text-sm">
+                    <span className={validation.isValid ? "text-money-green-600" : "text-red-600"}>
+                      {validation.message}
                     </span>
                   </div>
                 </div>
@@ -577,7 +693,7 @@ export function SplitExpenseDialog({
               </Button>
               <Button
                 onClick={handleSubmit}
-                disabled={loading || !selectedGroup || getRemainingAmount() !== 0}
+                disabled={loading || !selectedGroup || !validation.isValid}
                 className="flex-1 bg-money-green-500 hover:bg-money-green-600"
               >
                 {loading ? (
