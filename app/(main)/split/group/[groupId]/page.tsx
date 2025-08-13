@@ -27,6 +27,7 @@ interface GroupExpense {
   participants_count: number
   created_at: string
   original_expense_id: string | null
+  settled_participants?: string[]
 }
 
 interface GroupBalance {
@@ -149,6 +150,27 @@ export default function GroupDetailPage() {
         }
       }
 
+      // Get settlement information for each expense
+      const expensesWithSettlement = []
+      for (const expense of expenses || []) {
+        // Get settled participants for this expense
+        const { data: settledParticipants, error: settledError } = await supabase
+          .from("split_expense_participants")
+          .select("user_name")
+          .eq("split_expense_id", expense.id)
+          .eq("is_settled", true)
+
+        const settledNames = settledError ? [] : settledParticipants?.map((p) => p.user_name) || []
+
+        expensesWithSettlement.push({
+          ...expense,
+          participants_count: participantCounts[expense.id] || 0,
+          settled_participants: settledNames,
+        })
+      }
+
+      const expensesWithCounts = expensesWithSettlement
+
       // Calculate user's balance using the same logic as balance dialog
       let userBalance = 0
 
@@ -221,11 +243,6 @@ export default function GroupDetailPage() {
       }
 
       // Add participant counts to expenses
-      const expensesWithCounts =
-        expenses?.map((expense) => ({
-          ...expense,
-          participants_count: participantCounts[expense.id] || 0,
-        })) || []
 
       setGroupData({
         id: group.id,

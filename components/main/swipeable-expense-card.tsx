@@ -17,6 +17,7 @@ interface GroupExpense {
   participants_count: number
   created_at: string
   original_expense_id: string | null
+  settled_participants?: string[]
 }
 
 interface SwipeableExpenseCardProps {
@@ -140,6 +141,9 @@ export function SwipeableExpenseCard({ expense, onEdit, onDelete }: SwipeableExp
               <p className="text-xs text-muted-foreground">
                 Paid by {expense.paid_by_name} • {expense.participants_count} people
               </p>
+              {expense.settled_participants && expense.settled_participants.length > 0 && (
+                <p className="text-xs text-orange-500 mt-1">Settled: {expense.settled_participants.join(", ")}</p>
+              )}
             </div>
           </div>
           <div className="text-right">
