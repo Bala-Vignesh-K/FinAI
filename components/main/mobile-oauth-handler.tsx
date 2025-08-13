@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Mail, ExternalLink, CheckCircle, XCircle } from 'lucide-react'
 import { isMobileApp, getPlatform } from '@/lib/platform-config'
+import { createClient } from '@/lib/supabase/client'
 
 interface MobileOAuthHandlerProps {
   onSuccess?: (email: string) => void
@@ -27,6 +28,14 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
     setErrorMessage('')
 
     try {
+      // Get current user ID from Supabase
+      const supabase = createClient()
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      
+      if (userError || !user) {
+        throw new Error('You must be logged in to connect Gmail. Please complete the previous steps first.')
+      }
+
       // Import Capacitor Browser dynamically
       const { Browser } = await import('@capacitor/browser')
       
@@ -34,8 +43,8 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
       const currentOrigin = window.location.origin
       const platform = getPlatform()
       
-      // Build OAuth URL with platform parameter
-      const oauthUrl = `${currentOrigin}/api/auth/google?platform=${platform}`
+      // Build OAuth URL with platform and user ID parameters
+      const oauthUrl = `${currentOrigin}/api/auth/google?platform=${platform}&userId=${user.id}`
       
       console.log('Opening OAuth in system browser:', oauthUrl)
       

@@ -4,6 +4,7 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams
     const platform = params.get("platform") // "android", "ios", or null
+    const userId = params.get("userId") // User ID from mobile app
     
     let detectedPlatform = platform;
     if (!detectedPlatform) {
@@ -42,11 +43,15 @@ export async function GET(request: NextRequest) {
     url.searchParams.set("prompt", "consent")
     url.searchParams.set("include_granted_scopes", "true")
     
-    const state = `platform=${detectedPlatform}&timestamp=${Date.now()}`;
+    // Include platform and userId in state parameter
+    const state = `platform=${detectedPlatform}&timestamp=${Date.now()}${userId ? `&userId=${userId}` : ''}`;
     url.searchParams.set("state", state);
 
     console.log(`Google OAuth redirect for platform: ${detectedPlatform}`);
     console.log(`Redirect URI: ${redirectUri}`);
+    if (userId) {
+      console.log(`User ID included in state: ${userId}`);
+    }
 
     return NextResponse.redirect(url.toString())
   } catch (error) {

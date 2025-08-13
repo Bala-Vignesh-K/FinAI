@@ -49,14 +49,17 @@ export const GmailAuthProvider = ({ children }: { children: ReactNode }) => {
   }, [supabase])
 
   const reconnectGmail = () => {
-    // Automatically detect platform and pass it to OAuth
-    const platform = getOAuthPlatform();
-    const oauthUrl = `/api/auth/google?platform=${platform}`;
-    
-    console.log(`Reconnecting Gmail for platform: ${platform}`);
-    
-    // Use Next.js router instead of window.location to stay within WebView
-    router.push(oauthUrl);
+    // Get current user and redirect to OAuth with userId
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user }, error }) => {
+      if (error || !user) {
+        console.error('Failed to get user for OAuth:', error)
+        return
+      }
+      
+      // Redirect to OAuth with userId parameter
+      window.location.href = `/api/auth/google?platform=web&userId=${user.id}`
+    })
   }
 
   return (

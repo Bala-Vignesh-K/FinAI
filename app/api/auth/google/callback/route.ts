@@ -9,12 +9,15 @@ export async function GET(request: NextRequest) {
   const state = searchParams.get("state")
   
   let platform = "web";
+  let userId: string | null = null;
+  
   if (state) {
     const stateParams = new URLSearchParams(state);
     platform = stateParams.get("platform") || "web";
+    userId = stateParams.get("userId");
   }
 
-  console.log("Gmail OAuth callback received:", { code: !!code, error, platform })
+  console.log("Gmail OAuth callback received:", { code: !!code, error, platform, userId: !!userId })
 
   if (error) {
     console.error("OAuth error:", error)
@@ -39,7 +42,6 @@ export async function GET(request: NextRequest) {
 
     console.log("Exchanging code for tokens...")
 
-    // Exchange authorization code for tokens
     // Use the same redirect_uri that was used in the initial OAuth request
     const redirectUri = `${new URL(request.url).origin}/api/auth/google/callback`
 
@@ -87,15 +89,25 @@ export async function GET(request: NextRequest) {
       throw new Error("Failed to get user information from Google")
     }
 
-    // Get current user from Supabase
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
+    // Get user - either from state parameter (mobile) or from Supabase session (web)
+    let user;
+    if (userId && (platform === "android" || platform === "ios")) {
+      // Mobile app - use userId from state parameter
+      console.log("Using userId from state parameter:", userId)
+      user = { id: userId }
+    } else {
+      // Web platform - get user from Supabase session
+      console.log("Getting user from Supabase session")
+      const {
+        data: { user: sessionUser },
+        error: userError,
+      } = await supabase.auth.getUser()
 
-    if (userError || !user) {
-      console.error("Failed to get current user:", userError)
-      return NextResponse.redirect(new URL("/onboarding/step-3?error=not_authenticated", request.url))
+      if (userError || !sessionUser) {
+        console.error("Failed to get current user:", userError)
+        return NextResponse.redirect(new URL("/onboarding/step-3?error=not_authenticated", request.url))
+      }
+      user = sessionUser
     }
 
     // Calculate token expiration time (usually 1 hour from now)

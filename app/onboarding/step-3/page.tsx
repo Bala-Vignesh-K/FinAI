@@ -19,9 +19,33 @@ export default function GmailIntegrationPage() {
   const [countdown, setCountdown] = useState(3)
   const [videoCompleted, setVideoCompleted] = useState(false)
   const [canClose, setCanClose] = useState(false)
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
+
+  useEffect(() => {
+    const checkAuthentication = async () => {
+      try {
+        const { data: { user }, error: userError } = await supabase.auth.getUser()
+        
+        if (userError || !user) {
+          console.error('User not authenticated, redirecting to step 2')
+          router.push('/onboarding/step-2')
+          return
+        }
+        
+        setIsAuthenticated(true)
+        console.log('User authenticated:', user.id)
+      } catch (error) {
+        console.error('Failed to check authentication:', error)
+        router.push('/onboarding/step-2')
+        return
+      }
+    }
+
+    checkAuthentication()
+  }, [supabase, router])
 
   useEffect(() => {
     const checkGmailConnection = async () => {
@@ -49,24 +73,27 @@ export default function GmailIntegrationPage() {
       }
     }
 
-    // Check for OAuth callback parameters
-    const successParam = searchParams.get("success")
-    const errorParam = searchParams.get("error")
-    const errorMessage = searchParams.get("message")
+    // Only check Gmail connection if user is authenticated
+    if (isAuthenticated) {
+      // Check for OAuth callback parameters
+      const successParam = searchParams.get("success")
+      const errorParam = searchParams.get("error")
+      const errorMessage = searchParams.get("message")
 
-    if (successParam === "connected") {
-      setIsConnected(true)
-      setLoading(false)
-    } else if (errorParam) {
-      const specificError = errorMessage
-        ? decodeURIComponent(errorMessage)
-        : "Failed to connect Gmail. Please try again."
-      setError(specificError)
-      setLoading(false)
-    } else {
-      checkGmailConnection()
+      if (successParam === "connected") {
+        setIsConnected(true)
+        setLoading(false)
+      } else if (errorParam) {
+        const specificError = errorMessage
+          ? decodeURIComponent(errorMessage)
+          : "Failed to connect Gmail. Please try again."
+        setError(specificError)
+        setLoading(false)
+      } else {
+        checkGmailConnection()
+      }
     }
-  }, [searchParams, supabase])
+  }, [searchParams, supabase, isAuthenticated])
 
   // Show popup when page loads
   useEffect(() => {
@@ -103,9 +130,23 @@ export default function GmailIntegrationPage() {
       return
     }
 
-    // Web platform - direct redirect
-    const url = "/api/auth/google"
-    window.location.href = url
+    // Web platform - get current user and redirect with userId
+    try {
+      const supabase = createClient()
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      
+      if (userError || !user) {
+        setError('You must be logged in to connect Gmail. Please complete the previous steps first.')
+        return
+      }
+
+      // Redirect with userId parameter for consistency
+      const url = `/api/auth/google?platform=web&userId=${user.id}`
+      window.location.href = url
+    } catch (error: any) {
+      console.error('Failed to get user for OAuth:', error)
+      setError('Failed to start Gmail connection. Please try again.')
+    }
   }
 
   const handleOAuthSuccess = (email: string) => {
@@ -130,11 +171,14 @@ export default function GmailIntegrationPage() {
     }
   }
 
-  if (loading) {
+  if (loading || !isAuthenticated) {
     return (
       <Card className="w-full">
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
+          <span className="ml-2 text-sm text-gray-600">
+            {!isAuthenticated ? 'Checking authentication...' : 'Loading...'}
+          </span>
         </CardContent>
       </Card>
     )
