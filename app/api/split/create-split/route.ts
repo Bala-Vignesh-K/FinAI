@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { group_id, description, amount, paid_by, date, split_method, participants, original_expense_id } = body
+    const { group_id, description, amount, paid_by, date, participants, original_expense_id } = body
 
     // Validate required fields
     if (!group_id || !description || !amount || !paid_by || !date || !participants?.length) {
@@ -42,13 +42,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
     }
 
-    // Create participant records
+    // Create participant records - only store the calculated amount_owed
     const participantRecords = participants.map((participant: any) => ({
       split_expense_id: splitExpense.id,
       user_id: participant.user_id,
       amount_owed: Number.parseFloat(participant.amount),
-      percentage: participant.percentage ? Number.parseFloat(participant.percentage) : null,
-      shares: participant.shares ? Number.parseInt(participant.shares) : null,
     }))
 
     const { error: participantsError } = await supabase.from("split_expense_participants").insert(participantRecords)
