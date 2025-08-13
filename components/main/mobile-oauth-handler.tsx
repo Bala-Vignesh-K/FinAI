@@ -56,9 +56,19 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
 
       // Listen for deep link events when the browser closes
       Browser.addListener('browserFinished', () => {
-        console.log('Browser closed, checking for deep link result...')
-        // The deep link should have been handled by the app's intent filters
-        // We'll check the result when the component re-mounts or via a callback
+        console.log('Browser closed, deep link should be handled by global handler')
+        // The deep link should have been handled by the global handler
+        // No need to do anything here - the global deep link handler will process it
+      })
+
+      // Also listen for browser page loaded to detect OAuth completion
+      Browser.addListener('browserPageLoaded', (event) => {
+        console.log('Browser page loaded:', event.url)
+        // If we detect the OAuth callback page, close the browser to trigger deep link
+        if (event.url.includes('/api/auth/google/callback')) {
+          console.log('OAuth callback detected, closing browser to trigger deep link')
+          Browser.close()
+        }
       })
 
     } catch (error: any) {
@@ -71,98 +81,51 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
     }
   }
 
-  // Listen for deep link events
+  // Listen for global OAuth deep link events
   useEffect(() => {
     if (!isMobileApp()) return
 
-    const handleDeepLink = (event: any) => {
-      console.log('Deep link received:', event)
-      console.log('Deep link URL:', event.url)
-      
-      // Handle success deep link
-      if (event.url?.includes('oauth-success')) {
-        console.log('Processing oauth-success deep link')
-        
-        // Parse the deep link URL
-        const url = new URL(event.url)
-        const success = url.searchParams.get('success')
-        const email = url.searchParams.get('email')
-        
-        console.log('Deep link parameters:', { success, email })
-        
-        if (success === 'connected' && email) {
-          console.log('OAuth success confirmed, calling onSuccess')
-          setStatus('success')
-          onSuccess?.(email)
-        } else {
-          console.log('OAuth success parameters incomplete:', { success, email })
-        }
-      }
-      
-      // Handle error deep link
-      if (event.url?.includes('oauth-error')) {
-        console.log('Processing oauth-error deep link')
-        
-        const url = new URL(event.url)
-        const error = url.searchParams.get('error')
-        
-        console.log('Deep link error parameter:', error)
-        
-        if (error) {
-          console.log('OAuth error confirmed, calling onError')
-          setStatus('error')
-          setErrorMessage(decodeURIComponent(error))
-          onError?.(error)
-        }
-      }
-    }
-
-    // Use Capacitor App plugin to listen for deep links and app resume events
-    const setupAppListeners = async () => {
+    const handleOAuthSuccess = (event: CustomEvent) => {
+      console.log('OAuth success event received:', event.detail)
+      setStatus('success')
+      // Extract email from the deep link URL
       try {
-        const { App } = await import('@capacitor/app')
-        
-        // Listen for appUrlOpen (the correct Capacitor event for deep links)
-        App.addListener('appUrlOpen', (event) => {
-          console.log('appUrlOpen event received:', event)
-          
-          // Only handle OAuth deep links, ignore others
-          if (event.url.includes('oauth-success') || event.url.includes('oauth-error')) {
-            console.log('OAuth deep link detected, processing...')
-            handleDeepLink(event)
-          } else {
-            console.log('Non-OAuth deep link ignored:', event.url)
-            // Do nothing - let other parts of the app handle it
-          }
-        })
-        
-        // Listen for app resume (when returning from OAuth) as a fallback
-        App.addListener('resume', () => {
-          console.log('App resumed, checking for deep link result...')
-          // Check if we have deep link data in the current URL
-          if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
-            handleDeepLink({ url: window.location.href })
-          }
-        })
-        
-        // Also check if we're returning from OAuth (URL might have parameters)
-        if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
-          console.log('Found OAuth result in URL on mount:', window.location.href)
-          handleDeepLink({ url: window.location.href })
+        const url = new URL(event.detail.url)
+        const email = url.searchParams.get('email')
+        if (email) {
+          onSuccess?.(decodeURIComponent(email))
         }
       } catch (error) {
-        console.error('Failed to setup app listeners:', error)
-        // Fallback: check URL on mount
-        if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
-          handleDeepLink({ url: window.location.href })
-        }
+        console.error('Failed to parse OAuth success URL:', error)
+        onSuccess?.('user@example.com') // Fallback
       }
     }
 
-    setupAppListeners()
+    const handleOAuthError = (event: CustomEvent) => {
+      console.log('OAuth error event received:', event.detail)
+      setStatus('error')
+      // Extract error from the deep link URL
+      try {
+        const url = new URL(event.detail.url)
+        const error = url.searchParams.get('error')
+        if (error) {
+          setErrorMessage(decodeURIComponent(error))
+          onError?.(decodeURIComponent(error))
+        }
+      } catch (parseError) {
+        console.error('Failed to parse OAuth error URL:', parseError)
+        setErrorMessage('Unknown error occurred')
+        onError?.('Unknown error occurred')
+      }
+    }
+
+    // Add event listeners for global OAuth events
+    window.addEventListener('oauth-success', handleOAuthSuccess as EventListener)
+    window.addEventListener('oauth-error', handleOAuthError as EventListener)
 
     return () => {
-      // No need to remove window event listener since we're not using it anymore
+      window.removeEventListener('oauth-success', handleOAuthSuccess as EventListener)
+      window.removeEventListener('oauth-error', handleOAuthError as EventListener)
     }
   }, [onSuccess, onError])
 

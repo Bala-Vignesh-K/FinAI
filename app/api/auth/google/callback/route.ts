@@ -163,6 +163,8 @@ export async function GET(request: NextRequest) {
     // Now handle platform-specific redirects
     if (platform === "android" || platform === "ios") {
       // Mobile platform - redirect to mobile app via deep link
+      // Note: The @capacitor/browser should be closed before this redirect
+      // to ensure the browser doesn't cover the app
       const mobileRedirectUrl = `com.moneypal.app://oauth-success?success=connected&email=${encodeURIComponent(userInfo.email)}`
       return NextResponse.redirect(mobileRedirectUrl)
     } else {
