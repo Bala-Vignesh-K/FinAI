@@ -9,6 +9,15 @@ export const initializeDeepLinkHandling = async () => {
   try {
     console.log('🚀 Initializing Capacitor deep link handling...')
     
+    // Listen for native deep link events from MainActivity
+    window.addEventListener('native-deep-link', (event: any) => {
+      console.log('🎯 Native deep link event received:', event.detail)
+      if (event.detail?.url && deepLinkHandler) {
+        console.log('✅ Processing native deep link:', event.detail.url)
+        deepLinkHandler(event.detail.url)
+      }
+    })
+    
     // Dynamic import to avoid build issues in web
     const { App } = await import('@capacitor/app')
     
