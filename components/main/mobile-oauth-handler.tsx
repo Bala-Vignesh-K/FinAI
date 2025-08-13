@@ -77,42 +77,92 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
 
     const handleDeepLink = (event: any) => {
       console.log('Deep link received:', event)
+      console.log('Deep link URL:', event.url)
       
       // Handle success deep link
       if (event.url?.includes('oauth-success')) {
+        console.log('Processing oauth-success deep link')
+        
+        // Parse the deep link URL
         const url = new URL(event.url)
         const success = url.searchParams.get('success')
         const email = url.searchParams.get('email')
         
+        console.log('Deep link parameters:', { success, email })
+        
         if (success === 'connected' && email) {
+          console.log('OAuth success confirmed, calling onSuccess')
           setStatus('success')
           onSuccess?.(email)
+        } else {
+          console.log('OAuth success parameters incomplete:', { success, email })
         }
       }
       
       // Handle error deep link
       if (event.url?.includes('oauth-error')) {
+        console.log('Processing oauth-error deep link')
+        
         const url = new URL(event.url)
         const error = url.searchParams.get('error')
         
+        console.log('Deep link error parameter:', error)
+        
         if (error) {
+          console.log('OAuth error confirmed, calling onError')
           setStatus('error')
           setErrorMessage(decodeURIComponent(error))
-          onError?.(decodeURIComponent(error))
+          onError?.(error)
         }
       }
     }
 
-    // Add event listener for deep links
-    window.addEventListener('deep-link', handleDeepLink)
-    
-    // Also check if we're returning from OAuth (URL might have parameters)
-    if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
-      handleDeepLink({ url: window.location.href })
+    // Use Capacitor App plugin to listen for deep links and app resume events
+    const setupAppListeners = async () => {
+      try {
+        const { App } = await import('@capacitor/app')
+        
+        // Listen for appUrlOpen (the correct Capacitor event for deep links)
+        App.addListener('appUrlOpen', (event) => {
+          console.log('appUrlOpen event received:', event)
+          
+          // Only handle OAuth deep links, ignore others
+          if (event.url.includes('oauth-success') || event.url.includes('oauth-error')) {
+            console.log('OAuth deep link detected, processing...')
+            handleDeepLink(event)
+          } else {
+            console.log('Non-OAuth deep link ignored:', event.url)
+            // Do nothing - let other parts of the app handle it
+          }
+        })
+        
+        // Listen for app resume (when returning from OAuth) as a fallback
+        App.addListener('resume', () => {
+          console.log('App resumed, checking for deep link result...')
+          // Check if we have deep link data in the current URL
+          if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
+            handleDeepLink({ url: window.location.href })
+          }
+        })
+        
+        // Also check if we're returning from OAuth (URL might have parameters)
+        if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
+          console.log('Found OAuth result in URL on mount:', window.location.href)
+          handleDeepLink({ url: window.location.href })
+        }
+      } catch (error) {
+        console.error('Failed to setup app listeners:', error)
+        // Fallback: check URL on mount
+        if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
+          handleDeepLink({ url: window.location.href })
+        }
+      }
     }
 
+    setupAppListeners()
+
     return () => {
-      window.removeEventListener('deep-link', handleDeepLink)
+      // No need to remove window event listener since we're not using it anymore
     }
   }, [onSuccess, onError])
 
