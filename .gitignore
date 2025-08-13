@@ -25,3 +25,23 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Capacitor platform folders (but allow specific important files)
+/android/
+/ios/
+
+# Capacitor generated files
+capacitor.config.json
+android/app/src/main/assets/public/
+ios/App/App/public/
+
+# SSL certificates
+*.pem
+*.key
+
+# macOS
+.DS_Store
+
+# Allow specific important platform files
+!android/app/src/main/AndroidManifest.xml
+!ios/App/App/Info.plist
