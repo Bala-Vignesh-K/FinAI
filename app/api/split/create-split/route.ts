@@ -31,7 +31,6 @@ export async function POST(request: NextRequest) {
         total_amount: Number.parseFloat(amount),
         paid_by,
         expense_date: date,
-        split_method,
         created_by: user.id,
         original_expense_id,
       })
