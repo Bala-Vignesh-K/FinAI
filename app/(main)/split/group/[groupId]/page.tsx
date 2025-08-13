@@ -174,6 +174,9 @@ export default function GroupDetailPage() {
       // Calculate user's balance using the same logic as balance dialog
       let userBalance = 0
 
+      // Get current member names
+      const currentMemberNames = members.map((member) => member.user_name)
+
       if (expenseIds.length > 0) {
         // Calculate what current user is owed (others owe current user)
         const { data: currentUserOwedData, error: currentUserOwedError } = await supabase
@@ -183,8 +186,13 @@ export default function GroupDetailPage() {
           .eq("is_settled", false)
           .in(
             "split_expense_id",
-            expenses.filter((e) => e.paid_by_name === currentUserProfile.full_name).map((e) => e.id),
+            expenses
+              .filter(
+                (e) => e.paid_by_name === currentUserProfile.full_name && currentMemberNames.includes(e.paid_by_name),
+              )
+              .map((e) => e.id),
           )
+          .in("user_name", currentMemberNames) // Only include participants who are still in the group
 
         const currentUserOwed = currentUserOwedData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
 
@@ -196,7 +204,11 @@ export default function GroupDetailPage() {
           .eq("is_settled", false)
           .in(
             "split_expense_id",
-            expenses.filter((e) => e.paid_by_name !== currentUserProfile.full_name).map((e) => e.id),
+            expenses
+              .filter(
+                (e) => e.paid_by_name !== currentUserProfile.full_name && currentMemberNames.includes(e.paid_by_name),
+              )
+              .map((e) => e.id),
           )
 
         const currentUserOwes = currentUserOwesData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0

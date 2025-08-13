@@ -16,7 +16,6 @@ interface MemberBalance {
   mobile_number: string
   amount: number
   relationship: "owes_you" | "you_owe" | "settled"
-  is_current_member: boolean
 }
 
 interface Props {
@@ -91,7 +90,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get all unsettled participants (including those from removed members)
+      // Get all unsettled participants
       const { data: allParticipants, error: participantsError } = await supabase
         .from("split_expense_participants")
         .select("user_id, user_name, mobile_number, amount_owed, split_expense_id")
@@ -104,15 +103,21 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get current group members to check who is still in the group
+      // Get current group members
       const { data: currentMembers, error: membersError } = await supabase
         .from("split_group_members")
         .select("user_name")
         .eq("group_id", groupId)
 
+      if (membersError) {
+        console.error("Error loading group members:", membersError)
+        toast.error("Failed to load group members")
+        return
+      }
+
       const currentMemberNames = new Set(currentMembers?.map((m) => m.user_name) || [])
 
-      // Calculate balances with all users (current and removed)
+      // Calculate balances only with current group members
       const userBalances = new Map<
         string,
         {
@@ -121,12 +126,11 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
           mobile_number: string
           owedByUser: number
           owesToUser: number
-          is_current_member: boolean
         }
       >()
 
-      // Process all participants
       for (const participant of allParticipants || []) {
+        if (!currentMemberNames.has(participant.user_name)) continue
         if (participant.user_name === currentUserProfile.full_name) continue
 
         const expense = expenses?.find((e) => e.id === participant.split_expense_id)
@@ -140,7 +144,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
             mobile_number: participant.mobile_number,
             owedByUser: 0,
             owesToUser: 0,
-            is_current_member: currentMemberNames.has(participant.user_name),
           })
         }
 
@@ -166,18 +169,18 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       if (!currentUserError && currentUserParticipants) {
         for (const participation of currentUserParticipants) {
           const expense = expenses?.find((e) => e.id === participation.split_expense_id)
-          if (!expense || expense.paid_by_name === currentUserProfile.full_name) continue
+          if (!expense) continue
+          if (!currentMemberNames.has(expense.paid_by_name)) continue
+          if (expense.paid_by_name === currentUserProfile.full_name) continue
 
           const key = expense.paid_by_name
           if (!userBalances.has(key)) {
-            // This might be a removed member who paid
             userBalances.set(key, {
               user_id: expense.paid_by,
               user_name: expense.paid_by_name,
               mobile_number: "", // We don't have this for removed members
               owedByUser: 0,
               owesToUser: 0,
-              is_current_member: currentMemberNames.has(expense.paid_by_name),
             })
           }
 
@@ -200,7 +203,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
             mobile_number: balance.mobile_number,
             amount: Math.abs(netBalance),
             relationship: netBalance > 0 ? "owes_you" : "you_owe",
-            is_current_member: balance.is_current_member,
           })
         }
       }
@@ -219,10 +221,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
   }, [isOpen, groupId])
 
   const handleSettleUp = (member: MemberBalance) => {
-    if (!member.is_current_member) {
-      toast.error("Cannot settle with a member who is no longer in the group")
-      return
-    }
     setSelectedMember(member)
     setShowSettleDialog(true)
   }
@@ -376,12 +374,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <div className="font-medium flex items-center gap-2">
-                          {member.user_name}
-                          {!member.is_current_member && (
-                            <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded">Removed</span>
-                          )}
-                        </div>
+                        <div className="font-medium flex items-center gap-2">{member.user_name}</div>
                         {member.mobile_number && (
                           <div className="text-sm text-muted-foreground">{member.mobile_number}</div>
                         )}
@@ -394,22 +387,14 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                         </div>
                       </div>
                     </div>
-                    {member.is_current_member ? (
-                      <Button
-                        size="sm"
-                        className="bg-orange-500 hover:bg-orange-600 text-white"
-                        onClick={() => handleSettleUp(member)}
-                      >
-                        <HandCoins className="h-4 w-4 mr-1" />
-                        Settle Up!
-                      </Button>
-                    ) : (
-                      <div className="text-xs text-muted-foreground text-center">
-                        Cannot settle
-                        <br />
-                        (Member removed)
-                      </div>
-                    )}
+                    <Button
+                      size="sm"
+                      className="bg-orange-500 hover:bg-orange-600 text-white"
+                      onClick={() => handleSettleUp(member)}
+                    >
+                      <HandCoins className="h-4 w-4 mr-1" />
+                      Settle Up!
+                    </Button>
                   </div>
                 ))}
               </div>
