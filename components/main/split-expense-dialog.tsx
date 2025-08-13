@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import { Users, Calendar, Loader2 } from 'lucide-react'
+import { Users, Calendar, Loader2 } from "lucide-react"
 import { GroupSelectionDialog } from "./group-selection-dialog"
 
 interface Transaction {
@@ -513,7 +513,8 @@ export function SplitExpenseDialog({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="border-money-green-200 focus:border-money-green-500"
+                  className="border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  style={{ MozAppearance: "textfield" }}
                 />
               </div>
             </div>
@@ -655,10 +656,11 @@ export function SplitExpenseDialog({
                                 handleAmountChange(participant.userId, e.target.value)
                               }
                             }}
-                            className="w-20 text-right border-money-green-200 focus:border-money-green-500"
+                            className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            style={{ MozAppearance: "textfield" }}
                             step={splitMethod === "percent" ? "0.1" : splitMethod === "shares" ? "1" : "0.01"}
                             disabled={splitMethod === "equal"}
-                            min={splitMethod === "shares" ? "1" : "0"}
+                            min={splitMethod === "shares" ? "0" : "0"}
                           />
                           <span className="text-sm text-muted-foreground">
                             {splitMethod === "percent" ? "%" : splitMethod === "shares" ? "shares" : "₹"}
