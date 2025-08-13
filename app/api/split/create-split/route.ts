@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
         description,
         total_amount: Number.parseFloat(amount),
         paid_by,
-        date,
+        expense_date: date,
         split_method,
         created_by: user.id,
         original_expense_id,
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
     const participantRecords = participants.map((participant: any) => ({
       split_expense_id: splitExpense.id,
       user_id: participant.user_id,
-      amount: Number.parseFloat(participant.amount),
+      amount_owed: Number.parseFloat(participant.amount),
       percentage: participant.percentage ? Number.parseFloat(participant.percentage) : null,
       shares: participant.shares ? Number.parseInt(participant.shares) : null,
     }))
