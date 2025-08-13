@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import { Users, Calendar, Loader2 } from "lucide-react"
+import { Users, Calendar, Loader2 } from 'lucide-react'
 import { GroupSelectionDialog } from "./group-selection-dialog"
 
 interface Transaction {
@@ -453,7 +453,7 @@ export function SplitExpenseDialog({
   }
 
   const getTotalShares = () => {
-    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + p.shares, 0)
+    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + (p.shares || 0), 0)
   }
 
   const getValidationMessage = () => {
