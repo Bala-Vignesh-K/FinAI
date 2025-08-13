@@ -80,18 +80,18 @@ export function SplitExpenseDialog({
     if (isOpen) {
       loadCurrentUser()
       if (transaction) {
-        setDescription(transaction.description)
-        setAmount(transaction.amount.toString())
+        setDescription(transaction.description || "")
+        setAmount(transaction.amount.toString() || "")
         // Format the date properly for the date input
         const transactionDate = new Date(transaction.date)
         const formattedDate = transactionDate.toISOString().split("T")[0]
-        setDate(formattedDate)
+        setDate(formattedDate || "")
       } else if (editingExpense) {
         // When editing, always use amount method and load actual amounts
-        setDescription(editingExpense.description)
-        setAmount(editingExpense.total_amount.toString())
-        setDate(editingExpense.expense_date)
-        setPaidBy(editingExpense.paid_by)
+        setDescription(editingExpense.description || "")
+        setAmount(editingExpense.total_amount.toString() || "")
+        setDate(editingExpense.expense_date || "")
+        setPaidBy(editingExpense.paid_by || "")
         setSplitMethod("amount") // Always show amounts when editing
         loadEditingExpenseData()
       } else {
@@ -663,6 +663,10 @@ export function SplitExpenseDialog({
                               } else {
                                 handleAmountChange(participant.userId, e.target.value)
                               }
+                            }}
+                            onFocus={(e) => {
+                              // Auto-select the text when input is focused
+                              e.target.select()
                             }}
                             className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
