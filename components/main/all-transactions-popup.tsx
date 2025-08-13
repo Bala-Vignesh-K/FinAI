@@ -1,197 +1,349 @@
 "use client"
 
-import { useState, useMemo } from "react"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useState, useEffect } from "react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { PlusCircle, X } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SwipeableTransactionItem } from "./swipeable-transaction-item"
-import { AddTransactionDialog } from "./add-transaction-dialog"
-import { EditTransactionDialog } from "./edit-transaction-dialog"
 import { SplitExpenseDialog } from "./split-expense-dialog"
-import type { Expense } from "@/app/(main)/insights/page"
+import { createClient } from "@/lib/supabase/client"
+import { toast } from "sonner"
+import { X, Search, Share } from "lucide-react"
+
+interface Transaction {
+  id: string
+  description: string
+  amount: number
+  date: string
+  category: string
+  type: "income" | "expense"
+  manual_entry?: boolean
+}
 
 interface AllTransactionsPopupProps {
   isOpen: boolean
   onClose: () => void
-  expenses: Expense[]
-  month: string
-  userId: string | null
-  onAddTransaction: (newTransaction: Partial<Expense>) => Promise<void>
-  onEditTransaction: (
-    updatedTransaction: Pick<Expense, "id" | "spend_category" | "category" | "account_last4" | "card_last4">,
-  ) => Promise<void>
-  onDeleteTransaction: (transactionId: string) => Promise<void>
+  selectedMonth: string
+  onTransactionUpdate: () => void
 }
 
 export function AllTransactionsPopup({
   isOpen,
   onClose,
-  expenses,
-  month,
-  userId,
-  onAddTransaction,
-  onEditTransaction,
-  onDeleteTransaction,
+  selectedMonth,
+  onTransactionUpdate,
 }: AllTransactionsPopupProps) {
-  const [accountFilter, setAccountFilter] = useState<string>("all")
-  const [typeFilter, setTypeFilter] = useState<string>("all")
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
-  const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
-  const [showSplitDialog, setShowSplitDialog] = useState(false)
-  const [splittingTransaction, setSplittingTransaction] = useState<Expense | null>(null)
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [filteredTransactions, setFilteredTransactions] = useState<Transaction[]>([])
+  const [loading, setLoading] = useState(false)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [selectedCategory, setSelectedCategory] = useState<string>("all")
+  const [selectedType, setSelectedType] = useState<"all" | "income" | "expense">("all")
+  const [splitDialogOpen, setSplitDialogOpen] = useState(false)
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
 
-  const accountOptions = useMemo(() => {
-    const accounts = new Set<string>()
-    expenses.forEach((exp) => {
-      if (exp.account_last4) accounts.add(`Account •••• ${exp.account_last4}`)
-      if (exp.card_last4) accounts.add(`Card •••• ${exp.card_last4}`)
-    })
-    return Array.from(accounts)
-  }, [expenses])
+  const supabase = createClient()
 
-  const filteredExpenses = useMemo(() => {
-    return expenses
-      .filter((exp) => {
-        if (typeFilter === "all") return true
-        return exp.direction.toLowerCase() === typeFilter
-      })
-      .filter((exp) => {
-        if (accountFilter === "all") return true
-        const accountId = accountFilter.split("•••• ")[1]
-        return exp.account_last4 === accountId || exp.card_last4 === accountId
-      })
-  }, [expenses, accountFilter, typeFilter])
+  useEffect(() => {
+    if (isOpen && selectedMonth) {
+      loadTransactions()
+    }
+  }, [isOpen, selectedMonth])
 
-  const clearFilters = () => {
-    setAccountFilter("all")
-    setTypeFilter("all")
-  }
+  useEffect(() => {
+    filterTransactions()
+  }, [transactions, searchTerm, selectedCategory, selectedType])
 
-  const handleEdit = (transaction: Expense) => {
-    setEditingTransaction(transaction)
-  }
-
-  const handleSplitTransaction = (expense: Expense) => {
-    // Only allow splitting debit transactions (expenses)
-    if (expense.direction?.toLowerCase() !== "debit") {
-      return
+  const getMonthName = (monthString: string) => {
+    if (!monthString || typeof monthString !== "string") {
+      return "Unknown Month"
     }
 
-    // Convert expense to transaction format for split dialog
-    const transactionForSplit = {
-      id: expense.id,
-      description: expense.category,
-      amount: expense.amount,
-      date: expense.date,
+    const parts = monthString.split("-")
+    if (parts.length !== 2) {
+      return "Unknown Month"
     }
 
-    setSplittingTransaction(transactionForSplit as any)
-    setShowSplitDialog(true)
+    const [year, month] = parts
+    const date = new Date(Number.parseInt(year), Number.parseInt(month) - 1)
+    return date.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+  }
+
+  const loadTransactions = async () => {
+    setLoading(true)
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+
+      if (userError || !user) {
+        toast.error("Please log in to continue")
+        return
+      }
+
+      const [year, month] = selectedMonth.split("-")
+      const startDate = `${year}-${month.padStart(2, "0")}-01`
+      const endDate = `${year}-${month.padStart(2, "0")}-31`
+
+      const { data, error } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("user_id", user.id)
+        .gte("date", startDate)
+        .lte("date", endDate)
+        .order("date", { ascending: false })
+
+      if (error) {
+        console.error("Error loading transactions:", error)
+        toast.error("Failed to load transactions")
+        return
+      }
+
+      setTransactions(data || [])
+    } catch (error) {
+      console.error("Error loading transactions:", error)
+      toast.error("Failed to load transactions")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const filterTransactions = () => {
+    let filtered = transactions
+
+    if (searchTerm) {
+      filtered = filtered.filter(
+        (transaction) =>
+          transaction.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          transaction.category.toLowerCase().includes(searchTerm.toLowerCase()),
+      )
+    }
+
+    if (selectedCategory !== "all") {
+      filtered = filtered.filter((transaction) => transaction.category === selectedCategory)
+    }
+
+    if (selectedType !== "all") {
+      filtered = filtered.filter((transaction) => transaction.type === selectedType)
+    }
+
+    setFilteredTransactions(filtered)
+  }
+
+  const getUniqueCategories = () => {
+    const categories = [...new Set(transactions.map((t) => t.category))]
+    return categories.sort()
+  }
+
+  const handleSplitTransaction = (transaction: Transaction) => {
+    if (transaction.type === "expense") {
+      setSelectedTransaction(transaction)
+      setSplitDialogOpen(true)
+    } else {
+      toast.error("Only expense transactions can be split")
+    }
   }
 
   const handleSplitCreated = () => {
-    setShowSplitDialog(false)
-    setSplittingTransaction(null)
+    toast.success("Split created successfully!")
+    setSplitDialogOpen(false)
+    setSelectedTransaction(null)
   }
+
+  const incomeTransactions = filteredTransactions.filter((t) => t.type === "income")
+  const expenseTransactions = filteredTransactions.filter((t) => t.type === "expense")
+
+  const totalIncome = incomeTransactions.reduce((sum, t) => sum + t.amount, 0)
+  const totalExpenses = expenseTransactions.reduce((sum, t) => sum + t.amount, 0)
 
   return (
     <>
-      <Sheet open={isOpen} onOpenChange={onClose}>
-        <SheetContent side="bottom" className="h-[85vh] flex flex-col p-3 sm:p-6">
-          <SheetHeader className="pb-2">
-            <SheetTitle className="text-lg">All Transactions for {month}</SheetTitle>
-            <SheetDescription className="text-sm">
-              A complete list of your activity. Swipe left on an item to edit or delete.
-            </SheetDescription>
-          </SheetHeader>
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+          <DialogHeader className="p-6 pb-0">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-xl font-semibold">
+                All Transactions - {getMonthName(selectedMonth)}
+              </DialogTitle>
+              <Button variant="ghost" size="icon" onClick={onClose}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </DialogHeader>
 
-          <div className="flex flex-col gap-2 mb-3">
-            <div className="flex gap-2">
-              <Select value={accountFilter} onValueChange={setAccountFilter}>
-                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
-                  <SelectValue placeholder="Filter by account..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Accounts</SelectItem>
-                  {accountOptions.map((acc) => (
-                    <SelectItem key={acc} value={acc}>
-                      {acc}
-                    </SelectItem>
+          <div className="p-6 pt-4">
+            {/* Search and Filters */}
+            <div className="flex flex-col sm:flex-row gap-4 mb-6">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search transactions..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <div className="flex gap-2">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="px-3 py-2 border rounded-md text-sm"
+                >
+                  <option value="all">All Categories</option>
+                  {getUniqueCategories().map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
                   ))}
-                </SelectContent>
-              </Select>
-              <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
-                  <SelectValue placeholder="Filter by type..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="debit">Debit</SelectItem>
-                  <SelectItem value="credit">Credit</SelectItem>
-                </SelectContent>
-              </Select>
+                </select>
+                <select
+                  value={selectedType}
+                  onChange={(e) => setSelectedType(e.target.value as "all" | "income" | "expense")}
+                  className="px-3 py-2 border rounded-md text-sm"
+                >
+                  <option value="all">All Types</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                </select>
+              </div>
             </div>
-            <Button
-              variant="ghost"
-              onClick={clearFilters}
-              className="flex items-center justify-center gap-1 bg-gray-800/30 hover:bg-gray-800/50 border border-gray-700/50 transition-colors w-full py-2"
-            >
-              <X className="h-4 w-4" /> Clear Filters
-            </Button>
-          </div>
 
-          <ScrollArea className="flex-1 -mx-1">
-            <div className="space-y-2 px-1">
-              {filteredExpenses.length > 0 ? (
-                filteredExpenses.map((expense) => (
-                  <SwipeableTransactionItem
-                    key={expense.id}
-                    transaction={expense}
-                    onEdit={handleEdit}
-                    onDelete={onDeleteTransaction}
-                    onSplit={handleSplitTransaction}
-                  />
-                ))
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>No transactions match your filters.</p>
-                </div>
-              )}
+            {/* Summary */}
+            <div className="grid grid-cols-3 gap-4 mb-6">
+              <div className="text-center p-4 bg-green-50 rounded-lg">
+                <p className="text-sm text-green-600 font-medium">Total Income</p>
+                <p className="text-lg font-bold text-green-700">₹{totalIncome.toFixed(2)}</p>
+              </div>
+              <div className="text-center p-4 bg-red-50 rounded-lg">
+                <p className="text-sm text-red-600 font-medium">Total Expenses</p>
+                <p className="text-lg font-bold text-red-700">₹{totalExpenses.toFixed(2)}</p>
+              </div>
+              <div className="text-center p-4 bg-blue-50 rounded-lg">
+                <p className="text-sm text-blue-600 font-medium">Net Amount</p>
+                <p
+                  className={`text-lg font-bold ${totalIncome - totalExpenses >= 0 ? "text-green-700" : "text-red-700"}`}
+                >
+                  ₹{(totalIncome - totalExpenses).toFixed(2)}
+                </p>
+              </div>
             </div>
-          </ScrollArea>
 
-          <div className="pt-3 border-t border-gray-800">
-            <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsAddDialogOpen(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
-            </Button>
+            {/* Transactions */}
+            <Tabs defaultValue="all" className="w-full">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="all">All ({filteredTransactions.length})</TabsTrigger>
+                <TabsTrigger value="income">Income ({incomeTransactions.length})</TabsTrigger>
+                <TabsTrigger value="expense">Expenses ({expenseTransactions.length})</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="all" className="mt-4">
+                <ScrollArea className="h-[400px]">
+                  <div className="space-y-2">
+                    {loading ? (
+                      <div className="text-center py-8">
+                        <p className="text-muted-foreground">Loading transactions...</p>
+                      </div>
+                    ) : filteredTransactions.length === 0 ? (
+                      <div className="text-center py-8">
+                        <p className="text-muted-foreground">No transactions found</p>
+                      </div>
+                    ) : (
+                      filteredTransactions.map((transaction) => (
+                        <div
+                          key={transaction.id}
+                          className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
+                        >
+                          <SwipeableTransactionItem
+                            transaction={transaction}
+                            onUpdate={onTransactionUpdate}
+                            onDelete={onTransactionUpdate}
+                          />
+                          {transaction.type === "expense" && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleSplitTransaction(transaction)}
+                              className="ml-2"
+                            >
+                              <Share className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </TabsContent>
+
+              <TabsContent value="income" className="mt-4">
+                <ScrollArea className="h-[400px]">
+                  <div className="space-y-2">
+                    {incomeTransactions.length === 0 ? (
+                      <div className="text-center py-8">
+                        <p className="text-muted-foreground">No income transactions found</p>
+                      </div>
+                    ) : (
+                      incomeTransactions.map((transaction) => (
+                        <SwipeableTransactionItem
+                          key={transaction.id}
+                          transaction={transaction}
+                          onUpdate={onTransactionUpdate}
+                          onDelete={onTransactionUpdate}
+                        />
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </TabsContent>
+
+              <TabsContent value="expense" className="mt-4">
+                <ScrollArea className="h-[400px]">
+                  <div className="space-y-2">
+                    {expenseTransactions.length === 0 ? (
+                      <div className="text-center py-8">
+                        <p className="text-muted-foreground">No expense transactions found</p>
+                      </div>
+                    ) : (
+                      expenseTransactions.map((transaction) => (
+                        <div
+                          key={transaction.id}
+                          className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
+                        >
+                          <SwipeableTransactionItem
+                            transaction={transaction}
+                            onUpdate={onTransactionUpdate}
+                            onDelete={onTransactionUpdate}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleSplitTransaction(transaction)}
+                            className="ml-2"
+                          >
+                            <Share className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </TabsContent>
+            </Tabs>
           </div>
-        </SheetContent>
-      </Sheet>
-
-      <AddTransactionDialog
-        isOpen={isAddDialogOpen}
-        onClose={() => setIsAddDialogOpen(false)}
-        onSave={onAddTransaction}
-        userId={userId}
-      />
-
-      <EditTransactionDialog
-        isOpen={!!editingTransaction}
-        onClose={() => setEditingTransaction(null)}
-        transaction={editingTransaction}
-        onSave={onEditTransaction}
-      />
+        </DialogContent>
+      </Dialog>
 
       <SplitExpenseDialog
-        isOpen={showSplitDialog}
+        isOpen={splitDialogOpen}
         onClose={() => {
-          setShowSplitDialog(false)
-          setSplittingTransaction(null)
+          setSplitDialogOpen(false)
+          setSelectedTransaction(null)
         }}
         onCreated={handleSplitCreated}
-        transaction={splittingTransaction}
+        transaction={selectedTransaction}
         selectedGroupId={null}
       />
     </>

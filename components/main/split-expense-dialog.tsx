@@ -8,56 +8,50 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Calendar } from "@/components/ui/calendar"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { CalendarIcon, X } from "lucide-react"
-import { format } from "date-fns"
-import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
+import { Users, Calendar, Loader2 } from "lucide-react"
 import { GroupSelectionDialog } from "./group-selection-dialog"
 
-interface Group {
+interface Transaction {
   id: string
-  name: string
-  description: string | null
-  created_by: string
-  created_at: string
+  description: string
+  amount: number
+  date: string
 }
 
 interface GroupMember {
-  id: string
-  group_id: string
   user_id: string
-  is_admin: boolean
-  joined_at: string
-  user_profiles: {
-    full_name: string
-    email: string
-  }
+  user_name: string
+  mobile_number: string
 }
 
 interface Participant {
-  id: string
-  name: string
-  email: string
-  selected: boolean
+  userId: string
+  userName: string
   amount: number
   percentage: number
   shares: number
+  isSelected: boolean
+}
+
+interface GroupExpense {
+  id: string
+  description: string
+  total_amount: number
+  paid_by: string
+  paid_by_name: string
+  expense_date: string
+  original_expense_id: string | null
 }
 
 interface SplitExpenseDialogProps {
   isOpen: boolean
   onClose: () => void
   onCreated: () => void
-  transaction?: {
-    id: string
-    description: string
-    amount: number
-    date: string
-  } | null
-  selectedGroupId?: string | null
+  transaction: Transaction | null
+  selectedGroupId: string | null
+  editingExpense?: GroupExpense | null
 }
 
 export function SplitExpenseDialog({
@@ -66,403 +60,491 @@ export function SplitExpenseDialog({
   onCreated,
   transaction,
   selectedGroupId,
+  editingExpense = null,
 }: SplitExpenseDialogProps) {
   const [description, setDescription] = useState("")
   const [amount, setAmount] = useState("")
-  const [date, setDate] = useState<Date>(new Date())
-  const [paidBy, setPaidBy] = useState("")
-  const [splitMethod, setSplitMethod] = useState<"equal" | "amounts" | "percent" | "shares">("equal")
+  const [date, setDate] = useState("")
+  const [selectedGroup, setSelectedGroup] = useState<string>("")
+  const [paidBy, setPaidBy] = useState<string>("")
+  const [splitMethod, setSplitMethod] = useState<"equal" | "amount" | "percent" | "shares">("amount")
   const [participants, setParticipants] = useState<Participant[]>([])
-  const [groups, setGroups] = useState<Group[]>([])
-  const [currentGroupId, setCurrentGroupId] = useState<string | null>(selectedGroupId || null)
-  const [showGroupSelection, setShowGroupSelection] = useState(false)
+  const [groupMembers, setGroupMembers] = useState<GroupMember[]>([])
   const [loading, setLoading] = useState(false)
+  const [showGroupSelection, setShowGroupSelection] = useState(false)
+  const [currentUser, setCurrentUser] = useState<any>(null)
 
   const supabase = createClient()
 
-  // Initialize form with transaction data if provided
-  useEffect(() => {
-    if (transaction) {
-      setDescription(transaction.description || "")
-      setAmount(transaction.amount?.toString() || "")
-
-      // Format date properly
-      if (transaction.date) {
-        const transactionDate = new Date(transaction.date)
-        if (!isNaN(transactionDate.getTime())) {
-          setDate(transactionDate)
-        }
-      }
-    } else {
-      setDescription("")
-      setAmount("")
-      setDate(new Date())
-    }
-  }, [transaction])
-
-  // Load user's groups
   useEffect(() => {
     if (isOpen) {
-      loadGroups()
-    }
-  }, [isOpen])
+      loadCurrentUser()
+      if (transaction) {
+        setDescription(transaction.description || "")
+        setAmount(transaction.amount.toString() || "")
+        // Format the date properly for the date input
+        const transactionDate = new Date(transaction.date)
+        const formattedDate = transactionDate.toISOString().split("T")[0]
+        setDate(formattedDate || "")
+      } else if (editingExpense) {
+        // When editing, always use amount method and load actual amounts
+        setDescription(editingExpense.description || "")
+        setAmount(editingExpense.total_amount.toString() || "")
+        setDate(editingExpense.expense_date || "")
+        setPaidBy(editingExpense.paid_by || "")
+        setSplitMethod("amount") // Always show amounts when editing
+        loadEditingExpenseData()
+      } else {
+        // Reset for new expense
+        setDescription("")
+        setAmount("")
+        setDate(new Date().toISOString().split("T")[0])
+        setSplitMethod("amount")
+      }
 
-  // Load group members when group is selected
-  useEffect(() => {
-    if (currentGroupId) {
-      loadGroupMembers()
+      if (selectedGroupId) {
+        setSelectedGroup(selectedGroupId)
+        loadGroupMembers(selectedGroupId)
+      }
     }
-  }, [currentGroupId])
+  }, [isOpen, transaction, editingExpense, selectedGroupId])
 
-  const loadGroups = async () => {
+  const loadCurrentUser = async () => {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
+
+    if (userError || !user) {
+      toast.error("Please log in to continue")
+      return
+    }
+
+    // Get user profile
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("full_name")
+      .eq("user_id", user.id)
+      .single()
+
+    if (profileError || !profile) {
+      toast.error("Failed to load user profile")
+      return
+    }
+
+    setCurrentUser({ id: user.id, name: profile.full_name })
+    setPaidBy(user.id)
+  }
+
+  const loadEditingExpenseData = async () => {
+    if (!editingExpense?.original_expense_id) return
+
     try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
+      // Load participants using original_expense_id
+      const { data: participantData, error: participantError } = await supabase
+        .from("split_expense_participants")
+        .select("user_id, user_name, amount_owed")
+        .eq("split_expense_id", editingExpense.original_expense_id)
 
-      if (userError || !user) {
-        toast.error("Please log in to continue")
+      if (participantError) {
+        console.error("Error loading participants:", participantError)
         return
       }
 
-      const { data: groupsData, error } = await supabase
-        .from("split_group_members")
-        .select(`
-          split_groups (
-            id,
-            name,
-            description,
-            created_by,
-            created_at
-          )
-        `)
-        .eq("user_id", user.id)
+      // Convert to participant format with actual amounts
+      const loadedParticipants: Participant[] =
+        participantData?.map((p) => ({
+          userId: p.user_id,
+          userName: p.user_name,
+          amount: p.amount_owed, // Use actual amount from database
+          percentage: 0,
+          shares: 1,
+          isSelected: true,
+        })) || []
 
-      if (error) {
-        console.error("Error loading groups:", error)
-        toast.error("Failed to load groups")
-        return
-      }
-
-      const userGroups = groupsData?.map((item: any) => item.split_groups).filter(Boolean) || []
-      setGroups(userGroups)
-
-      // If no group is selected and user has groups, show group selection
-      if (!currentGroupId && userGroups.length > 0) {
-        setShowGroupSelection(true)
-      }
+      setParticipants(loadedParticipants)
     } catch (error) {
-      console.error("Error loading groups:", error)
-      toast.error("Failed to load groups")
+      console.error("Error loading editing expense data:", error)
     }
   }
 
-  const loadGroupMembers = async () => {
-    if (!currentGroupId) return
-
+  const loadGroupMembers = async (groupId: string) => {
     try {
-      const { data: membersData, error } = await supabase
+      // First get the group members with their user IDs
+      const { data: members, error: membersError } = await supabase
         .from("split_group_members")
-        .select(`
-          id,
-          user_id,
-          is_admin,
-          user_profiles (
-            full_name,
-            email
-          )
-        `)
-        .eq("group_id", currentGroupId)
+        .select("user_id, mobile_number")
+        .eq("group_id", groupId)
 
-      if (error) {
-        console.error("Error loading group members:", error)
+      if (membersError) {
+        console.error("Error loading group members:", membersError)
         toast.error("Failed to load group members")
         return
       }
 
-      const memberParticipants: Participant[] =
-        membersData?.map((member: any) => ({
-          id: member.user_id,
-          name: member.user_profiles?.full_name || "Unknown User",
-          email: member.user_profiles?.email || "",
-          selected: true,
+      if (!members || members.length === 0) {
+        setGroupMembers([])
+        setParticipants([])
+        return
+      }
+
+      // Then get the user profiles for these members
+      const userIds = members.map((m) => m.user_id)
+      const { data: profiles, error: profilesError } = await supabase
+        .from("user_profiles")
+        .select("user_id, full_name")
+        .in("user_id", userIds)
+
+      if (profilesError) {
+        console.error("Error loading user profiles:", profilesError)
+        toast.error("Failed to load user profiles")
+        return
+      }
+
+      // Combine the data
+      const combinedMembers: GroupMember[] = members
+        .map((member) => {
+          const profile = profiles?.find((p) => p.user_id === member.user_id)
+          return {
+            user_id: member.user_id,
+            user_name: profile?.full_name || "Unknown User",
+            mobile_number: member.mobile_number || "",
+          }
+        })
+        .sort((a, b) => a.user_name.localeCompare(b.user_name))
+
+      setGroupMembers(combinedMembers)
+
+      // Initialize participants if not editing
+      if (!editingExpense) {
+        const initialParticipants: Participant[] = combinedMembers.map((member) => ({
+          userId: member.user_id,
+          userName: member.user_name,
           amount: 0,
           percentage: 0,
           shares: 1,
-        })) || []
-
-      setParticipants(memberParticipants)
-
-      // Set the first member as paid by default
-      if (memberParticipants.length > 0) {
-        setPaidBy(memberParticipants[0].id)
+          isSelected: false,
+        }))
+        setParticipants(initialParticipants)
       }
-
-      // Calculate initial split
-      calculateEqualSplit(memberParticipants)
     } catch (error) {
       console.error("Error loading group members:", error)
       toast.error("Failed to load group members")
     }
   }
 
-  const calculateEqualSplit = (participantsList: Participant[] = participants) => {
-    const totalAmount = Number.parseFloat(amount) || 0
-    const selectedParticipants = participantsList.filter((p) => p.selected)
-    const splitAmount = selectedParticipants.length > 0 ? totalAmount / selectedParticipants.length : 0
-
-    const updatedParticipants = participantsList.map((participant) => ({
-      ...participant,
-      amount: participant.selected ? splitAmount : 0,
-      percentage: participant.selected ? 100 / selectedParticipants.length : 0,
-      shares: participant.selected ? 1 : 0,
-    }))
-
-    setParticipants(updatedParticipants)
+  const handleGroupSelect = (groupId: string) => {
+    setSelectedGroup(groupId)
+    setShowGroupSelection(false)
+    loadGroupMembers(groupId)
   }
 
-  const handleParticipantToggle = (participantId: string, checked: boolean) => {
-    const updatedParticipants = participants.map((p) => (p.id === participantId ? { ...p, selected: checked } : p))
-    setParticipants(updatedParticipants)
+  const handleParticipantToggle = (userId: string) => {
+    setParticipants((prev) => {
+      const updated = prev.map((p) => (p.userId === userId ? { ...p, isSelected: !p.isSelected } : p))
 
-    // Recalculate split based on current method
-    if (splitMethod === "equal") {
-      calculateEqualSplit(updatedParticipants)
-    } else if (splitMethod === "percent") {
-      calculatePercentSplit(updatedParticipants)
-    } else if (splitMethod === "shares") {
-      calculateSharesSplit(updatedParticipants)
-    }
+      // Recalculate amounts based on current method
+      if (splitMethod === "equal") {
+        const selectedCount = updated.filter((p) => p.isSelected).length
+        const amountPerPerson = selectedCount > 0 ? Number.parseFloat(amount || "0") / selectedCount : 0
+
+        return updated.map((p) => ({
+          ...p,
+          amount: p.isSelected ? amountPerPerson : 0,
+        }))
+      } else if (splitMethod === "percent") {
+        const selectedCount = updated.filter((p) => p.isSelected).length
+        const percentPerPerson = selectedCount > 0 ? 100 / selectedCount : 0
+
+        return updated.map((p) => ({
+          ...p,
+          percentage: p.isSelected ? percentPerPerson : 0,
+          amount: p.isSelected ? (Number.parseFloat(amount || "0") * percentPerPerson) / 100 : 0,
+        }))
+      } else if (splitMethod === "shares") {
+        const selectedParticipants = updated.filter((p) => p.isSelected)
+        const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
+        const totalAmount = Number.parseFloat(amount || "0")
+
+        return updated.map((p) => ({
+          ...p,
+          amount: p.isSelected && totalShares > 0 ? (totalAmount * p.shares) / totalShares : 0,
+        }))
+      }
+
+      return updated
+    })
   }
 
-  const handleAmountChange = (participantId: string, newAmount: string) => {
-    const updatedParticipants = participants.map((p) =>
-      p.id === participantId ? { ...p, amount: Number.parseFloat(newAmount) || 0 } : p,
+  const handleAmountChange = (userId: string, newAmount: string) => {
+    const numAmount = Number.parseFloat(newAmount) || 0
+    setParticipants((prev) =>
+      prev.map((p) => (p.userId === userId ? { ...p, amount: numAmount, isSelected: numAmount > 0 } : p)),
     )
-    setParticipants(updatedParticipants)
   }
 
-  const handlePercentChange = (participantId: string, newPercent: string) => {
-    const percentage = Number.parseFloat(newPercent) || 0
-    const totalAmount = Number.parseFloat(amount) || 0
-    const calculatedAmount = (totalAmount * percentage) / 100
+  const handlePercentChange = (userId: string, newPercent: string) => {
+    const percent = Number.parseFloat(newPercent) || 0
+    const totalAmount = Number.parseFloat(amount || "0")
+    const calculatedAmount = (percent / 100) * totalAmount
 
-    const updatedParticipants = participants.map((p) =>
-      p.id === participantId ? { ...p, percentage, amount: calculatedAmount } : p,
+    setParticipants((prev) =>
+      prev.map((p) =>
+        p.userId === userId ? { ...p, percentage: percent, amount: calculatedAmount, isSelected: percent > 0 } : p,
+      ),
     )
-    setParticipants(updatedParticipants)
   }
 
-  const handleSharesChange = (participantId: string, newShares: string) => {
+  const handleSharesChange = (userId: string, newShares: string) => {
+    // Only unselect if the value is explicitly 0, not empty string
     const shares = newShares === "" ? 1 : Number.parseInt(newShares) || 0
-
-    // Only unselect if shares is explicitly 0
     const shouldBeSelected = shares > 0
 
-    const updatedParticipants = participants.map((p) =>
-      p.id === participantId ? { ...p, shares, selected: shouldBeSelected } : p,
-    )
+    setParticipants((prev) => {
+      const updated = prev.map((p) =>
+        p.userId === userId ? { ...p, shares: shares, isSelected: shouldBeSelected } : p,
+      )
 
-    setParticipants(updatedParticipants)
-    calculateSharesSplit(updatedParticipants)
+      // Recalculate amounts based on new shares
+      const selectedParticipants = updated.filter((p) => p.isSelected)
+      const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
+      const totalAmount = Number.parseFloat(amount || "0")
+
+      return updated.map((p) => ({
+        ...p,
+        amount: p.isSelected && totalShares > 0 ? (totalAmount * p.shares) / totalShares : 0,
+      }))
+    })
   }
 
-  const calculatePercentSplit = (participantsList: Participant[] = participants) => {
-    const totalAmount = Number.parseFloat(amount) || 0
-    const selectedParticipants = participantsList.filter((p) => p.selected)
-    const equalPercent = selectedParticipants.length > 0 ? 100 / selectedParticipants.length : 0
-
-    const updatedParticipants = participantsList.map((participant) => ({
-      ...participant,
-      percentage: participant.selected ? equalPercent : 0,
-      amount: participant.selected ? (totalAmount * equalPercent) / 100 : 0,
-    }))
-
-    setParticipants(updatedParticipants)
-  }
-
-  const calculateSharesSplit = (participantsList: Participant[] = participants) => {
-    const totalAmount = Number.parseFloat(amount) || 0
-    const selectedParticipants = participantsList.filter((p) => p.selected)
-    const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
-
-    const updatedParticipants = participantsList.map((participant) => ({
-      ...participant,
-      amount: participant.selected && totalShares > 0 ? (totalAmount * participant.shares) / totalShares : 0,
-    }))
-
-    setParticipants(updatedParticipants)
-  }
-
-  const handleSplitMethodChange = (method: "equal" | "amounts" | "percent" | "shares") => {
+  const handleSplitMethodChange = (method: "equal" | "amount" | "percent" | "shares") => {
     setSplitMethod(method)
 
     if (method === "equal") {
-      calculateEqualSplit()
+      const selectedParticipants = participants.filter((p) => p.isSelected)
+      const amountPerPerson =
+        selectedParticipants.length > 0 ? Number.parseFloat(amount || "0") / selectedParticipants.length : 0
+
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          amount: p.isSelected ? amountPerPerson : 0,
+        })),
+      )
+    } else if (method === "amount") {
+      // Keep current amounts but ensure selection state matches
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          isSelected: p.amount > 0,
+        })),
+      )
     } else if (method === "percent") {
-      calculatePercentSplit()
+      // Set equal percentages for selected participants
+      const selectedParticipants = participants.filter((p) => p.isSelected)
+      const percentPerPerson = selectedParticipants.length > 0 ? 100 / selectedParticipants.length : 0
+      const totalAmount = Number.parseFloat(amount || "0")
+
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          percentage: p.isSelected ? percentPerPerson : 0,
+          amount: p.isSelected ? (totalAmount * percentPerPerson) / 100 : 0,
+        })),
+      )
     } else if (method === "shares") {
-      calculateSharesSplit()
+      // Set 1 share for each selected participant
+      const selectedParticipants = participants.filter((p) => p.isSelected)
+      const totalShares = selectedParticipants.length
+      const totalAmount = Number.parseFloat(amount || "0")
+
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          shares: p.isSelected ? 1 : 0,
+          amount: p.isSelected && totalShares > 0 ? totalAmount / totalShares : 0,
+        })),
+      )
     }
-  }
-
-  const getTotalAmount = () => {
-    return participants.filter((p) => p.selected).reduce((sum, p) => sum + p.amount, 0)
-  }
-
-  const getTotalPercentage = () => {
-    return participants.filter((p) => p.selected).reduce((sum, p) => sum + p.percentage, 0)
-  }
-
-  const getTotalShares = () => {
-    return participants.filter((p) => p.selected).reduce((sum, p) => sum + p.shares, 0)
-  }
-
-  const getValidationMessage = () => {
-    const expenseAmount = Number.parseFloat(amount) || 0
-    const selectedParticipants = participants.filter((p) => p.selected)
-
-    if (selectedParticipants.length === 0) {
-      return "Please select at least one participant"
-    }
-
-    if (splitMethod === "percent") {
-      const totalPercent = getTotalPercentage()
-      if (Math.abs(totalPercent - 100) > 0.01) {
-        return `Total percentage must equal 100% (currently ${totalPercent.toFixed(1)}%)`
-      }
-    } else if (splitMethod === "shares") {
-      const totalShares = getTotalShares()
-      if (totalShares === 0) {
-        return "Total shares must be greater than 0"
-      }
-    } else if (splitMethod === "amounts") {
-      const totalAmount = getTotalAmount()
-      if (Math.abs(totalAmount - expenseAmount) > 0.01) {
-        return `Total amounts must equal expense amount (₹${totalAmount.toFixed(2)} vs ₹${expenseAmount.toFixed(2)})`
-      }
-    }
-
-    return null
-  }
-
-  const isValid = () => {
-    return (
-      description.trim() &&
-      amount &&
-      Number.parseFloat(amount) > 0 &&
-      paidBy &&
-      currentGroupId &&
-      !getValidationMessage()
-    )
   }
 
   const handleSubmit = async () => {
-    if (!isValid()) return
+    if (!description.trim() || !amount || !selectedGroup || !paidBy) {
+      toast.error("Please fill in all required fields")
+      return
+    }
 
-    setLoading(true)
-    try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
+    const selectedParticipants = participants.filter((p) => p.isSelected && p.amount > 0)
+    if (selectedParticipants.length === 0) {
+      toast.error("Please select at least one participant")
+      return
+    }
 
-      if (userError || !user) {
-        toast.error("Please log in to continue")
+    // Validate based on split method
+    if (splitMethod === "percent") {
+      const totalPercentage = selectedParticipants.reduce((sum, p) => sum + p.percentage, 0)
+      if (Math.abs(totalPercentage - 100) > 0.01) {
+        toast.error("Total percentage must equal 100%")
         return
       }
+    } else if (splitMethod === "shares") {
+      const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
+      if (totalShares === 0) {
+        toast.error("Total shares must be greater than 0")
+        return
+      }
+    } else {
+      // For amount and equal methods, validate total amounts
+      const totalParticipantAmount = selectedParticipants.reduce((sum, p) => sum + p.amount, 0)
+      const expenseAmount = Number.parseFloat(amount)
 
-      const selectedParticipants = participants.filter((p) => p.selected)
+      if (Math.abs(totalParticipantAmount - expenseAmount) > 0.01) {
+        toast.error("Participant amounts must equal the total expense amount")
+        return
+      }
+    }
 
-      const splitData = {
-        group_id: currentGroupId,
+    setLoading(true)
+
+    try {
+      const paidByMember = groupMembers.find((m) => m.user_id === paidBy)
+
+      const requestBody = {
         description: description.trim(),
-        amount: Number.parseFloat(amount),
-        paid_by: paidBy,
-        date: format(date, "yyyy-MM-dd"),
-        split_method: splitMethod,
+        totalAmount: Number.parseFloat(amount),
+        groupId: selectedGroup,
+        paidBy,
+        paidByName: paidByMember?.user_name || currentUser?.name || "",
+        expenseDate: date,
         participants: selectedParticipants.map((p) => ({
-          user_id: p.id,
+          userId: p.userId,
+          userName: p.userName,
           amount: p.amount,
-          percentage: splitMethod === "percent" ? p.percentage : null,
-          shares: splitMethod === "shares" ? p.shares : null,
         })),
-        original_expense_id: transaction?.id || null,
+        originalExpenseId: transaction?.id || null, // Use transaction ID if splitting existing expense
       }
 
-      const response = await fetch("/api/split/create-split", {
-        method: "POST",
+      const endpoint = editingExpense ? "/api/split/update-split" : "/api/split/create-split"
+      const method = "POST"
+
+      if (editingExpense) {
+        requestBody.expenseId = editingExpense.id
+      }
+
+      const response = await fetch(endpoint, {
+        method,
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(splitData),
+        body: JSON.stringify(requestBody),
       })
 
+      const result = await response.json()
+
       if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || "Failed to create split")
+        throw new Error(result.error || "Failed to save split")
       }
 
-      toast.success("Split created successfully!")
+      toast.success(editingExpense ? "Split updated successfully" : "Split created successfully")
       onCreated()
-      onClose()
+      handleClose()
     } catch (error) {
       console.error("Error saving split:", error)
-      toast.error(`Error saving split: ${error instanceof Error ? error.message : "Unknown error"}`)
+      toast.error(error instanceof Error ? error.message : "Failed to save split")
     } finally {
       setLoading(false)
     }
   }
 
-  const handleGroupSelected = (groupId: string) => {
-    setCurrentGroupId(groupId)
-    setShowGroupSelection(false)
+  const handleClose = () => {
+    setDescription("")
+    setAmount("")
+    setDate("")
+    setSelectedGroup("")
+    setPaidBy("")
+    setSplitMethod("amount")
+    setParticipants([])
+    setGroupMembers([])
+    onClose()
   }
 
-  const selectedGroup = groups.find((g) => g.id === currentGroupId)
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
+  }
+
+  const getTotalAmount = () => {
+    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + p.amount, 0)
+  }
+
+  const getRemainingAmount = () => {
+    const total = Number.parseFloat(amount || "0")
+    const allocated = getTotalAmount()
+    return total - allocated
+  }
+
+  const getTotalPercentage = () => {
+    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + p.percentage, 0)
+  }
+
+  const getTotalShares = () => {
+    return participants.filter((p) => p.isSelected).reduce((sum, p) => sum + (p.shares || 0), 0)
+  }
+
+  const getValidationMessage = () => {
+    if (splitMethod === "percent") {
+      const totalPercentage = getTotalPercentage()
+      const remaining = 100 - totalPercentage
+      return {
+        isValid: Math.abs(remaining) < 0.01,
+        message: `Total: 100% | Allocated: ${totalPercentage.toFixed(1)}% | Remaining: ${remaining.toFixed(1)}%`,
+      }
+    } else if (splitMethod === "shares") {
+      const totalShares = getTotalShares()
+      return {
+        isValid: totalShares > 0,
+        message: `Total shares: ${totalShares}`,
+      }
+    } else {
+      const remaining = getRemainingAmount()
+      return {
+        isValid: Math.abs(remaining) < 0.01,
+        message: `Total: ₹${Number.parseFloat(amount || "0").toFixed(2)} | Allocated: ₹${getTotalAmount().toFixed(2)} | Remaining: ₹${remaining.toFixed(2)}`,
+      }
+    }
+  }
+
+  const validation = getValidationMessage()
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <Dialog open={isOpen} onOpenChange={handleClose}>
+        <DialogContent className="max-w-2xl mx-auto bg-background">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>Create Split</span>
-              <Button variant="ghost" size="icon" onClick={onClose}>
-                <X className="h-4 w-4" />
-              </Button>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-money-green-500" />
+              {editingExpense ? "Edit Split" : "Create Split"}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-6">
-            {/* Group Selection */}
-            {selectedGroup && (
-              <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
-                <div>
-                  <p className="font-medium">{selectedGroup.name}</p>
-                  <p className="text-sm text-muted-foreground">{selectedGroup.description}</p>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => setShowGroupSelection(true)}>
-                  Change Group
-                </Button>
-              </div>
-            )}
-
             {/* Basic Details */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
+              <div>
                 <Label htmlFor="description">Description</Label>
                 <Input
                   id="description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Enter expense description"
-                  className="[&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  style={{ MozAppearance: "textfield" }}
+                  className="border-money-green-200 focus:border-money-green-500"
                 />
               </div>
-              <div className="space-y-2">
+              <div>
                 <Label htmlFor="amount">Amount (₹)</Label>
                 <Input
                   id="amount"
@@ -470,40 +552,36 @@ export function SplitExpenseDialog({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="[&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{ MozAppearance: "textfield" }}
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Date</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {date ? format(date, "PPP") : <span>Pick a date</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar mode="single" selected={date} onSelect={(date) => date && setDate(date)} initialFocus />
-                  </PopoverContent>
-                </Popover>
+              <div>
+                <Label htmlFor="date">Date</Label>
+                <div className="relative">
+                  <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="date"
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="pl-10 border-money-green-200 focus:border-money-green-500"
+                  />
+                </div>
               </div>
-              <div className="space-y-2">
+              <div>
                 <Label htmlFor="paidBy">Paid by</Label>
                 <Select value={paidBy} onValueChange={setPaidBy}>
-                  <SelectTrigger>
+                  <SelectTrigger className="border-money-green-200 focus:border-money-green-500">
                     <SelectValue placeholder="Select who paid" />
                   </SelectTrigger>
                   <SelectContent>
-                    {participants.map((participant) => (
-                      <SelectItem key={participant.id} value={participant.id}>
-                        {participant.name}
+                    {groupMembers.map((member) => (
+                      <SelectItem key={member.user_id} value={member.user_id}>
+                        {member.user_name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -511,39 +589,66 @@ export function SplitExpenseDialog({
               </div>
             </div>
 
-            {/* Split Method */}
-            <div className="space-y-3">
-              <Label>Split method</Label>
-              <div className="flex gap-2">
+            {/* Group Selection */}
+            {!selectedGroupId && (
+              <div>
+                <Label>Group</Label>
                 <Button
-                  type="button"
+                  variant="outline"
+                  onClick={() => setShowGroupSelection(true)}
+                  className="w-full justify-start border-money-green-200 hover:bg-money-green-50"
+                >
+                  <Users className="h-4 w-4 mr-2" />
+                  {selectedGroup ? "Change Group" : "Select Group"}
+                </Button>
+              </div>
+            )}
+
+            {/* Split Method */}
+            <div>
+              <Label>Split method</Label>
+              <div className="flex gap-2 mt-2">
+                <Button
                   variant={splitMethod === "equal" ? "default" : "outline"}
                   onClick={() => handleSplitMethodChange("equal")}
-                  className="flex-1"
+                  className={
+                    splitMethod === "equal"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
                 >
                   Equal
                 </Button>
                 <Button
-                  type="button"
-                  variant={splitMethod === "amounts" ? "default" : "outline"}
-                  onClick={() => handleSplitMethodChange("amounts")}
-                  className="flex-1"
+                  variant={splitMethod === "amount" ? "default" : "outline"}
+                  onClick={() => handleSplitMethodChange("amount")}
+                  className={
+                    splitMethod === "amount"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
                 >
                   Amounts
                 </Button>
                 <Button
-                  type="button"
                   variant={splitMethod === "percent" ? "default" : "outline"}
                   onClick={() => handleSplitMethodChange("percent")}
-                  className="flex-1"
+                  className={
+                    splitMethod === "percent"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
                 >
                   Percent
                 </Button>
                 <Button
-                  type="button"
                   variant={splitMethod === "shares" ? "default" : "outline"}
                   onClick={() => handleSplitMethodChange("shares")}
-                  className="flex-1"
+                  className={
+                    splitMethod === "shares"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
                 >
                   Shares
                 </Button>
@@ -551,117 +656,101 @@ export function SplitExpenseDialog({
             </div>
 
             {/* Participants */}
-            <div className="space-y-3">
-              <Label>Split with</Label>
-              <div className="space-y-3">
-                {participants.map((participant) => (
-                  <div key={participant.id} className="flex items-center justify-between p-3 border rounded-lg">
-                    <div className="flex items-center space-x-3">
+            {groupMembers.length > 0 && (
+              <div>
+                <Label>Split with</Label>
+                <div className="space-y-3 mt-2 max-h-60 overflow-y-auto">
+                  {participants.map((participant) => (
+                    <div key={participant.userId} className="flex items-center gap-3 p-3 bg-muted/20 rounded-lg">
                       <Checkbox
-                        checked={participant.selected}
-                        onCheckedChange={(checked) => handleParticipantToggle(participant.id, !!checked)}
+                        checked={participant.isSelected}
+                        onCheckedChange={() => handleParticipantToggle(participant.userId)}
+                        className="border-money-green-500 data-[state=checked]:bg-money-green-500"
                       />
                       <Avatar className="h-8 w-8">
-                        <AvatarFallback className="text-xs">
-                          {participant.name
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .toUpperCase()}
+                        <AvatarFallback className="bg-money-green-100 text-money-green-600 text-xs">
+                          {getInitials(participant.userName)}
                         </AvatarFallback>
                       </Avatar>
-                      <div>
-                        <p className="font-medium text-sm">{participant.name}</p>
-                        <p className="text-xs text-muted-foreground">{participant.email}</p>
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{participant.userName}</p>
                       </div>
+                      {participant.isSelected && (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            value={
+                              splitMethod === "percent"
+                                ? (participant.percentage || 0).toFixed(1)
+                                : splitMethod === "shares"
+                                  ? participant.shares || 1
+                                  : (participant.amount || 0).toFixed(2)
+                            }
+                            onChange={(e) => {
+                              if (splitMethod === "percent") {
+                                handlePercentChange(participant.userId, e.target.value)
+                              } else if (splitMethod === "shares") {
+                                handleSharesChange(participant.userId, e.target.value)
+                              } else {
+                                handleAmountChange(participant.userId, e.target.value)
+                              }
+                            }}
+                            onFocus={(e) => {
+                              // Auto-select the text when input is focused
+                              e.target.select()
+                            }}
+                            className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            style={{ MozAppearance: "textfield" }}
+                            step={splitMethod === "percent" ? "0.1" : splitMethod === "shares" ? "1" : "0.01"}
+                            disabled={splitMethod === "equal"}
+                            min={splitMethod === "shares" ? "0" : "0"}
+                          />
+                          <span className="text-sm text-muted-foreground">
+                            {splitMethod === "percent" ? "%" : splitMethod === "shares" ? "shares" : "₹"}
+                          </span>
+                        </div>
+                      )}
                     </div>
-                    {participant.selected && (
-                      <div className="flex items-center space-x-2">
-                        {splitMethod === "amounts" && (
-                          <>
-                            <Input
-                              type="number"
-                              value={participant.amount.toFixed(2)}
-                              onChange={(e) => handleAmountChange(participant.id, e.target.value)}
-                              className="w-20 text-right [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                              style={{ MozAppearance: "textfield" }}
-                              onFocus={(e) => e.target.select()}
-                            />
-                            <span className="text-sm">₹</span>
-                          </>
-                        )}
-                        {splitMethod === "percent" && (
-                          <>
-                            <Input
-                              type="number"
-                              value={participant.percentage.toFixed(1)}
-                              onChange={(e) => handlePercentChange(participant.id, e.target.value)}
-                              className="w-20 text-right [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                              style={{ MozAppearance: "textfield" }}
-                              onFocus={(e) => e.target.select()}
-                            />
-                            <span className="text-sm">%</span>
-                          </>
-                        )}
-                        {splitMethod === "shares" && (
-                          <>
-                            <Input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={participant.shares}
-                              onChange={(e) => handleSharesChange(participant.id, e.target.value)}
-                              className="w-20 text-right [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                              style={{ MozAppearance: "textfield" }}
-                              onFocus={(e) => e.target.select()}
-                            />
-                            <span className="text-sm">shares</span>
-                          </>
-                        )}
-                        {splitMethod === "equal" && (
-                          <span className="text-sm font-medium">₹{participant.amount.toFixed(2)}</span>
-                        )}
-                      </div>
-                    )}
+                  ))}
+                </div>
+
+                {/* Summary */}
+                <div
+                  className={`mt-4 p-3 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
+                >
+                  <div className="flex justify-center text-sm">
+                    <span className={validation.isValid ? "text-money-green-600" : "text-red-600"}>
+                      {validation.message}
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Summary */}
-            <div className="p-3 bg-muted rounded-lg">
-              {splitMethod === "amounts" && (
-                <p className="text-sm">
-                  Total: ₹{Number.parseFloat(amount || "0").toFixed(2)} | Allocated: ₹{getTotalAmount().toFixed(2)} |
-                  Remaining: ₹{(Number.parseFloat(amount || "0") - getTotalAmount()).toFixed(2)}
-                </p>
-              )}
-              {splitMethod === "percent" && (
-                <p className="text-sm">
-                  Total: 100% | Allocated: {getTotalPercentage().toFixed(1)}% | Remaining:{" "}
-                  {(100 - getTotalPercentage()).toFixed(1)}%
-                </p>
-              )}
-              {splitMethod === "shares" && <p className="text-sm">Total shares: {getTotalShares()}</p>}
-              {splitMethod === "equal" && (
-                <p className="text-sm">Split equally among {participants.filter((p) => p.selected).length} people</p>
-              )}
-            </div>
-
-            {/* Validation Message */}
-            {getValidationMessage() && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                <p className="text-sm text-red-600">{getValidationMessage()}</p>
+                </div>
               </div>
             )}
 
             {/* Actions */}
-            <div className="flex gap-3">
-              <Button variant="outline" onClick={onClose} className="flex-1 bg-transparent">
+            <div className="flex gap-3 pt-4">
+              <Button
+                variant="outline"
+                onClick={handleClose}
+                className="flex-1 border-money-green-200 hover:bg-money-green-50 bg-transparent"
+              >
                 Cancel
               </Button>
-              <Button onClick={handleSubmit} disabled={!isValid() || loading} className="flex-1">
-                {loading ? "Creating..." : "Create Split"}
+              <Button
+                onClick={handleSubmit}
+                disabled={loading || !selectedGroup || !validation.isValid}
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    {editingExpense ? "Updating..." : "Creating..."}
+                  </>
+                ) : editingExpense ? (
+                  "Update Split"
+                ) : (
+                  "Create Split"
+                )}
               </Button>
             </div>
           </div>
@@ -671,8 +760,7 @@ export function SplitExpenseDialog({
       <GroupSelectionDialog
         isOpen={showGroupSelection}
         onClose={() => setShowGroupSelection(false)}
-        onGroupSelected={handleGroupSelected}
-        groups={groups}
+        onSelect={handleGroupSelect}
       />
     </>
   )
