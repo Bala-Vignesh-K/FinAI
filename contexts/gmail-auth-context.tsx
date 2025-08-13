@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
+import { getOAuthPlatform } from "@/lib/platform-config"
 
 interface GmailAuthContextType {
   isTokenInvalid: boolean
@@ -48,8 +49,14 @@ export const GmailAuthProvider = ({ children }: { children: ReactNode }) => {
   }, [supabase])
 
   const reconnectGmail = () => {
-    // On successful reconnection, Google redirects back, and we can re-check the status.
-    window.location.href = "/api/auth/google"
+    // Automatically detect platform and pass it to OAuth
+    const platform = getOAuthPlatform();
+    const oauthUrl = `/api/auth/google?platform=${platform}`;
+    
+    console.log(`Reconnecting Gmail for platform: ${platform}`);
+    
+    // Use Next.js router instead of window.location to stay within WebView
+    router.push(oauthUrl);
   }
 
   return (

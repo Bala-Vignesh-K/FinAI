@@ -4,9 +4,7 @@
 
 export const isCapacitor = (): boolean => {
   if (typeof window === 'undefined') return false;
-  const result = 'Capacitor' in window;
-  console.log('🔍 Platform Detection - isCapacitor:', result);
-  return result;
+  return 'Capacitor' in window;
 };
 
 export const isNativePlatform = (): boolean => {
@@ -15,42 +13,29 @@ export const isNativePlatform = (): boolean => {
   
   try {
     // @ts-ignore - Capacitor types
-    const result = window.Capacitor?.isNativePlatform() || false;
-    console.log('🔍 Platform Detection - isNativePlatform:', result);
-    return result;
+    return window.Capacitor?.isNativePlatform() || false;
   } catch {
-    console.log('🔍 Platform Detection - isNativePlatform: false (error)');
     return false;
   }
 };
 
 export const getPlatform = (): 'web' | 'android' | 'ios' => {
-  if (!isNativePlatform()) {
-    console.log('🔍 Platform Detection - Platform: web (not native)');
-    return 'web';
-  }
+  if (!isNativePlatform()) return 'web';
   
   try {
     // @ts-ignore - Capacitor types
     const platform = window.Capacitor?.getPlatform();
-    let result: 'web' | 'android' | 'ios' = 'web';
-    
-    if (platform === 'android') result = 'android';
-    else if (platform === 'ios') result = 'ios';
-    
-    console.log('🔍 Platform Detection - Platform:', result, '(Capacitor platform:', platform, ')');
-    return result;
+    if (platform === 'android') return 'android';
+    if (platform === 'ios') return 'ios';
+    return 'web';
   } catch {
-    console.log('🔍 Platform Detection - Platform: web (error getting platform)');
     return 'web';
   }
 };
 
 export const getCurrentOrigin = (): string => {
   if (typeof window === 'undefined') return '';
-  const result = window.location.origin;
-  console.log('🔍 Platform Detection - Current Origin:', result);
-  return result;
+  return window.location.origin;
 };
 
 /**
@@ -58,9 +43,7 @@ export const getCurrentOrigin = (): string => {
  * This is used to determine which OAuth flow to use
  */
 export const getOAuthPlatform = (): 'web' | 'android' | 'ios' => {
-  const result = getPlatform();
-  console.log('🔍 Platform Detection - OAuth Platform:', result);
-  return result;
+  return getPlatform();
 };
 
 /**
@@ -68,9 +51,7 @@ export const getOAuthPlatform = (): 'web' | 'android' | 'ios' => {
  */
 export const isMobileApp = (): boolean => {
   const platform = getPlatform();
-  const result = platform === 'android' || platform === 'ios';
-  console.log('🔍 Platform Detection - Is Mobile App:', result, '(platform:', platform, ')');
-  return result;
+  return platform === 'android' || platform === 'ios';
 };
 
 /**
@@ -78,40 +59,23 @@ export const isMobileApp = (): boolean => {
  */
 export const getOAuthRedirectUri = (): string => {
   const platform = getOAuthPlatform();
-  let result: string;
   
   if (platform === 'android') {
-    result = 'com.moneypal.app://oauth';
+    return 'com.moneypal.app://oauth';
   } else if (platform === 'ios') {
-    result = 'com.moneypal.app://oauth';
+    return 'com.moneypal.app://oauth';
   } else {
     // Web platform
     if (typeof window !== 'undefined') {
-      result = `${window.location.origin}/api/auth/google/callback`;
-    } else {
-      result = '/api/auth/google/callback';
+      return `${window.location.origin}/api/auth/google/callback`;
     }
+    return '/api/auth/google/callback';
   }
-  
-  console.log('🔍 Platform Detection - OAuth Redirect URI:', result, '(platform:', platform, ')');
-  return result;
 };
 
 /**
- * Get the appropriate Google OAuth client ID for the current platform
+ * Get the Google OAuth client ID (single ID for all platforms)
  */
 export const getGoogleOAuthClientId = (): string => {
-  const platform = getOAuthPlatform();
-  let result: string;
-  
-  if (platform === 'android') {
-    result = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_ANDROID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
-  } else if (platform === 'ios') {
-    result = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_IOS || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
-  } else {
-    result = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
-  }
-  
-  console.log('🔍 Platform Detection - Google OAuth Client ID:', result ? '✅ Set' : '❌ Missing', '(platform:', platform, ')');
-  return result;
+  return process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 };

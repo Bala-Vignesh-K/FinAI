@@ -7,7 +7,12 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const state = searchParams.get("state")
-  const platform = searchParams.get("platform")
+  
+  let platform = "web";
+  if (state) {
+    const stateParams = new URLSearchParams(state);
+    platform = stateParams.get("platform") || "web";
+  }
 
   console.log("Gmail OAuth callback received:", { code: !!code, error, platform })
 
@@ -24,14 +29,8 @@ export async function GET(request: NextRequest) {
   const supabase = createClient()
 
   try {
-    // Get Google OAuth credentials
-    const clientId =
-      platform === "android"
-        ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_ANDROID
-        : platform === "ios"
-          ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_IOS
-          : process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
-
+    // Get Google OAuth credentials - use single client ID
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET
 
     if (!clientId || !clientSecret) {
@@ -41,6 +40,9 @@ export async function GET(request: NextRequest) {
     console.log("Exchanging code for tokens...")
 
     // Exchange authorization code for tokens
+    // Use the same redirect_uri that was used in the initial OAuth request
+    const redirectUri = `${new URL(request.url).origin}/api/auth/google/callback`
+
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: {
@@ -51,10 +53,7 @@ export async function GET(request: NextRequest) {
         client_secret: clientSecret,
         code,
         grant_type: "authorization_code",
-        redirect_uri:
-          platform === "android" || platform === "ios"
-            ? "com.unmay.moneypal://oauth"
-            : `${new URL(request.url).origin}/api/auth/google/callback`,
+        redirect_uri: redirectUri,
       }),
     })
 
@@ -96,7 +95,7 @@ export async function GET(request: NextRequest) {
 
     if (userError || !user) {
       console.error("Failed to get current user:", userError)
-      return NextResponse.redirect(new URL("/onboarding/step-2?error=not_authenticated", request.url))
+      return NextResponse.redirect(new URL("/onboarding/step-3?error=not_authenticated", request.url))
     }
 
     // Calculate token expiration time (usually 1 hour from now)
@@ -114,7 +113,7 @@ export async function GET(request: NextRequest) {
         encryptedRefreshToken = encryptToken(tokens.refresh_token)
       }
       console.log("Token encryption successful")
-    } catch (encryptionError) {
+    } catch (encryptionError: any) {
       console.error("Token encryption failed:", encryptionError)
       throw new Error(`Token encryption failed: ${encryptionError.message}`)
     }
@@ -149,13 +148,27 @@ export async function GET(request: NextRequest) {
     console.log("Gmail credentials stored successfully for user:", user.id)
     console.log("Offline access granted:", !!tokens.refresh_token)
 
-    // Redirect with success
-    return NextResponse.redirect(new URL("/onboarding/step-3?success=connected", request.url))
+    // Now handle platform-specific redirects
+    if (platform === "android" || platform === "ios") {
+      // Mobile platform - redirect to mobile app via deep link
+      const mobileRedirectUrl = `com.moneypal.app://oauth-success?success=connected&email=${encodeURIComponent(userInfo.email)}`
+      return NextResponse.redirect(mobileRedirectUrl)
+    } else {
+      // Web platform - continue with normal flow
+      return NextResponse.redirect(new URL("/onboarding/step-3?success=connected", request.url))
+    }
   } catch (error: any) {
     console.error("OAuth callback error:", error)
     const errorMessage = error.message || "Unknown error occurred"
-    return NextResponse.redirect(
-      new URL(`/onboarding/step-3?error=connection_failed&message=${encodeURIComponent(errorMessage)}`, request.url),
-    )
+    
+    // Handle errors based on platform
+    if (platform === "android" || platform === "ios") {
+      const mobileErrorUrl = `com.moneypal.app://oauth-error?error=${encodeURIComponent(errorMessage)}`
+      return NextResponse.redirect(mobileErrorUrl)
+    } else {
+      return NextResponse.redirect(
+        new URL(`/onboarding/step-3?error=connection_failed&message=${encodeURIComponent(errorMessage)}`, request.url),
+      )
+    }
   }
 }

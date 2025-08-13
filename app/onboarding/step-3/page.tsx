@@ -8,7 +8,8 @@ import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { Mail, Shield, CheckCircle, Loader2, X } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { Browser } from "@capacitor/browser"
+import { isMobileApp, getPlatform } from "@/lib/platform-config"
+import { MobileOAuthHandler } from "@/components/main/mobile-oauth-handler"
 
 export default function GmailIntegrationPage() {
   const [isConnected, setIsConnected] = useState(false)
@@ -96,15 +97,27 @@ export default function GmailIntegrationPage() {
   }, [showPopup, countdown])
 
   const handleConnectGmail = async () => {
-    const isAndroid = /Android/i.test(navigator.userAgent) && window.location.protocol === "capacitor:"
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && window.location.protocol === "capacitor:"
+    // Use proper platform detection
+    if (isMobileApp()) {
+      // For mobile, the MobileOAuthHandler will handle this
+      return
+    }
 
-    let url = "/api/auth/google"
-    if (isAndroid) url += "?platform=android"
-    else if (isIOS) url += "?platform=ios"
+    // Web platform - direct redirect
+    const url = "/api/auth/google"
+    window.location.href = url
+  }
 
-    // opens OAuth in a Chrome Custom Tab / SFSafariViewController
-    await Browser.open({ url })
+  const handleOAuthSuccess = (email: string) => {
+    console.log("OAuth successful for email:", email)
+    setIsConnected(true)
+    setLoading(false)
+  }
+
+  const handleOAuthError = (errorMessage: string) => {
+    console.error("OAuth error:", errorMessage)
+    setError(errorMessage)
+    setLoading(false)
   }
 
   const handleContinue = () => {
@@ -191,13 +204,21 @@ export default function GmailIntegrationPage() {
                 </div>
               </div>
 
-              <Button
-                onClick={handleConnectGmail}
-                className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
-              >
-                <Mail className="mr-2 h-4 w-4" />
-                Connect Gmail Account
-              </Button>
+              {/* Use MobileOAuthHandler for mobile, regular button for web */}
+              {isMobileApp() ? (
+                <MobileOAuthHandler 
+                  onSuccess={handleOAuthSuccess}
+                  onError={handleOAuthError}
+                />
+              ) : (
+                <Button
+                  onClick={handleConnectGmail}
+                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  Connect Gmail Account
+                </Button>
+              )}
             </div>
           )}
 

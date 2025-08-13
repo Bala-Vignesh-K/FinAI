@@ -1,0 +1,193 @@
+"use client"
+
+import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Mail, ExternalLink, CheckCircle, XCircle } from 'lucide-react'
+import { isMobileApp, getPlatform } from '@/lib/platform-config'
+
+interface MobileOAuthHandlerProps {
+  onSuccess?: (email: string) => void
+  onError?: (error: string) => void
+}
+
+export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerProps) {
+  const [isLoading, setIsLoading] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [errorMessage, setErrorMessage] = useState('')
+
+  const handleOAuth = async () => {
+    if (!isMobileApp()) {
+      console.error('This component should only be used in mobile apps')
+      return
+    }
+
+    setIsLoading(true)
+    setStatus('loading')
+    setErrorMessage('')
+
+    try {
+      // Import Capacitor Browser dynamically
+      const { Browser } = await import('@capacitor/browser')
+      
+      // Get the current origin for the OAuth URL
+      const currentOrigin = window.location.origin
+      const platform = getPlatform()
+      
+      // Build OAuth URL with platform parameter
+      const oauthUrl = `${currentOrigin}/api/auth/google?platform=${platform}`
+      
+      console.log('Opening OAuth in system browser:', oauthUrl)
+      
+      // Open OAuth in system browser
+      await Browser.open({
+        url: oauthUrl,
+        windowName: '_self'
+      })
+
+      // Listen for deep link events when the browser closes
+      Browser.addListener('browserFinished', () => {
+        console.log('Browser closed, checking for deep link result...')
+        // The deep link should have been handled by the app's intent filters
+        // We'll check the result when the component re-mounts or via a callback
+      })
+
+    } catch (error: any) {
+      console.error('Failed to open OAuth:', error)
+      setStatus('error')
+      setErrorMessage(error.message || 'Failed to open OAuth')
+      onError?.(error.message || 'Failed to open OAuth')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  // Listen for deep link events
+  useEffect(() => {
+    if (!isMobileApp()) return
+
+    const handleDeepLink = (event: any) => {
+      console.log('Deep link received:', event)
+      
+      // Handle success deep link
+      if (event.url?.includes('oauth-success')) {
+        const url = new URL(event.url)
+        const success = url.searchParams.get('success')
+        const email = url.searchParams.get('email')
+        
+        if (success === 'connected' && email) {
+          setStatus('success')
+          onSuccess?.(email)
+        }
+      }
+      
+      // Handle error deep link
+      if (event.url?.includes('oauth-error')) {
+        const url = new URL(event.url)
+        const error = url.searchParams.get('error')
+        
+        if (error) {
+          setStatus('error')
+          setErrorMessage(decodeURIComponent(error))
+          onError?.(decodeURIComponent(error))
+        }
+      }
+    }
+
+    // Add event listener for deep links
+    window.addEventListener('deep-link', handleDeepLink)
+    
+    // Also check if we're returning from OAuth (URL might have parameters)
+    if (window.location.href.includes('oauth-success') || window.location.href.includes('oauth-error')) {
+      handleDeepLink({ url: window.location.href })
+    }
+
+    return () => {
+      window.removeEventListener('deep-link', handleDeepLink)
+    }
+  }, [onSuccess, onError])
+
+  if (!isMobileApp()) {
+    return null
+  }
+
+  return (
+    <Card className="w-full max-w-md mx-auto">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Mail className="h-5 w-5" />
+          Connect Gmail Account
+        </CardTitle>
+        <CardDescription>
+          Connect your Gmail account to automatically import financial emails
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {status === 'idle' && (
+          <Button 
+            onClick={handleOAuth} 
+            className="w-full"
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                Connecting...
+              </>
+            ) : (
+              <>
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Connect with Google
+              </>
+            )}
+          </Button>
+        )}
+
+        {status === 'loading' && (
+          <div className="text-center py-4">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-2" />
+            <p className="text-sm text-gray-600">
+              Opening Google OAuth in your browser...
+            </p>
+            <p className="text-xs text-gray-500 mt-1">
+              Complete the authentication and return to the app
+            </p>
+          </div>
+        )}
+
+        {status === 'success' && (
+          <div className="text-center py-4">
+            <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
+            <p className="text-sm text-green-600 font-medium">
+              Gmail connected successfully!
+            </p>
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="text-center py-4">
+            <XCircle className="h-8 w-8 text-red-500 mx-auto mb-2" />
+            <p className="text-sm text-red-600 font-medium">
+              Connection failed
+            </p>
+            <p className="text-xs text-red-500 mt-1">
+              {errorMessage}
+            </p>
+            <Button 
+              onClick={handleOAuth} 
+              variant="outline" 
+              className="mt-2"
+            >
+              Try Again
+            </Button>
+          </div>
+        )}
+
+        <div className="text-xs text-gray-500 text-center">
+          <p>This will open Google OAuth in your system browser</p>
+          <p>After authentication, you'll be redirected back to the app</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

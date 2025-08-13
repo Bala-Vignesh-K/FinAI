@@ -8,6 +8,31 @@ import { Paperclip, Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ChatTable } from "@/components/ui/chat-table"
 
+// External link handler for Capacitor
+const handleExternalLink = async (event: Event, url: string) => {
+  event.preventDefault()
+  
+  // Check if we're in a Capacitor environment
+  if (typeof window !== 'undefined' && 'Capacitor' in window) {
+    try {
+      const { Browser } = await import('@capacitor/browser')
+      await Browser.open({ url })
+    } catch (error) {
+      console.error('Failed to open external link:', error)
+      // Fallback to regular navigation
+      window.open(url, '_blank')
+    }
+  } else {
+    // Fallback for web environment
+    window.open(url, '_blank')
+  }
+}
+
+// Make the function globally available for onclick handlers
+if (typeof window !== 'undefined') {
+  (window as any).handleExternalLink = handleExternalLink
+}
+
 interface ChatMessage {
   id: string
   text: string
@@ -211,7 +236,7 @@ const parseMarkdown = (text: string) => {
   // IMPORTANT: Handle URLs BEFORE other formatting to prevent interference
   processedText = processedText.replace(
     /(https?:\/\/[^\s<>()]+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline break-all">$1</a>',
+    '<a href="$1" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline break-all" onclick="handleExternalLink(event, \'$1\')">$1</a>',
   )
 
   // Handle email addresses

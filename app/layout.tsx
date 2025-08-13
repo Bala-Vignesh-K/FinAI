@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { GmailAuthProvider } from "@/contexts/gmail-auth-context"
 import { Analytics } from "@vercel/analytics/react"
 import { Suspense } from "react"
-import { PlatformDetector } from "@/components/platform-detector"
+import { DeepLinkHandler } from "@/components/deep-link-handler"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -31,7 +31,7 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <GmailAuthProvider>
-              <PlatformDetector />
+              <DeepLinkHandler />
               {children}
               <Toaster />
             </GmailAuthProvider>
