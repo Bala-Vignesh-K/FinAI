@@ -687,7 +687,7 @@ export function SplitExpenseDialog({
                             type="number"
                             value={
                               splitMethod === "percent"
-                                ? (participant.percentage || 0).toFixed(1)
+                                ? participant.percentage || 0
                                 : splitMethod === "shares"
                                   ? participant.shares || 1
                                   : (participant.amount || 0).toFixed(2)
