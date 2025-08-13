@@ -132,7 +132,7 @@ export default function SplitPage() {
 
       const totalPaid = paidExpenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
-      // Calculate what user owes in this group
+      // Calculate what user owes in this group (only unsettled)
       const { data: owedExpenses, error: owedError } = await supabase
         .from("split_expense_participants")
         .select(`
@@ -141,6 +141,7 @@ export default function SplitPage() {
         `)
         .eq("user_name", profile.full_name)
         .eq("split_expenses.group_id", groupId)
+        .eq("is_settled", false) // Only include unsettled amounts
 
       const totalOwed = owedExpenses?.reduce((sum, participant) => sum + participant.amount_owed, 0) || 0
 
