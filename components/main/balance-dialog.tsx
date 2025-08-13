@@ -84,40 +84,61 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
+      // Get all expenses in this group
+      const { data: expenses, error: expensesError } = await supabase
+        .from("split_expenses")
+        .select("id, paid_by, paid_by_name")
+        .eq("group_id", groupId)
+
+      if (expensesError) {
+        console.error("Error loading expenses:", expensesError)
+        toast.error("Failed to load expenses")
+        return
+      }
+
+      const expenseIds = expenses?.map((e) => e.id) || []
+
       // Calculate balance with each member
       const memberBalances: MemberBalance[] = []
 
       for (const member of members || []) {
-        // Calculate what current user paid for this member (unsettled only)
-        const { data: currentUserPaidData, error: currentUserPaidError } = await supabase
-          .from("split_expense_participants")
-          .select(`
-            amount_owed,
-            split_expenses!inner(paid_by_name, group_id)
-          `)
-          .eq("user_name", member.user_name)
-          .eq("split_expenses.paid_by_name", currentUserProfile.full_name)
-          .eq("split_expenses.group_id", groupId)
-          .eq("is_settled", false)
+        let currentUserOwedByMember = 0 // What member owes to current user
+        let currentUserOwesMember = 0 // What current user owes to member
 
-        const currentUserPaidForMember = currentUserPaidData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+        if (expenseIds.length > 0) {
+          // Case 1: Current user paid, member participated (member owes current user)
+          const { data: memberOwesData, error: memberOwesError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("user_name", member.user_name)
+            .eq("is_settled", false)
+            .in(
+              "split_expense_id",
+              expenses.filter((e) => e.paid_by_name === currentUserProfile.full_name).map((e) => e.id),
+            )
 
-        // Calculate what this member paid for current user (unsettled only)
-        const { data: memberPaidData, error: memberPaidError } = await supabase
-          .from("split_expense_participants")
-          .select(`
-            amount_owed,
-            split_expenses!inner(paid_by_name, group_id)
-          `)
-          .eq("user_name", currentUserProfile.full_name)
-          .eq("split_expenses.paid_by_name", member.user_name)
-          .eq("split_expenses.group_id", groupId)
-          .eq("is_settled", false)
+          if (!memberOwesError && memberOwesData) {
+            currentUserOwedByMember = memberOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
+          }
 
-        const memberPaidForCurrentUser = memberPaidData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+          // Case 2: Member paid, current user participated (current user owes member)
+          const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("user_name", currentUserProfile.full_name)
+            .eq("is_settled", false)
+            .in(
+              "split_expense_id",
+              expenses.filter((e) => e.paid_by_name === member.user_name).map((e) => e.id),
+            )
+
+          if (!currentUserOwesError && currentUserOwesData) {
+            currentUserOwesMember = currentUserOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
+          }
+        }
 
         // Net balance: positive means member owes current user, negative means current user owes member
-        const netBalance = currentUserPaidForMember - memberPaidForCurrentUser
+        const netBalance = currentUserOwedByMember - currentUserOwesMember
 
         if (Math.abs(netBalance) > 0.01) {
           // Only show if there's a meaningful balance
@@ -175,47 +196,62 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Mark all unsettled participations between these two users as settled
+      // Get all expenses in this group
+      const { data: expenses, error: expensesError } = await supabase
+        .from("split_expenses")
+        .select("id, paid_by_name")
+        .eq("group_id", groupId)
+
+      if (expensesError) {
+        console.error("Error loading expenses:", expensesError)
+        toast.error("Failed to load expenses")
+        return
+      }
+
+      const currentTime = new Date().toISOString()
+
       // Case 1: Current user paid, selected member participated
-      const { error: error1 } = await supabase
-        .from("split_expense_participants")
-        .update({
-          is_settled: true,
-          settled_at: new Date().toISOString(),
-        })
-        .eq("user_name", selectedMember.user_name)
-        .eq("is_settled", false)
-        .in(
-          "split_expense_id",
-          supabase
-            .from("split_expenses")
-            .select("id")
-            .eq("group_id", groupId)
-            .eq("paid_by_name", currentUserProfile.full_name),
-        )
+      const currentUserPaidExpenseIds = expenses
+        .filter((e) => e.paid_by_name === currentUserProfile.full_name)
+        .map((e) => e.id)
+
+      if (currentUserPaidExpenseIds.length > 0) {
+        const { error: error1 } = await supabase
+          .from("split_expense_participants")
+          .update({
+            is_settled: true,
+            settled_at: currentTime,
+          })
+          .eq("user_name", selectedMember.user_name)
+          .eq("is_settled", false)
+          .in("split_expense_id", currentUserPaidExpenseIds)
+
+        if (error1) {
+          console.error("Error settling case 1:", error1)
+          toast.error("Failed to settle balance")
+          return
+        }
+      }
 
       // Case 2: Selected member paid, current user participated
-      const { error: error2 } = await supabase
-        .from("split_expense_participants")
-        .update({
-          is_settled: true,
-          settled_at: new Date().toISOString(),
-        })
-        .eq("user_name", currentUserProfile.full_name)
-        .eq("is_settled", false)
-        .in(
-          "split_expense_id",
-          supabase
-            .from("split_expenses")
-            .select("id")
-            .eq("group_id", groupId)
-            .eq("paid_by_name", selectedMember.user_name),
-        )
+      const memberPaidExpenseIds = expenses.filter((e) => e.paid_by_name === selectedMember.user_name).map((e) => e.id)
 
-      if (error1 || error2) {
-        console.error("Error settling balances:", error1 || error2)
-        toast.error("Failed to settle balance")
-        return
+      if (memberPaidExpenseIds.length > 0) {
+        const { error: error2 } = await supabase
+          .from("split_expense_participants")
+          .update({
+            is_settled: true,
+            settled_at: currentTime,
+          })
+          .eq("user_name", currentUserProfile.full_name)
+          .eq("is_settled", false)
+          .in("split_expense_id", memberPaidExpenseIds)
+
+        if (error2) {
+          console.error("Error settling case 2:", error2)
+          toast.error("Failed to settle balance")
+          return
+        }
       }
 
       toast.success(`Settled up with ${selectedMember.user_name}`)
