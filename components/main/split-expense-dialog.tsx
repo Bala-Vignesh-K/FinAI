@@ -690,7 +690,7 @@ export function SplitExpenseDialog({
                                 ? participant.percentage || 0
                                 : splitMethod === "shares"
                                   ? participant.shares || 1
-                                  : (participant.amount || 0).toFixed(2)
+                                  : Math.round(participant.amount || 0)
                             }
                             onChange={(e) => {
                               if (splitMethod === "percent") {
@@ -707,9 +707,9 @@ export function SplitExpenseDialog({
                             }}
                             className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
-                            step={splitMethod === "percent" ? "1" : splitMethod === "shares" ? "1" : "0.01"}
+                            step="1"
                             disabled={splitMethod === "equal"}
-                            min={splitMethod === "shares" ? "0" : "0"}
+                            min="0"
                           />
                           <span className="text-sm text-muted-foreground">
                             {splitMethod === "percent" ? "%" : splitMethod === "shares" ? "shares" : "₹"}
