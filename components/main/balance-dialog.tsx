@@ -71,6 +71,22 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
+      // Get current group members
+      const { data: members, error: membersError } = await supabase
+        .from("split_group_members")
+        .select("user_id, user_name, mobile_number")
+        .eq("group_id", groupId)
+        .neq("user_id", user.id)
+
+      if (membersError) {
+        console.error("Error loading members:", membersError)
+        toast.error("Failed to load group members")
+        return
+      }
+
+      // Get current member names
+      const currentMemberNames = members.map((member) => member.user_name)
+
       // Get all expenses in this group
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
@@ -85,129 +101,61 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
 
       const expenseIds = expenses?.map((e) => e.id) || []
 
-      if (expenseIds.length === 0) {
-        setBalances([])
-        return
-      }
+      // Calculate balance with each member
+      const memberBalances: MemberBalance[] = []
 
-      // Get all unsettled participants
-      const { data: allParticipants, error: participantsError } = await supabase
-        .from("split_expense_participants")
-        .select("user_id, user_name, amount_owed, split_expense_id") // Updated line
-        .in("split_expense_id", expenseIds)
-        .eq("is_settled", false)
+      for (const member of members || []) {
+        let currentUserOwedByMember = 0 // What member owes to current user
+        let currentUserOwesMember = 0 // What current user owes to member
 
-      if (participantsError) {
-        console.error("Error loading participants:", participantsError)
-        toast.error("Failed to load participants")
-        return
-      }
+        if (expenseIds.length > 0) {
+          // Case 1: Current user paid, member participated (member owes current user)
+          const { data: memberOwesData, error: memberOwesError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("user_name", member.user_name)
+            .eq("is_settled", false)
+            .in(
+              "split_expense_id",
+              expenses.filter((e) => e.paid_by_name === currentUserProfile.full_name).map((e) => e.id),
+            )
 
-      // Get current group members
-      const { data: currentMembers, error: membersError } = await supabase
-        .from("split_group_members")
-        .select("user_name")
-        .eq("group_id", groupId)
-
-      if (membersError) {
-        console.error("Error loading group members:", membersError)
-        toast.error("Failed to load group members")
-        return
-      }
-
-      const currentMemberNames = new Set(currentMembers?.map((m) => m.user_name) || [])
-
-      // Calculate balances only with current group members
-      const userBalances = new Map<
-        string,
-        {
-          user_id: string
-          user_name: string
-          mobile_number: string
-          owedByUser: number
-          owesToUser: number
-        }
-      >()
-
-      for (const participant of allParticipants || []) {
-        if (!currentMemberNames.has(participant.user_name)) continue
-        if (participant.user_name === currentUserProfile.full_name) continue
-
-        const expense = expenses?.find((e) => e.id === participant.split_expense_id)
-        if (!expense) continue
-
-        const key = participant.user_name
-        if (!userBalances.has(key)) {
-          userBalances.set(key, {
-            user_id: participant.user_id,
-            user_name: participant.user_name,
-            mobile_number: "", // Updated line
-            owedByUser: 0,
-            owesToUser: 0,
-          })
-        }
-
-        const balance = userBalances.get(key)!
-
-        if (expense.paid_by_name === currentUserProfile.full_name) {
-          // Current user paid, this participant owes current user
-          balance.owedByUser += participant.amount_owed
-        } else if (expense.paid_by_name === participant.user_name) {
-          // This participant paid, current user owes them
-          balance.owesToUser += participant.amount_owed
-        }
-      }
-
-      // Also check if current user owes others
-      const { data: currentUserParticipants, error: currentUserError } = await supabase
-        .from("split_expense_participants")
-        .select("amount_owed, split_expense_id")
-        .in("split_expense_id", expenseIds)
-        .eq("user_name", currentUserProfile.full_name)
-        .eq("is_settled", false)
-
-      if (!currentUserError && currentUserParticipants) {
-        for (const participation of currentUserParticipants) {
-          const expense = expenses?.find((e) => e.id === participation.split_expense_id)
-          if (!expense) continue
-          if (!currentMemberNames.has(expense.paid_by_name)) continue
-          if (expense.paid_by_name === currentUserProfile.full_name) continue
-
-          const key = expense.paid_by_name
-          if (!userBalances.has(key)) {
-            userBalances.set(key, {
-              user_id: expense.paid_by,
-              user_name: expense.paid_by_name,
-              mobile_number: "", // Updated line
-              owedByUser: 0,
-              owesToUser: 0,
-            })
+          if (!memberOwesError && memberOwesData) {
+            currentUserOwedByMember = memberOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
           }
 
-          const balance = userBalances.get(key)!
-          balance.owesToUser += participation.amount_owed
+          // Case 2: Member paid, current user participated (current user owes member)
+          const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("user_name", currentUserProfile.full_name)
+            .eq("is_settled", false)
+            .in(
+              "split_expense_id",
+              expenses.filter((e) => e.paid_by_name === member.user_name).map((e) => e.id),
+            )
+
+          if (!currentUserOwesError && currentUserOwesData) {
+            currentUserOwesMember = currentUserOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
+          }
         }
-      }
 
-      // Convert to final balance format
-      const finalBalances: MemberBalance[] = []
-
-      for (const [_, balance] of userBalances) {
-        const netBalance = balance.owedByUser - balance.owesToUser
+        // Net balance: positive means member owes current user, negative means current user owes member
+        const netBalance = currentUserOwedByMember - currentUserOwesMember
 
         if (Math.abs(netBalance) > 0.01) {
           // Only show if there's a meaningful balance
-          finalBalances.push({
-            user_id: balance.user_id,
-            user_name: balance.user_name,
-            mobile_number: balance.mobile_number,
+          memberBalances.push({
+            user_id: member.user_id,
+            user_name: member.user_name,
+            mobile_number: member.mobile_number,
             amount: Math.abs(netBalance),
             relationship: netBalance > 0 ? "owes_you" : "you_owe",
           })
         }
       }
 
-      setBalances(finalBalances)
+      setBalances(memberBalances)
     } catch (error) {
       console.error("Error loading balances:", error)
       toast.error("Failed to load balances")
