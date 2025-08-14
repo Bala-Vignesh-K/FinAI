@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { createClient } from "@/lib/supabase/client"
-import { Calendar, User, Users, DollarSign, X } from "lucide-react"
+import { Calendar, User, Users, DollarSign } from "lucide-react"
 import { toast } from "sonner"
 
 interface GroupExpense {
@@ -95,12 +94,7 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-md mx-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between">
-            <span>Expense Details</span>
-            <Button variant="ghost" size="icon" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
-          </DialogTitle>
+          <DialogTitle>Expense Details</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
