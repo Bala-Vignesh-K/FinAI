@@ -1,80 +1,80 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Users, HandCoins } from "lucide-react"
+import { SettleUpConfirmDialog } from "./settle-up-confirm-dialog"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import { SettleUpConfirmDialog } from "./settle-up-confirm-dialog"
+import { X, Users } from "lucide-react"
 
-interface MemberBalance {
-  user_id: string
-  user_name: string
-  mobile_number: string
+interface BalanceItem {
+  userId: string
+  name: string
+  mobile: string
   amount: number
-  relationship: "owes_you" | "you_owe" | "settled"
+  isOwed: boolean
 }
 
-interface Props {
+interface BalanceDialogProps {
   isOpen: boolean
   onClose: () => void
   groupId: string
   groupName: string
-  onBalanceSettled?: () => void
+  onBalanceUpdate: () => void
 }
 
-export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSettled }: Props) {
-  const [balances, setBalances] = useState<MemberBalance[]>([])
+export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceUpdate }: BalanceDialogProps) {
+  const [balances, setBalances] = useState<BalanceItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [showSettleDialog, setShowSettleDialog] = useState(false)
-  const [selectedMember, setSelectedMember] = useState<MemberBalance | null>(null)
+  const [settleDialogOpen, setSettleDialogOpen] = useState(false)
+  const [selectedBalance, setSelectedBalance] = useState<BalanceItem | null>(null)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
 
   const supabase = createClient()
 
-  const initials = (name: string) =>
-    name
-      .split(" ")
-      .filter(Boolean)
-      .map((p) => p[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2)
+  useEffect(() => {
+    if (isOpen && groupId) {
+      loadBalances()
+    }
+  }, [isOpen, groupId])
 
   const loadBalances = async () => {
-    if (!isOpen) return
-
+    setLoading(true)
     try {
-      setLoading(true)
-
-      // Get current user
       const {
         data: { user },
         error: userError,
       } = await supabase.auth.getUser()
+
       if (userError || !user) {
         toast.error("Please log in to continue")
         return
       }
 
-      // Get current user's profile
-      const { data: currentUserProfile, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("full_name")
-        .eq("user_id", user.id)
-        .single()
+      setCurrentUserId(user.id)
 
-      if (profileError || !currentUserProfile) {
-        toast.error("Failed to load user profile")
+      // Get current group members (excluding current user)
+      const { data: members, error: membersError } = await supabase
+        .from("split_group_members")
+        .select(`
+          user_id,
+          user_profiles!inner(name, mobile_number)
+        `)
+        .eq("group_id", groupId)
+        .neq("user_id", user.id)
+
+      if (membersError) {
+        console.error("Error loading members:", membersError)
+        toast.error("Failed to load group members")
         return
       }
 
       // Get all expenses in this group
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
-        .select("id, paid_by, paid_by_name")
+        .select("id")
         .eq("group_id", groupId)
 
       if (expensesError) {
@@ -83,131 +83,53 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      const expenseIds = expenses?.map((e) => e.id) || []
+      const expenseIds = expenses.map((e) => e.id)
 
       if (expenseIds.length === 0) {
         setBalances([])
+        setLoading(false)
         return
       }
 
-      // Get all unsettled participants
-      const { data: allParticipants, error: participantsError } = await supabase
-        .from("split_expense_participants")
-        .select("user_id, user_name, amount_owed, split_expense_id") // Updated line
-        .in("split_expense_id", expenseIds)
-        .eq("is_settled", false)
+      // Calculate balances with current members only
+      const balancePromises = members.map(async (member) => {
+        // Amount current user owes to this member
+        const { data: owedToMember } = await supabase
+          .from("split_expense_participants")
+          .select("amount")
+          .in("split_expense_id", expenseIds)
+          .eq("user_id", user.id)
+          .eq("is_settled", false)
 
-      if (participantsError) {
-        console.error("Error loading participants:", participantsError)
-        toast.error("Failed to load participants")
-        return
-      }
+        // Amount this member owes to current user
+        const { data: owedByMember } = await supabase
+          .from("split_expense_participants")
+          .select("amount")
+          .in("split_expense_id", expenseIds)
+          .eq("user_id", member.user_id)
+          .eq("is_settled", false)
 
-      // Get current group members
-      const { data: currentMembers, error: membersError } = await supabase
-        .from("split_group_members")
-        .select("user_name")
-        .eq("group_id", groupId)
+        const totalOwedToMember = owedToMember?.reduce((sum, p) => sum + p.amount, 0) || 0
+        const totalOwedByMember = owedByMember?.reduce((sum, p) => sum + p.amount, 0) || 0
 
-      if (membersError) {
-        console.error("Error loading group members:", membersError)
-        toast.error("Failed to load group members")
-        return
-      }
+        const netAmount = totalOwedToMember - totalOwedByMember
 
-      const currentMemberNames = new Set(currentMembers?.map((m) => m.user_name) || [])
-
-      // Calculate balances only with current group members
-      const userBalances = new Map<
-        string,
-        {
-          user_id: string
-          user_name: string
-          mobile_number: string
-          owedByUser: number
-          owesToUser: number
-        }
-      >()
-
-      for (const participant of allParticipants || []) {
-        if (!currentMemberNames.has(participant.user_name)) continue
-        if (participant.user_name === currentUserProfile.full_name) continue
-
-        const expense = expenses?.find((e) => e.id === participant.split_expense_id)
-        if (!expense) continue
-
-        const key = participant.user_name
-        if (!userBalances.has(key)) {
-          userBalances.set(key, {
-            user_id: participant.user_id,
-            user_name: participant.user_name,
-            mobile_number: "", // Updated line
-            owedByUser: 0,
-            owesToUser: 0,
-          })
-        }
-
-        const balance = userBalances.get(key)!
-
-        if (expense.paid_by_name === currentUserProfile.full_name) {
-          // Current user paid, this participant owes current user
-          balance.owedByUser += participant.amount_owed
-        } else if (expense.paid_by_name === participant.user_name) {
-          // This participant paid, current user owes them
-          balance.owesToUser += participant.amount_owed
-        }
-      }
-
-      // Also check if current user owes others
-      const { data: currentUserParticipants, error: currentUserError } = await supabase
-        .from("split_expense_participants")
-        .select("amount_owed, split_expense_id")
-        .in("split_expense_id", expenseIds)
-        .eq("user_name", currentUserProfile.full_name)
-        .eq("is_settled", false)
-
-      if (!currentUserError && currentUserParticipants) {
-        for (const participation of currentUserParticipants) {
-          const expense = expenses?.find((e) => e.id === participation.split_expense_id)
-          if (!expense) continue
-          if (!currentMemberNames.has(expense.paid_by_name)) continue
-          if (expense.paid_by_name === currentUserProfile.full_name) continue
-
-          const key = expense.paid_by_name
-          if (!userBalances.has(key)) {
-            userBalances.set(key, {
-              user_id: expense.paid_by,
-              user_name: expense.paid_by_name,
-              mobile_number: "", // Updated line
-              owedByUser: 0,
-              owesToUser: 0,
-            })
+        if (Math.abs(netAmount) > 0.01) {
+          return {
+            userId: member.user_id,
+            name: member.user_profiles.name,
+            mobile: member.user_profiles.mobile_number || "",
+            amount: Math.abs(netAmount),
+            isOwed: netAmount < 0, // If negative, current user is owed money
           }
-
-          const balance = userBalances.get(key)!
-          balance.owesToUser += participation.amount_owed
         }
-      }
+        return null
+      })
 
-      // Convert to final balance format
-      const finalBalances: MemberBalance[] = []
+      const resolvedBalances = await Promise.all(balancePromises)
+      const filteredBalances = resolvedBalances.filter((balance): balance is BalanceItem => balance !== null)
 
-      for (const [_, balance] of userBalances) {
-        const netBalance = balance.owedByUser - balance.owesToUser
-
-        if (Math.abs(netBalance) > 0.01) {
-          // Only show if there's a meaningful balance
-          finalBalances.push({
-            user_id: balance.user_id,
-            user_name: balance.user_name,
-            mobile_number: balance.mobile_number,
-            amount: Math.abs(netBalance),
-            relationship: netBalance > 0 ? "owes_you" : "you_owe",
-          })
-        }
-      }
-
-      setBalances(finalBalances)
+      setBalances(filteredBalances)
     } catch (error) {
       console.error("Error loading balances:", error)
       toast.error("Failed to load balances")
@@ -216,207 +138,118 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
     }
   }
 
-  useEffect(() => {
-    loadBalances()
-  }, [isOpen, groupId])
-
-  const handleSettleUp = (member: MemberBalance) => {
-    setSelectedMember(member)
-    setShowSettleDialog(true)
+  const handleSettleUp = (balance: BalanceItem) => {
+    setSelectedBalance(balance)
+    setSettleDialogOpen(true)
   }
 
-  const handleConfirmSettle = async () => {
-    if (!selectedMember) return
+  const handleSettleConfirm = async () => {
+    if (!selectedBalance || !currentUserId) return
 
     try {
-      // Get current user
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
-      if (userError || !user) {
-        toast.error("Please log in to continue")
-        return
-      }
-
-      // Get current user's profile
-      const { data: currentUserProfile, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("full_name")
-        .eq("user_id", user.id)
-        .single()
-
-      if (profileError || !currentUserProfile) {
-        toast.error("Failed to load user profile")
-        return
-      }
-
       // Get all expenses in this group
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
-        .select("id, paid_by_name")
+        .select("id")
         .eq("group_id", groupId)
 
-      if (expensesError) {
-        console.error("Error loading expenses:", expensesError)
-        toast.error("Failed to load expenses")
-        return
-      }
+      if (expensesError) throw expensesError
 
-      const currentTime = new Date().toISOString()
+      const expenseIds = expenses.map((e) => e.id)
 
-      // Case 1: Current user paid, selected member participated
-      const currentUserPaidExpenseIds = expenses
-        .filter((e) => e.paid_by_name === currentUserProfile.full_name)
-        .map((e) => e.id)
+      if (expenseIds.length === 0) return
 
-      if (currentUserPaidExpenseIds.length > 0) {
-        const { error: error1 } = await supabase
-          .from("split_expense_participants")
-          .update({
-            is_settled: true,
-            settled_at: currentTime,
-          })
-          .eq("user_name", selectedMember.user_name)
-          .eq("is_settled", false)
-          .in("split_expense_id", currentUserPaidExpenseIds)
+      // Mark all unsettled participants between current user and selected user as settled
+      const { error: settleError } = await supabase
+        .from("split_expense_participants")
+        .update({ is_settled: true })
+        .in("split_expense_id", expenseIds)
+        .in("user_id", [currentUserId, selectedBalance.userId])
+        .eq("is_settled", false)
 
-        if (error1) {
-          console.error("Error settling case 1:", error1)
-          toast.error("Failed to settle balance")
-          return
-        }
-      }
+      if (settleError) throw settleError
 
-      // Case 2: Selected member paid, current user participated
-      const memberPaidExpenseIds = expenses.filter((e) => e.paid_by_name === selectedMember.user_name).map((e) => e.id)
-
-      if (memberPaidExpenseIds.length > 0) {
-        const { error: error2 } = await supabase
-          .from("split_expense_participants")
-          .update({
-            is_settled: true,
-            settled_at: currentTime,
-          })
-          .eq("user_name", currentUserProfile.full_name)
-          .eq("is_settled", false)
-          .in("split_expense_id", memberPaidExpenseIds)
-
-        if (error2) {
-          console.error("Error settling case 2:", error2)
-          toast.error("Failed to settle balance")
-          return
-        }
-      }
-
-      toast.success(`Settled up with ${selectedMember.user_name}`)
-      setShowSettleDialog(false)
-      setSelectedMember(null)
-      loadBalances() // Refresh balances
-      onBalanceSettled?.() // Notify parent component
+      toast.success(`Settled up with ${selectedBalance.name}!`)
+      setSettleDialogOpen(false)
+      setSelectedBalance(null)
+      onBalanceUpdate()
+      loadBalances()
     } catch (error) {
-      console.error("Error settling balance:", error)
-      toast.error("Failed to settle balance")
+      console.error("Error settling up:", error)
+      toast.error("Failed to settle up")
     }
-  }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount)
   }
 
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-lg mx-auto bg-background border border-gray-800 max-h-[90vh]">
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-money-green-500" />
-              Balances in {groupName}
-            </DialogTitle>
+            <div className="flex items-center justify-between">
+              <DialogTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-green-500" />
+                Balances in {groupName}
+              </DialogTitle>
+              <Button variant="ghost" size="icon" onClick={onClose}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </DialogHeader>
 
-          <ScrollArea className="max-h-[70vh] pr-1">
+          <div className="py-4">
             {loading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center gap-3 p-3">
-                    <div className="h-10 w-10 bg-muted animate-pulse rounded-full" />
-                    <div className="flex-1">
-                      <div className="h-4 w-24 bg-muted animate-pulse rounded mb-1" />
-                      <div className="h-3 w-16 bg-muted animate-pulse rounded" />
-                    </div>
-                    <div className="h-8 w-20 bg-muted animate-pulse rounded" />
-                  </div>
-                ))}
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">Loading balances...</p>
               </div>
             ) : balances.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>All settled up!</p>
-                <p className="text-sm">No outstanding balances in this group</p>
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-lg font-medium">All settled up!</p>
+                <p className="text-sm text-muted-foreground">No outstanding balances in this group</p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {balances.map((member) => (
-                  <div
-                    key={member.user_id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback className="bg-money-green-100 text-money-green-600">
-                          {initials(member.user_name)}
-                        </AvatarFallback>
-                      </Avatar>
+              <ScrollArea className="max-h-[400px]">
+                <div className="space-y-3">
+                  {balances.map((balance) => (
+                    <div
+                      key={balance.userId}
+                      className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                    >
                       <div>
-                        <div className="font-medium flex items-center gap-2">{member.user_name}</div>
-                        {member.mobile_number && (
-                          <div className="text-sm text-muted-foreground">{member.mobile_number}</div>
-                        )}
-                        <div className="text-xs">
-                          {member.relationship === "owes_you" ? (
-                            <span className="text-money-green-600">owes you {formatCurrency(member.amount)}</span>
-                          ) : (
-                            <span className="text-red-600">you owe {formatCurrency(member.amount)}</span>
-                          )}
-                        </div>
+                        <p className="font-medium">{balance.name}</p>
+                        <p className="text-sm text-muted-foreground">{balance.mobile}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className={`font-bold amount-display ${balance.isOwed ? "text-green-500" : "text-red-500"}`}>
+                          {balance.isOwed ? "+" : "-"}₹{balance.amount.toLocaleString("en-IN")}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{balance.isOwed ? "owes you" : "you owe"}</p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-2 bg-transparent"
+                          onClick={() => handleSettleUp(balance)}
+                        >
+                          Settle Up
+                        </Button>
                       </div>
                     </div>
-                    <Button
-                      size="sm"
-                      className="bg-orange-500 hover:bg-orange-600 text-white"
-                      onClick={() => handleSettleUp(member)}
-                    >
-                      <HandCoins className="h-4 w-4 mr-1" />
-                      Settle Up!
-                    </Button>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </ScrollArea>
             )}
-          </ScrollArea>
-
-          <div className="flex justify-end pt-3 border-t">
-            <Button variant="outline" onClick={onClose} className="bg-transparent">
-              Close
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <SettleUpConfirmDialog
-        isOpen={showSettleDialog}
+        isOpen={settleDialogOpen}
         onClose={() => {
-          setShowSettleDialog(false)
-          setSelectedMember(null)
+          setSettleDialogOpen(false)
+          setSelectedBalance(null)
         }}
-        member={selectedMember}
-        onConfirm={handleConfirmSettle}
+        onConfirm={handleSettleConfirm}
+        balance={selectedBalance}
       />
     </>
   )
