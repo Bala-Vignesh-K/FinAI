@@ -79,6 +79,8 @@ export function SplitExpenseDialog({
   useEffect(() => {
     if (isOpen) {
       loadCurrentUser()
+
+      // Initialize form data based on transaction or editing expense
       if (transaction) {
         setDescription(transaction.description || "")
         setAmount(transaction.amount.toString() || "")
@@ -107,7 +109,19 @@ export function SplitExpenseDialog({
         loadGroupMembers(selectedGroupId)
       }
     }
-  }, [isOpen, transaction, editingExpense, selectedGroupId])
+  }, [isOpen, selectedGroupId])
+
+  // Separate useEffect to handle transaction data changes without affecting group loading
+  useEffect(() => {
+    if (isOpen && transaction) {
+      setDescription(transaction.description || "")
+      setAmount(transaction.amount.toString() || "")
+      // Format the date properly for the date input
+      const transactionDate = new Date(transaction.date)
+      const formattedDate = transactionDate.toISOString().split("T")[0]
+      setDate(formattedDate || "")
+    }
+  }, [isOpen, transaction])
 
   const loadCurrentUser = async () => {
     const {
