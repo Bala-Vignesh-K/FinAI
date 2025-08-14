@@ -84,10 +84,10 @@ export function SplitExpenseDialog({
 
   const supabase = createClient()
 
-  // === A) Initialize the form ONCE per open ===
+  // Initialize ONCE per open
   useEffect(() => {
     if (!isOpen) {
-      initializedRef.current = false // allow a fresh init next time it opens
+      initializedRef.current = false
       return
     }
     if (initializedRef.current) return
@@ -113,7 +113,6 @@ export function SplitExpenseDialog({
       setDate(transactionDataRef.current.date)
       setSplitMethod("amount")
     } else {
-      // brand new split
       transactionDataRef.current = null
       setDescription("")
       setAmount("")
@@ -121,21 +120,19 @@ export function SplitExpenseDialog({
       setSplitMethod("amount")
     }
 
-    // If the parent already passed a preselected group, load it
-    if (selectedGroupId) {
-      setSelectedGroup(selectedGroupId)
-    }
+    // optional: seed local selection once
+    if (selectedGroupId) setSelectedGroup(selectedGroupId)
 
     initializedRef.current = true
-  }, [isOpen]) // <-- NO selectedGroupId here
+  }, [isOpen, transaction, editingExpense]) // <-- updated dependencies
 
-  // === B) Load members when a group is selected (does NOT touch desc/amount/date) ===
+  // Load members in a separate effect that doesn't touch description/amount/date
   useEffect(() => {
     if (!isOpen) return
     const gid = selectedGroup || selectedGroupId || ""
     if (!gid) return
     loadGroupMembers(gid)
-  }, [isOpen, selectedGroup, selectedGroupId]) // safe: this effect only loads members
+  }, [isOpen, selectedGroup, selectedGroupId])
 
   const loadCurrentUser = async () => {
     const {
@@ -574,7 +571,7 @@ export function SplitExpenseDialog({
       <Dialog
         open={isOpen}
         onOpenChange={(open) => {
-          if (!open) handleClose() // only reset when parent dialog actually closes
+          if (!open) handleClose() // only wipe when actually closing
         }}
       >
         <DialogContent className="max-w-2xl mx-auto bg-background">
