@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Calendar, CreditCard, Tag, Building2, X } from "lucide-react"
+import { Calendar, CreditCard, Tag, Building2 } from "lucide-react"
 import { useState } from "react"
 import { SplitExpenseDialog } from "./split-expense-dialog"
 import type { Expense } from "@/app/(main)/insights/page"
@@ -68,15 +68,7 @@ export function TransactionDetailDialog({ isOpen, onClose, transaction }: Transa
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="max-w-md mx-auto">
-          <DialogHeader className="relative">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="absolute -top-2 -right-2 h-8 w-8 rounded-full"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+          <DialogHeader>
             <DialogTitle className="text-center">Transaction Details</DialogTitle>
           </DialogHeader>
 
