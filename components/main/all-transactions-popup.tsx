@@ -6,156 +6,158 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { SwipeableTransactionItem } from "./swipeable-transaction-item"
 import { SplitExpenseDialog } from "./split-expense-dialog"
-import { AddTransactionDialog } from "./add-transaction-dialog"
-import { EditTransactionDialog } from "./edit-transaction-dialog"
-import { X, Search, Plus, Share, ArrowUpCircle, ArrowDownCircle } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import { toast } from "sonner"
+import { X, Search, Share } from "lucide-react"
 
-export interface Expense {
+interface Transaction {
   id: string
-  user_id: string
-  spend_category: string
+  description: string
   amount: number
-  direction: string
-  account_last4?: string | null
-  card_last4?: string | null
-  created_at: string
   date: string
   category: string
-  is_manual_entry?: boolean
+  type: "income" | "expense"
+  manual_entry?: boolean
 }
 
 interface AllTransactionsPopupProps {
   isOpen: boolean
   onClose: () => void
-  expenses: Expense[]
-  month: string
-  userId: string | null
-  onAddTransaction: (transaction: Partial<Expense>) => Promise<void>
-  onEditTransaction: (
-    transaction: Pick<Expense, "id" | "category" | "spend_category" | "account_last4">,
-  ) => Promise<void>
-  onDeleteTransaction: (transactionId: string) => Promise<void>
+  selectedMonth: string
+  onTransactionUpdate: () => void
 }
 
 export function AllTransactionsPopup({
   isOpen,
   onClose,
-  expenses,
-  month,
-  userId,
-  onAddTransaction,
-  onEditTransaction,
-  onDeleteTransaction,
+  selectedMonth,
+  onTransactionUpdate,
 }: AllTransactionsPopupProps) {
-  const [filteredExpenses, setFilteredExpenses] = useState<Expense[]>([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [filteredTransactions, setFilteredTransactions] = useState<Transaction[]>([])
+  const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
-  const [selectedType, setSelectedType] = useState<"all" | "credit" | "debit">("all")
+  const [selectedType, setSelectedType] = useState<"all" | "income" | "expense">("all")
   const [splitDialogOpen, setSplitDialogOpen] = useState(false)
-  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null)
-  const [addDialogOpen, setAddDialogOpen] = useState(false)
-  const [editDialogOpen, setEditDialogOpen] = useState(false)
-  const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null)
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
+
+  const supabase = createClient()
 
   useEffect(() => {
-    filterExpenses()
-  }, [expenses, searchTerm, selectedCategory, selectedType])
+    if (isOpen && selectedMonth) {
+      loadTransactions()
+    }
+  }, [isOpen, selectedMonth])
 
-  const filterExpenses = () => {
-    let filtered = expenses
+  useEffect(() => {
+    filterTransactions()
+  }, [transactions, searchTerm, selectedCategory, selectedType])
+
+  const getMonthName = (monthString: string) => {
+    if (!monthString || typeof monthString !== "string") {
+      return "Unknown Month"
+    }
+
+    const parts = monthString.split("-")
+    if (parts.length !== 2) {
+      return "Unknown Month"
+    }
+
+    const [year, month] = parts
+    const date = new Date(Number.parseInt(year), Number.parseInt(month) - 1)
+    return date.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+  }
+
+  const loadTransactions = async () => {
+    setLoading(true)
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+
+      if (userError || !user) {
+        toast.error("Please log in to continue")
+        return
+      }
+
+      const [year, month] = selectedMonth.split("-")
+      const startDate = `${year}-${month.padStart(2, "0")}-01`
+      const endDate = `${year}-${month.padStart(2, "0")}-31`
+
+      const { data, error } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("user_id", user.id)
+        .gte("date", startDate)
+        .lte("date", endDate)
+        .order("date", { ascending: false })
+
+      if (error) {
+        console.error("Error loading transactions:", error)
+        toast.error("Failed to load transactions")
+        return
+      }
+
+      setTransactions(data || [])
+    } catch (error) {
+      console.error("Error loading transactions:", error)
+      toast.error("Failed to load transactions")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const filterTransactions = () => {
+    let filtered = transactions
 
     if (searchTerm) {
       filtered = filtered.filter(
-        (expense) =>
-          expense.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          expense.spend_category.toLowerCase().includes(searchTerm.toLowerCase()),
+        (transaction) =>
+          transaction.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          transaction.category.toLowerCase().includes(searchTerm.toLowerCase()),
       )
     }
 
     if (selectedCategory !== "all") {
-      filtered = filtered.filter((expense) => expense.spend_category === selectedCategory)
+      filtered = filtered.filter((transaction) => transaction.category === selectedCategory)
     }
 
     if (selectedType !== "all") {
-      filtered = filtered.filter((expense) => expense.direction.toLowerCase() === selectedType)
+      filtered = filtered.filter((transaction) => transaction.type === selectedType)
     }
 
-    setFilteredExpenses(filtered)
+    setFilteredTransactions(filtered)
   }
 
   const getUniqueCategories = () => {
-    const categories = [...new Set(expenses.map((e) => e.spend_category))]
+    const categories = [...new Set(transactions.map((t) => t.category))]
     return categories.sort()
   }
 
-  const handleSplitTransaction = (expense: Expense) => {
-    if (expense.direction.toLowerCase() === "debit") {
-      setSelectedExpense(expense)
+  const handleSplitTransaction = (transaction: Transaction) => {
+    if (transaction.type === "expense") {
+      setSelectedTransaction(transaction)
       setSplitDialogOpen(true)
+    } else {
+      toast.error("Only expense transactions can be split")
     }
   }
 
   const handleSplitCreated = () => {
+    toast.success("Split created successfully!")
     setSplitDialogOpen(false)
-    setSelectedExpense(null)
+    setSelectedTransaction(null)
   }
 
-  const handleEditExpense = (expense: Expense) => {
-    setExpenseToEdit(expense)
-    setEditDialogOpen(true)
-  }
+  const incomeTransactions = filteredTransactions.filter((t) => t.type === "income")
+  const expenseTransactions = filteredTransactions.filter((t) => t.type === "expense")
 
-  const handleEditComplete = async (
-    updatedExpense: Pick<Expense, "id" | "category" | "spend_category" | "account_last4">,
-  ) => {
-    await onEditTransaction(updatedExpense)
-    setEditDialogOpen(false)
-    setExpenseToEdit(null)
-  }
-
-  const handleDeleteExpense = async (expenseId: string) => {
-    await onDeleteTransaction(expenseId)
-  }
-
-  const creditExpenses = filteredExpenses.filter((e) => e.direction.toLowerCase() === "credit")
-  const debitExpenses = filteredExpenses.filter((e) => e.direction.toLowerCase() === "debit")
-
-  const totalCredit = creditExpenses.reduce((sum, e) => sum + e.amount, 0)
-  const totalDebit = debitExpenses.reduce((sum, e) => sum + e.amount, 0)
-
-  const getAccountInfo = (expense: Expense) => {
-    if (expense.is_manual_entry) {
-      return "Manual Entry"
-    }
-    if (expense.account_last4) {
-      return `Account •••• ${expense.account_last4}`
-    }
-    if (expense.card_last4) {
-      return `Card •••• ${expense.card_last4}`
-    }
-    return "Account Unknown"
-  }
-
-  const formatTransactionDate = (dateString: string) => {
-    const transactionDate = new Date(dateString)
-    const now = new Date()
-    const diffInDays = Math.floor((now.getTime() - transactionDate.getTime()) / (1000 * 60 * 60 * 24))
-
-    if (diffInDays === 0) {
-      return "Today"
-    } else if (diffInDays === 1) {
-      return "Yesterday"
-    } else if (diffInDays < 7) {
-      return `${diffInDays} days ago`
-    } else {
-      return transactionDate.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: transactionDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-      })
-    }
-  }
+  const totalIncome = incomeTransactions.reduce((sum, t) => sum + t.amount, 0)
+  const totalExpenses = expenseTransactions.reduce((sum, t) => sum + t.amount, 0)
 
   return (
     <>
@@ -163,7 +165,9 @@ export function AllTransactionsPopup({
         <DialogContent className="max-w-4xl max-h-[90vh] p-0">
           <DialogHeader className="p-6 pb-0">
             <div className="flex items-center justify-between">
-              <DialogTitle className="text-xl font-semibold">All Transactions - {month}</DialogTitle>
+              <DialogTitle className="text-xl font-semibold">
+                All Transactions - {getMonthName(selectedMonth)}
+              </DialogTitle>
               <Button variant="ghost" size="icon" onClick={onClose}>
                 <X className="h-4 w-4" />
               </Button>
@@ -197,17 +201,13 @@ export function AllTransactionsPopup({
                 </select>
                 <select
                   value={selectedType}
-                  onChange={(e) => setSelectedType(e.target.value as "all" | "credit" | "debit")}
+                  onChange={(e) => setSelectedType(e.target.value as "all" | "income" | "expense")}
                   className="px-3 py-2 border rounded-md text-sm"
                 >
                   <option value="all">All Types</option>
-                  <option value="credit">Income</option>
-                  <option value="debit">Expense</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
                 </select>
-                <Button onClick={() => setAddDialogOpen(true)} size="sm">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add
-                </Button>
               </div>
             </div>
 
@@ -215,20 +215,18 @@ export function AllTransactionsPopup({
             <div className="grid grid-cols-3 gap-4 mb-6">
               <div className="text-center p-4 bg-green-50 rounded-lg">
                 <p className="text-sm text-green-600 font-medium">Total Income</p>
-                <p className="text-lg font-bold text-green-700 amount-display">
-                  ₹{totalCredit.toLocaleString("en-IN")}
-                </p>
+                <p className="text-lg font-bold text-green-700">₹{totalIncome.toFixed(2)}</p>
               </div>
               <div className="text-center p-4 bg-red-50 rounded-lg">
                 <p className="text-sm text-red-600 font-medium">Total Expenses</p>
-                <p className="text-lg font-bold text-red-700 amount-display">₹{totalDebit.toLocaleString("en-IN")}</p>
+                <p className="text-lg font-bold text-red-700">₹{totalExpenses.toFixed(2)}</p>
               </div>
               <div className="text-center p-4 bg-blue-50 rounded-lg">
                 <p className="text-sm text-blue-600 font-medium">Net Amount</p>
                 <p
-                  className={`text-lg font-bold amount-display ${totalCredit - totalDebit >= 0 ? "text-green-700" : "text-red-700"}`}
+                  className={`text-lg font-bold ${totalIncome - totalExpenses >= 0 ? "text-green-700" : "text-red-700"}`}
                 >
-                  ₹{(totalCredit - totalDebit).toLocaleString("en-IN")}
+                  ₹{(totalIncome - totalExpenses).toFixed(2)}
                 </p>
               </div>
             </div>
@@ -236,66 +234,43 @@ export function AllTransactionsPopup({
             {/* Transactions */}
             <Tabs defaultValue="all" className="w-full">
               <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="all">All ({filteredExpenses.length})</TabsTrigger>
-                <TabsTrigger value="credit">Income ({creditExpenses.length})</TabsTrigger>
-                <TabsTrigger value="debit">Expenses ({debitExpenses.length})</TabsTrigger>
+                <TabsTrigger value="all">All ({filteredTransactions.length})</TabsTrigger>
+                <TabsTrigger value="income">Income ({incomeTransactions.length})</TabsTrigger>
+                <TabsTrigger value="expense">Expenses ({expenseTransactions.length})</TabsTrigger>
               </TabsList>
 
               <TabsContent value="all" className="mt-4">
                 <ScrollArea className="h-[400px]">
                   <div className="space-y-2">
-                    {filteredExpenses.length === 0 ? (
+                    {loading ? (
+                      <div className="text-center py-8">
+                        <p className="text-muted-foreground">Loading transactions...</p>
+                      </div>
+                    ) : filteredTransactions.length === 0 ? (
                       <div className="text-center py-8">
                         <p className="text-muted-foreground">No transactions found</p>
                       </div>
                     ) : (
-                      filteredExpenses.map((expense) => (
+                      filteredTransactions.map((transaction) => (
                         <div
-                          key={expense.id}
-                          className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                          key={transaction.id}
+                          className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
                         >
-                          <div className="flex items-center space-x-3 flex-1">
-                            <div className="p-2 bg-background rounded-lg shadow-sm">
-                              {expense.direction.toLowerCase() === "credit" ? (
-                                <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                              ) : (
-                                <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                              )}
-                            </div>
-                            <div className="flex-1">
-                              <p className="font-semibold text-sm">{expense.category}</p>
-                              <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                            </div>
-                          </div>
-                          <div className="text-right mr-4">
-                            <p
-                              className={`font-bold amount-display ${expense.direction.toLowerCase() === "credit" ? "text-green-500" : "text-red-500"}`}
-                            >
-                              ₹{expense.amount.toLocaleString("en-IN")}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                          </div>
-                          <div className="flex gap-1">
+                          <SwipeableTransactionItem
+                            transaction={transaction}
+                            onUpdate={onTransactionUpdate}
+                            onDelete={onTransactionUpdate}
+                          />
+                          {transaction.type === "expense" && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleEditExpense(expense)}
-                              className="h-8 w-8 p-0"
+                              onClick={() => handleSplitTransaction(transaction)}
+                              className="ml-2"
                             >
-                              <span className="sr-only">Edit</span>
-                              ✏️
+                              <Share className="h-4 w-4" />
                             </Button>
-                            {expense.direction.toLowerCase() === "debit" && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleSplitTransaction(expense)}
-                                className="h-8 w-8 p-0"
-                              >
-                                <Share className="h-3 w-3" />
-                              </Button>
-                            )}
-                          </div>
+                          )}
                         </div>
                       ))
                     )}
@@ -303,97 +278,53 @@ export function AllTransactionsPopup({
                 </ScrollArea>
               </TabsContent>
 
-              <TabsContent value="credit" className="mt-4">
+              <TabsContent value="income" className="mt-4">
                 <ScrollArea className="h-[400px]">
                   <div className="space-y-2">
-                    {creditExpenses.length === 0 ? (
+                    {incomeTransactions.length === 0 ? (
                       <div className="text-center py-8">
                         <p className="text-muted-foreground">No income transactions found</p>
                       </div>
                     ) : (
-                      creditExpenses.map((expense) => (
-                        <div
-                          key={expense.id}
-                          className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                        >
-                          <div className="flex items-center space-x-3 flex-1">
-                            <div className="p-2 bg-background rounded-lg shadow-sm">
-                              <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                            </div>
-                            <div className="flex-1">
-                              <p className="font-semibold text-sm">{expense.category}</p>
-                              <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                            </div>
-                          </div>
-                          <div className="text-right mr-4">
-                            <p className="font-bold text-green-500 amount-display">
-                              ₹{expense.amount.toLocaleString("en-IN")}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditExpense(expense)}
-                            className="h-8 w-8 p-0"
-                          >
-                            <span className="sr-only">Edit</span>
-                            ✏️
-                          </Button>
-                        </div>
+                      incomeTransactions.map((transaction) => (
+                        <SwipeableTransactionItem
+                          key={transaction.id}
+                          transaction={transaction}
+                          onUpdate={onTransactionUpdate}
+                          onDelete={onTransactionUpdate}
+                        />
                       ))
                     )}
                   </div>
                 </ScrollArea>
               </TabsContent>
 
-              <TabsContent value="debit" className="mt-4">
+              <TabsContent value="expense" className="mt-4">
                 <ScrollArea className="h-[400px]">
                   <div className="space-y-2">
-                    {debitExpenses.length === 0 ? (
+                    {expenseTransactions.length === 0 ? (
                       <div className="text-center py-8">
                         <p className="text-muted-foreground">No expense transactions found</p>
                       </div>
                     ) : (
-                      debitExpenses.map((expense) => (
+                      expenseTransactions.map((transaction) => (
                         <div
-                          key={expense.id}
-                          className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                          key={transaction.id}
+                          className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50"
                         >
-                          <div className="flex items-center space-x-3 flex-1">
-                            <div className="p-2 bg-background rounded-lg shadow-sm">
-                              <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                            </div>
-                            <div className="flex-1">
-                              <p className="font-semibold text-sm">{expense.category}</p>
-                              <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                            </div>
-                          </div>
-                          <div className="text-right mr-4">
-                            <p className="font-bold text-red-500 amount-display">
-                              ₹{expense.amount.toLocaleString("en-IN")}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                          </div>
-                          <div className="flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEditExpense(expense)}
-                              className="h-8 w-8 p-0"
-                            >
-                              <span className="sr-only">Edit</span>
-                              ✏️
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleSplitTransaction(expense)}
-                              className="h-8 w-8 p-0"
-                            >
-                              <Share className="h-3 w-3" />
-                            </Button>
-                          </div>
+                          <SwipeableTransactionItem
+                            transaction={transaction}
+                            onUpdate={onTransactionUpdate}
+                            onDelete={onTransactionUpdate}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleSplitTransaction(transaction)}
+                            className="ml-2"
+                          >
+                            <Share className="h-4 w-4" />
+                          </Button>
                         </div>
                       ))
                     )}
@@ -409,29 +340,11 @@ export function AllTransactionsPopup({
         isOpen={splitDialogOpen}
         onClose={() => {
           setSplitDialogOpen(false)
-          setSelectedExpense(null)
+          setSelectedTransaction(null)
         }}
         onCreated={handleSplitCreated}
-        transaction={selectedExpense}
+        transaction={selectedTransaction}
         selectedGroupId={null}
-      />
-
-      <AddTransactionDialog
-        isOpen={addDialogOpen}
-        onClose={() => setAddDialogOpen(false)}
-        onAdd={onAddTransaction}
-        userId={userId}
-      />
-
-      <EditTransactionDialog
-        isOpen={editDialogOpen}
-        onClose={() => {
-          setEditDialogOpen(false)
-          setExpenseToEdit(null)
-        }}
-        onEdit={handleEditComplete}
-        onDelete={handleDeleteExpense}
-        expense={expenseToEdit}
       />
     </>
   )
