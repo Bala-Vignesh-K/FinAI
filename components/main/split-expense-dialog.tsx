@@ -3,10 +3,14 @@
 import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import { Users, Loader2 } from "lucide-react"
+import { Users, Calendar, Loader2 } from "lucide-react"
 import { GroupSelectionDialog } from "./group-selection-dialog"
 
 interface Transaction {
@@ -551,6 +555,186 @@ export function SplitExpenseDialog({
                   <Users className="h-4 w-4 mr-2" />
                   {selectedGroup ? "Change Group" : "Select Group"}
                 </Button>
+              </div>
+            )}
+
+            {/* Basic Details */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="description">Description</Label>
+                <Input
+                  id="description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Enter expense description"
+                  className="border-money-green-200 focus:border-money-green-500"
+                />
+              </div>
+              <div>
+                <Label htmlFor="amount">Amount (₹)</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0"
+                  className="border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  style={{ MozAppearance: "textfield" }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="date">Date</Label>
+                <div className="relative">
+                  <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="date"
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="pl-10 border-money-green-200 focus:border-money-green-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="paidBy">Paid by</Label>
+                <Select value={paidBy} onValueChange={setPaidBy}>
+                  <SelectTrigger className="border-money-green-200 focus:border-money-green-500">
+                    <SelectValue placeholder="Select who paid" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {groupMembers.map((member) => (
+                      <SelectItem key={member.user_id} value={member.user_id}>
+                        {member.user_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Split Method */}
+            <div>
+              <Label>Split method</Label>
+              <div className="flex gap-2 mt-2">
+                <Button
+                  variant={splitMethod === "equal" ? "default" : "outline"}
+                  onClick={() => handleSplitMethodChange("equal")}
+                  className={
+                    splitMethod === "equal"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
+                >
+                  Equal
+                </Button>
+                <Button
+                  variant={splitMethod === "amount" ? "default" : "outline"}
+                  onClick={() => handleSplitMethodChange("amount")}
+                  className={
+                    splitMethod === "amount"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
+                >
+                  Amounts
+                </Button>
+                <Button
+                  variant={splitMethod === "percent" ? "default" : "outline"}
+                  onClick={() => handleSplitMethodChange("percent")}
+                  className={
+                    splitMethod === "percent"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
+                >
+                  Percent
+                </Button>
+                <Button
+                  variant={splitMethod === "shares" ? "default" : "outline"}
+                  onClick={() => handleSplitMethodChange("shares")}
+                  className={
+                    splitMethod === "shares"
+                      ? "bg-money-green-500 hover:bg-money-green-600"
+                      : "border-money-green-200 hover:bg-money-green-50"
+                  }
+                >
+                  Shares
+                </Button>
+              </div>
+            </div>
+
+            {/* Participants */}
+            {groupMembers.length > 0 && (
+              <div>
+                <Label>Split with</Label>
+                <div className="space-y-3 mt-2 max-h-60 overflow-y-auto">
+                  {participants.map((participant) => (
+                    <div key={participant.userId} className="flex items-center gap-3 p-3 bg-muted/20 rounded-lg">
+                      <Checkbox
+                        checked={participant.isSelected}
+                        onCheckedChange={() => handleParticipantToggle(participant.userId)}
+                        className="border-money-green-500 data-[state=checked]:bg-money-green-500"
+                      />
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="bg-money-green-100 text-money-green-600 text-xs">
+                          {getInitials(participant.userName)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{participant.userName}</p>
+                      </div>
+                      {participant.isSelected && (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            value={
+                              splitMethod === "percent"
+                                ? participant.percentage || 0
+                                : splitMethod === "shares"
+                                  ? participant.shares || 1
+                                  : Math.round(participant.amount || 0)
+                            }
+                            onChange={(e) => {
+                              if (splitMethod === "percent") {
+                                handlePercentChange(participant.userId, e.target.value)
+                              } else if (splitMethod === "shares") {
+                                handleSharesChange(participant.userId, e.target.value)
+                              } else {
+                                handleAmountChange(participant.userId, e.target.value)
+                              }
+                            }}
+                            onFocus={(e) => {
+                              // Auto-select the text when input is focused
+                              e.target.select()
+                            }}
+                            className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            style={{ MozAppearance: "textfield" }}
+                            step="1"
+                            disabled={splitMethod === "equal"}
+                            min="0"
+                          />
+                          <span className="text-sm text-muted-foreground">
+                            {splitMethod === "percent" ? "%" : splitMethod === "shares" ? "shares" : "₹"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Summary */}
+                <div
+                  className={`mt-4 p-3 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
+                >
+                  <div className="flex justify-center text-sm">
+                    <span className={validation.isValid ? "text-money-green-600" : "text-red-600"}>
+                      {validation.message}
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
 
