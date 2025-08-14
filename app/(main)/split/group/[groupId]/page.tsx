@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { SwipeableExpenseCard } from "@/components/main/swipeable-expense-card"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
 import { BalanceDialog } from "@/components/main/balance-dialog"
+import { ExpenseDetailDialog } from "@/components/main/expense-detail-dialog"
 
 interface GroupMember {
   user_id: string
@@ -60,6 +61,8 @@ export default function GroupDetailPage() {
   const [showSplitDialog, setShowSplitDialog] = useState(false)
   const [showBalanceDialog, setShowBalanceDialog] = useState(false)
   const [editingExpense, setEditingExpense] = useState<GroupExpense | null>(null)
+  const [showExpenseDetail, setShowExpenseDetail] = useState(false)
+  const [selectedExpense, setSelectedExpense] = useState<GroupExpense | null>(null)
 
   const loadGroupData = async () => {
     try {
@@ -332,6 +335,11 @@ export default function GroupDetailPage() {
     loadGroupData() // Reload data after settlement
   }
 
+  const handleExpenseClick = (expense: GroupExpense) => {
+    setSelectedExpense(expense)
+    setShowExpenseDetail(true)
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background p-4">
@@ -453,6 +461,7 @@ export default function GroupDetailPage() {
                   expense={expense}
                   onEdit={() => handleEditExpense(expense)}
                   onDelete={() => handleDeleteExpense(expense.id)}
+                  onClick={() => handleExpenseClick(expense)}
                 />
               ))
             )}
@@ -475,6 +484,13 @@ export default function GroupDetailPage() {
           groupId={groupId}
           groupName={groupData.name}
           onBalanceSettled={handleBalanceSettled}
+        />
+
+        <ExpenseDetailDialog
+          isOpen={showExpenseDetail}
+          onClose={() => setShowExpenseDetail(false)}
+          expense={selectedExpense}
+          groupId={groupId}
         />
       </div>
     </div>
