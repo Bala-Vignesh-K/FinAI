@@ -131,25 +131,51 @@ export default function GroupSettingsPage() {
     try {
       setIsDeleting(true)
 
+      // First, settle all balances between all group members
+      const { data: groupExpenses, error: expensesError } = await supabase
+        .from("split_expenses")
+        .select("id")
+        .eq("group_id", groupId)
+
+      if (expensesError) {
+        console.error("Error fetching group expenses:", expensesError)
+        toast.error("Failed to settle group balances")
+        return
+      }
+
+      const expenseIds = groupExpenses?.map((e) => e.id) || []
+
+      if (expenseIds.length > 0) {
+        // Mark all unsettled participant records as settled
+        const { error: settleError } = await supabase
+          .from("split_expense_participants")
+          .update({ is_settled: true })
+          .in("split_expense_id", expenseIds)
+          .eq("is_settled", false)
+
+        if (settleError) {
+          console.error("Error settling group balances:", settleError)
+          toast.error("Failed to settle group balances")
+          return
+        }
+      }
+
       // Delete in correct order to avoid foreign key constraints
       // 1. Delete participants
       const { error: participantsError } = await supabase
         .from("split_expense_participants")
         .delete()
-        .in(
-          "split_expense_id",
-          (await supabase.from("split_expenses").select("id").eq("group_id", groupId)).data?.map((e) => e.id) || [],
-        )
+        .in("split_expense_id", expenseIds)
 
       if (participantsError) {
         console.error("Error deleting participants:", participantsError)
       }
 
       // 2. Delete expenses
-      const { error: expensesError } = await supabase.from("split_expenses").delete().eq("group_id", groupId)
+      const { error: expensesDeleteError } = await supabase.from("split_expenses").delete().eq("group_id", groupId)
 
-      if (expensesError) {
-        console.error("Error deleting expenses:", expensesError)
+      if (expensesDeleteError) {
+        console.error("Error deleting expenses:", expensesDeleteError)
       }
 
       // 3. Delete members
@@ -168,7 +194,7 @@ export default function GroupSettingsPage() {
         return
       }
 
-      toast.success("Group deleted successfully")
+      toast.success("All balances settled and group deleted successfully")
       router.push("/split")
     } catch (error) {
       console.error("Error deleting group:", error)
