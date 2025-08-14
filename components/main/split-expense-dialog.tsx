@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -74,6 +74,13 @@ export function SplitExpenseDialog({
   const [showGroupSelection, setShowGroupSelection] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
 
+  // Use refs to preserve transaction data
+  const transactionDataRef = useRef<{
+    description: string
+    amount: string
+    date: string
+  } | null>(null)
+
   const supabase = createClient()
 
   // Initialize form data when dialog opens
@@ -82,12 +89,23 @@ export function SplitExpenseDialog({
       loadCurrentUser()
 
       if (transaction) {
-        setDescription(transaction.description || "")
-        setAmount(transaction.amount.toString() || "")
+        const transactionDescription = transaction.description || ""
+        const transactionAmount = transaction.amount.toString() || ""
         // Format the date properly for the date input
         const transactionDate = new Date(transaction.date)
         const formattedDate = transactionDate.toISOString().split("T")[0]
-        setDate(formattedDate || "")
+
+        // Store in ref to preserve across re-renders
+        transactionDataRef.current = {
+          description: transactionDescription,
+          amount: transactionAmount,
+          date: formattedDate,
+        }
+
+        // Set initial state
+        setDescription(transactionDescription)
+        setAmount(transactionAmount)
+        setDate(formattedDate)
       } else if (editingExpense) {
         // When editing, always use amount method and load actual amounts
         setDescription(editingExpense.description || "")
@@ -98,6 +116,7 @@ export function SplitExpenseDialog({
         loadEditingExpenseData()
       } else {
         // Reset for new expense
+        transactionDataRef.current = null
         setDescription("")
         setAmount("")
         setDate(new Date().toISOString().split("T")[0])
@@ -216,6 +235,13 @@ export function SplitExpenseDialog({
         .sort((a, b) => a.user_name.localeCompare(b.user_name))
 
       setGroupMembers(combinedMembers)
+
+      // Restore transaction data from ref after loading group members
+      if (transactionDataRef.current && !editingExpense) {
+        setDescription(transactionDataRef.current.description)
+        setAmount(transactionDataRef.current.amount)
+        setDate(transactionDataRef.current.date)
+      }
 
       // Initialize participants if not editing
       if (!editingExpense) {
@@ -478,6 +504,7 @@ export function SplitExpenseDialog({
     setSplitMethod("amount")
     setParticipants([])
     setGroupMembers([])
+    transactionDataRef.current = null
     onClose()
   }
 
