@@ -84,10 +84,10 @@ export function SplitExpenseDialog({
 
   const supabase = createClient()
 
-  // A) Initialize the form ONCE per open
+  // === A) Initialize the form ONCE per open ===
   useEffect(() => {
     if (!isOpen) {
-      initializedRef.current = false // let it init next time
+      initializedRef.current = false // allow a fresh init next time it opens
       return
     }
     if (initializedRef.current) return
@@ -113,7 +113,7 @@ export function SplitExpenseDialog({
       setDate(transactionDataRef.current.date)
       setSplitMethod("amount")
     } else {
-      // brand-new split
+      // brand new split
       transactionDataRef.current = null
       setDescription("")
       setAmount("")
@@ -121,18 +121,21 @@ export function SplitExpenseDialog({
       setSplitMethod("amount")
     }
 
-    initializedRef.current = true
-  }, [isOpen]) // <-- no selectedGroupId here
+    // If the parent already passed a preselected group, load it
+    if (selectedGroupId) {
+      setSelectedGroup(selectedGroupId)
+    }
 
-  // B) Load members when a group is available; do NOT touch description/amount/date here
+    initializedRef.current = true
+  }, [isOpen]) // <-- NO selectedGroupId here
+
+  // === B) Load members when a group is selected (does NOT touch desc/amount/date) ===
   useEffect(() => {
     if (!isOpen) return
-    const gid = selectedGroupId || selectedGroup // prefer the prop if parent preselects
+    const gid = selectedGroup || selectedGroupId || ""
     if (!gid) return
-
-    if (gid !== selectedGroup) setSelectedGroup(gid)
     loadGroupMembers(gid)
-  }, [isOpen, selectedGroupId]) // <-- this effect only loads members
+  }, [isOpen, selectedGroup, selectedGroupId]) // safe: this effect only loads members
 
   const loadCurrentUser = async () => {
     const {
@@ -241,7 +244,7 @@ export function SplitExpenseDialog({
       setGroupMembers(combinedMembers)
 
       // Restore description/amount/date if we had a prefill
-      if (!editingExpense && transactionDataRef.current) {
+      if (transactionDataRef.current && !editingExpense) {
         setDescription(transactionDataRef.current.description)
         setAmount(transactionDataRef.current.amount)
         setDate(transactionDataRef.current.date)
@@ -571,7 +574,7 @@ export function SplitExpenseDialog({
       <Dialog
         open={isOpen}
         onOpenChange={(open) => {
-          if (!open) handleClose() // only reset on close
+          if (!open) handleClose() // only reset when parent dialog actually closes
         }}
       >
         <DialogContent className="max-w-2xl mx-auto bg-background">
