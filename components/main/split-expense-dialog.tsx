@@ -11,7 +11,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { Users, Calendar, Loader2 } from "lucide-react"
-import { GroupSelectionDialog } from "./group-selection-dialog"
+import { GroupSelectionContent } from "./group-selection-content"
+import { setCurrentUser } from "@/lib/user"
 
 interface Transaction {
   id: string
@@ -71,10 +72,7 @@ export function SplitExpenseDialog({
   const [participants, setParticipants] = useState<Participant[]>([])
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([])
   const [loading, setLoading] = useState(false)
-  const [showGroupSelection, setShowGroupSelection] = useState(false)
-  const [currentUser, setCurrentUser] = useState<any>(null)
-
-  // Use refs to preserve transaction data
+  const [stage, setStage] = useState<"pick-group" | "form">(selectedGroupId ? "form" : "pick-group")
   const transactionDataRef = useRef<{
     description: string
     amount: string
@@ -84,7 +82,6 @@ export function SplitExpenseDialog({
 
   const supabase = createClient()
 
-  // Initialize ONCE per open
   useEffect(() => {
     if (!isOpen) {
       initializedRef.current = false
@@ -120,13 +117,17 @@ export function SplitExpenseDialog({
       setSplitMethod("amount")
     }
 
-    // optional: seed local selection once
     if (selectedGroupId) setSelectedGroup(selectedGroupId)
 
     initializedRef.current = true
-  }, [isOpen, transaction, editingExpense]) // <-- updated dependencies
+  }, [isOpen, transaction, editingExpense])
 
-  // Load members in a separate effect that doesn't touch description/amount/date
+  useEffect(() => {
+    if ((selectedGroupId || selectedGroup) && stage === "pick-group") {
+      setStage("form")
+    }
+  }, [selectedGroupId, selectedGroup, stage])
+
   useEffect(() => {
     if (!isOpen) return
     const gid = selectedGroup || selectedGroupId || ""
@@ -145,7 +146,6 @@ export function SplitExpenseDialog({
       return
     }
 
-    // Get user profile
     const { data: profile, error: profileError } = await supabase
       .from("user_profiles")
       .select("full_name")
@@ -165,7 +165,6 @@ export function SplitExpenseDialog({
     if (!editingExpense?.original_expense_id) return
 
     try {
-      // Load participants using original_expense_id
       const { data: participantData, error: participantError } = await supabase
         .from("split_expense_participants")
         .select("user_id, user_name, amount_owed")
@@ -176,12 +175,11 @@ export function SplitExpenseDialog({
         return
       }
 
-      // Convert to participant format with actual amounts
       const loadedParticipants: Participant[] =
         participantData?.map((p) => ({
           userId: p.user_id,
           userName: p.user_name,
-          amount: p.amount_owed, // Use actual amount from database
+          amount: p.amount_owed,
           percentage: 0,
           shares: 1,
           isSelected: true,
@@ -195,7 +193,6 @@ export function SplitExpenseDialog({
 
   const loadGroupMembers = async (groupId: string) => {
     try {
-      // First get the group members with their user IDs
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
         .select("user_id, mobile_number")
@@ -213,7 +210,6 @@ export function SplitExpenseDialog({
         return
       }
 
-      // Then get the user profiles for these members
       const userIds = members.map((m) => m.user_id)
       const { data: profiles, error: profilesError } = await supabase
         .from("user_profiles")
@@ -226,7 +222,6 @@ export function SplitExpenseDialog({
         return
       }
 
-      // Combine the data
       const combinedMembers: GroupMember[] = members
         .map((member) => {
           const profile = profiles?.find((p) => p.user_id === member.user_id)
@@ -240,14 +235,12 @@ export function SplitExpenseDialog({
 
       setGroupMembers(combinedMembers)
 
-      // Restore description/amount/date if we had a prefill
       if (transactionDataRef.current && !editingExpense) {
         setDescription(transactionDataRef.current.description)
         setAmount(transactionDataRef.current.amount)
         setDate(transactionDataRef.current.date)
       }
 
-      // Initialize participants only; do NOT touch description/amount/date here
       if (!editingExpense) {
         setParticipants(
           combinedMembers.map((member) => ({
@@ -268,15 +261,14 @@ export function SplitExpenseDialog({
 
   const handleGroupSelect = (groupId: string) => {
     setSelectedGroup(groupId)
-    setShowGroupSelection(false)
     loadGroupMembers(groupId)
+    setStage("form")
   }
 
   const handleParticipantToggle = (userId: string) => {
     setParticipants((prev) => {
       const updated = prev.map((p) => (p.userId === userId ? { ...p, isSelected: !p.isSelected } : p))
 
-      // Recalculate amounts based on current method
       if (splitMethod === "equal") {
         const selectedCount = updated.filter((p) => p.isSelected).length
         const amountPerPerson = selectedCount > 0 ? Number.parseFloat(amount || "0") / selectedCount : 0
@@ -329,7 +321,6 @@ export function SplitExpenseDialog({
   }
 
   const handleSharesChange = (userId: string, newShares: string) => {
-    // Only unselect if the value is explicitly 0, not empty string
     const shares = newShares === "" ? 1 : Number.parseInt(newShares) || 0
     const shouldBeSelected = shares > 0
 
@@ -338,7 +329,6 @@ export function SplitExpenseDialog({
         p.userId === userId ? { ...p, shares: shares, isSelected: shouldBeSelected } : p,
       )
 
-      // Recalculate amounts based on new shares
       const selectedParticipants = updated.filter((p) => p.isSelected)
       const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
       const totalAmount = Number.parseFloat(amount || "0")
@@ -365,7 +355,6 @@ export function SplitExpenseDialog({
         })),
       )
     } else if (method === "amount") {
-      // Keep current amounts but ensure selection state matches
       setParticipants((prev) =>
         prev.map((p) => ({
           ...p,
@@ -373,7 +362,6 @@ export function SplitExpenseDialog({
         })),
       )
     } else if (method === "percent") {
-      // Set equal percentages for selected participants
       const selectedParticipants = participants.filter((p) => p.isSelected)
       const percentPerPerson = selectedParticipants.length > 0 ? 100 / selectedParticipants.length : 0
       const totalAmount = Number.parseFloat(amount || "0")
@@ -386,17 +374,14 @@ export function SplitExpenseDialog({
         })),
       )
     } else if (method === "shares") {
-      // Preserve existing shares for selected participants, set 1 for newly selected ones
       const selectedParticipants = participants.filter((p) => p.isSelected)
 
       setParticipants((prev) => {
         const updated = prev.map((p) => ({
           ...p,
-          // Keep existing shares if > 0, otherwise set to 1 for selected participants
           shares: p.isSelected ? (p.shares > 0 ? p.shares : 1) : p.shares,
         }))
 
-        // Recalculate amounts based on shares
         const selectedUpdated = updated.filter((p) => p.isSelected)
         const totalShares = selectedUpdated.reduce((sum, p) => sum + p.shares, 0)
         const totalAmount = Number.parseFloat(amount || "0")
@@ -421,7 +406,6 @@ export function SplitExpenseDialog({
       return
     }
 
-    // Validate based on split method
     if (splitMethod === "percent") {
       const totalPercentage = selectedParticipants.reduce((sum, p) => sum + p.percentage, 0)
       if (Math.abs(totalPercentage - 100) > 0.01) {
@@ -435,7 +419,6 @@ export function SplitExpenseDialog({
         return
       }
     } else {
-      // For amount and equal methods, validate total amounts
       const totalParticipantAmount = selectedParticipants.reduce((sum, p) => sum + p.amount, 0)
       const expenseAmount = Number.parseFloat(amount)
 
@@ -486,7 +469,6 @@ export function SplitExpenseDialog({
 
       toast.success(editingExpense ? "Split updated successfully" : "Split created successfully")
 
-      // Safety check before calling onCreated
       if (typeof onCreated === "function") {
         onCreated()
       }
@@ -511,6 +493,7 @@ export function SplitExpenseDialog({
     setGroupMembers([])
     transactionDataRef.current = null
     initializedRef.current = false
+    setStage(selectedGroupId ? "form" : "pick-group")
     onClose()
   }
 
@@ -567,38 +550,41 @@ export function SplitExpenseDialog({
   const validation = getValidationMessage()
 
   return (
-    <>
-      <Dialog
-        open={isOpen}
-        onOpenChange={(open) => {
-          if (!open) handleClose() // only wipe when actually closing
-        }}
-      >
-        <DialogContent className="max-w-2xl mx-auto bg-background">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-money-green-500" />
-              {editingExpense ? "Edit Split" : "Create Split"}
-            </DialogTitle>
-          </DialogHeader>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) handleClose()
+      }}
+    >
+      <DialogContent className="max-w-2xl mx-auto bg-background">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-money-green-500" />
+            {editingExpense ? "Edit Split" : "Create Split"}
+          </DialogTitle>
+        </DialogHeader>
 
+        {stage === "pick-group" ? (
+          <div className="space-y-4">
+            <Label>Select a group</Label>
+            <GroupSelectionContent onSelect={handleGroupSelect} />
+          </div>
+        ) : (
           <div className="space-y-6">
-            {/* Group Selection */}
             {!selectedGroup && (
               <div>
                 <Label>Group</Label>
                 <Button
                   variant="outline"
-                  onClick={() => setShowGroupSelection(true)}
+                  onClick={() => setStage("pick-group")}
                   className="w-full justify-start border-money-green-200 hover:bg-money-green-50"
                 >
                   <Users className="h-4 w-4 mr-2" />
-                  {selectedGroup ? "Change Group" : "Select Group"}
+                  Select Group
                 </Button>
               </div>
             )}
 
-            {/* Basic Details */}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="description">Description</Label>
@@ -655,7 +641,6 @@ export function SplitExpenseDialog({
               </div>
             </div>
 
-            {/* Split Method */}
             <div>
               <Label>Split method</Label>
               <div className="flex gap-2 mt-2">
@@ -706,7 +691,6 @@ export function SplitExpenseDialog({
               </div>
             </div>
 
-            {/* Participants */}
             {groupMembers.length > 0 && (
               <div>
                 <Label>Split with</Label>
@@ -747,7 +731,6 @@ export function SplitExpenseDialog({
                               }
                             }}
                             onFocus={(e) => {
-                              // Auto-select the text when input is focused
                               e.target.select()
                             }}
                             className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -765,7 +748,6 @@ export function SplitExpenseDialog({
                   ))}
                 </div>
 
-                {/* Summary */}
                 <div
                   className={`mt-4 p-3 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
                 >
@@ -778,7 +760,6 @@ export function SplitExpenseDialog({
               </div>
             )}
 
-            {/* Actions */}
             <div className="flex gap-3 pt-4">
               <Button
                 variant="outline"
@@ -805,14 +786,8 @@ export function SplitExpenseDialog({
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
-
-      <GroupSelectionDialog
-        isOpen={showGroupSelection}
-        onClose={() => setShowGroupSelection(false)}
-        onSelect={handleGroupSelect}
-      />
-    </>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
