@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     }
 
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 30000)
+    const timeoutId = setTimeout(() => controller.abort(), 120000)
 
     try {
       const response = await fetch("https://finapp-j49d.onrender.com/insights_chat", {
