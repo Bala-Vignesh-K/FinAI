@@ -1,13 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Card, CardContent } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { createClient } from "@/lib/supabase/client"
-import { Calendar, User, Users, DollarSign } from "lucide-react"
-import { toast } from "sonner"
+import { Calendar, Users, DollarSign } from "lucide-react"
 
 interface GroupExpense {
   id: string
@@ -16,10 +14,7 @@ interface GroupExpense {
   paid_by: string
   paid_by_name: string
   expense_date: string
-  participants_count: number
-  created_at: string
   original_expense_id: string | null
-  settled_participants?: string[]
 }
 
 interface ExpenseParticipant {
@@ -33,144 +28,133 @@ interface ExpenseDetailDialogProps {
   isOpen: boolean
   onClose: () => void
   expense: GroupExpense | null
-  groupId: string
 }
 
-export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: ExpenseDetailDialogProps) {
+export function ExpenseDetailDialog({ isOpen, onClose, expense }: ExpenseDetailDialogProps) {
   const [participants, setParticipants] = useState<ExpenseParticipant[]>([])
   const [loading, setLoading] = useState(false)
+
   const supabase = createClient()
 
-  const loadExpenseDetails = async () => {
-    if (!expense) return
+  useEffect(() => {
+    if (isOpen && expense?.original_expense_id) {
+      loadParticipants()
+    }
+  }, [isOpen, expense])
 
+  const loadParticipants = async () => {
+    if (!expense?.original_expense_id) return
+
+    setLoading(true)
     try {
-      setLoading(true)
-
-      // Get expense participants
-      const { data: participantData, error: participantError } = await supabase
+      const { data: participantData, error } = await supabase
         .from("split_expense_participants")
         .select("user_id, user_name, amount_owed, is_settled")
-        .eq("split_expense_id", expense.id)
+        .eq("split_expense_id", expense.original_expense_id)
         .order("user_name")
 
-      if (participantError) {
-        console.error("Error loading participants:", participantError)
-        toast.error("Failed to load expense details")
+      if (error) {
+        console.error("Error loading participants:", error)
         return
       }
 
       setParticipants(participantData || [])
     } catch (error) {
-      console.error("Error loading expense details:", error)
-      toast.error("Failed to load expense details")
+      console.error("Error loading participants:", error)
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    if (isOpen && expense) {
-      loadExpenseDetails()
-    }
-  }, [isOpen, expense])
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
+  }
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleDateString("en-IN", {
+    return new Date(dateString).toLocaleDateString("en-IN", {
       day: "numeric",
       month: "long",
       year: "numeric",
     })
   }
 
-  const formatCurrency = (amount: number) => {
-    return `₹${amount.toLocaleString("en-IN")}`
-  }
-
   if (!expense) return null
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md mx-auto">
+      <DialogContent className="max-w-md mx-auto bg-background">
         <DialogHeader>
           <DialogTitle>Expense Details</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-6">
           {/* Expense Info */}
-          <Card>
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-money-green-500" />
-                <span className="font-medium">{expense.description}</span>
-              </div>
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-lg font-semibold text-money-green-600">{expense.description}</h3>
+            </div>
 
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Calendar className="h-4 w-4" />
-                <span>{formatDate(expense.expense_date)}</span>
-              </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Calendar className="h-4 w-4" />
+              <span>{formatDate(expense.expense_date)}</span>
+            </div>
 
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <User className="h-4 w-4" />
-                <span>Paid by {expense.paid_by_name}</span>
-              </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <DollarSign className="h-4 w-4" />
+              <span>Paid by {expense.paid_by_name}</span>
+            </div>
 
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Users className="h-4 w-4" />
-                <span>{expense.participants_count} participants</span>
-              </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Users className="h-4 w-4" />
+              <span>{participants.length} participants</span>
+            </div>
 
-              <Separator />
+            <div className="text-right">
+              <span className="text-sm text-muted-foreground">Total Amount:</span>
+              <div className="text-2xl font-bold text-money-green-600">₹{expense.total_amount.toFixed(2)}</div>
+            </div>
+          </div>
 
-              <div className="flex justify-between items-center">
-                <span className="font-medium">Total Amount:</span>
-                <span className="text-lg font-bold text-money-green-500">{formatCurrency(expense.total_amount)}</span>
-              </div>
-            </CardContent>
-          </Card>
+          {/* Share Breakdown */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-money-green-600" />
+              <h4 className="font-medium">Share Breakdown</h4>
+            </div>
 
-          {/* Participants */}
-          <Card>
-            <CardContent className="p-4">
-              <h3 className="font-medium mb-3 flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                Share Breakdown
-              </h3>
-
-              {loading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-12 bg-muted animate-pulse rounded" />
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {participants.map((participant) => (
-                    <div
-                      key={participant.user_id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-purple-500/20 rounded-full flex items-center justify-center">
-                          <span className="text-xs font-medium text-purple-500">
-                            {participant.user_name.charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                        <span className="text-sm font-medium">{participant.user_name}</span>
-                        {participant.is_settled && (
-                          <Badge variant="secondary" className="text-xs">
-                            Settled
-                          </Badge>
-                        )}
-                      </div>
-                      <span className="text-sm font-medium">{formatCurrency(participant.amount_owed)}</span>
+            {loading ? (
+              <div className="text-center py-4 text-muted-foreground">Loading participants...</div>
+            ) : (
+              <div className="space-y-2">
+                {participants.map((participant) => (
+                  <div
+                    key={participant.user_id}
+                    className="flex items-center justify-between p-3 bg-muted/20 rounded-lg"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="bg-money-green-100 text-money-green-600 text-xs">
+                          {getInitials(participant.user_name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="font-medium text-sm">{participant.user_name}</span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">₹{participant.amount_owed.toFixed(2)}</span>
+                      <Badge variant={participant.is_settled ? "default" : "secondary"} className="text-xs">
+                        {participant.is_settled ? "Settled" : "Unsettled"}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
