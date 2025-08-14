@@ -80,55 +80,53 @@ export function SplitExpenseDialog({
     amount: string
     date: string
   } | null>(null)
+  const initializedRef = useRef(false)
 
   const supabase = createClient()
 
-  // Initialize form data when dialog opens
+  // Initialize form data exactly once when dialog opens
   useEffect(() => {
-    if (isOpen) {
-      loadCurrentUser()
-
-      if (transaction) {
-        const transactionDescription = transaction.description || ""
-        const transactionAmount = transaction.amount.toString() || ""
-        // Format the date properly for the date input
-        const transactionDate = new Date(transaction.date)
-        const formattedDate = transactionDate.toISOString().split("T")[0]
-
-        // Store in ref to preserve across re-renders
-        transactionDataRef.current = {
-          description: transactionDescription,
-          amount: transactionAmount,
-          date: formattedDate,
-        }
-
-        // Set initial state
-        setDescription(transactionDescription)
-        setAmount(transactionAmount)
-        setDate(formattedDate)
-      } else if (editingExpense) {
-        // When editing, always use amount method and load actual amounts
-        setDescription(editingExpense.description || "")
-        setAmount(editingExpense.total_amount.toString() || "")
-        setDate(editingExpense.expense_date || "")
-        setPaidBy(editingExpense.paid_by || "")
-        setSplitMethod("amount") // Always show amounts when editing
-        loadEditingExpenseData()
-      } else {
-        // Reset for new expense
-        transactionDataRef.current = null
-        setDescription("")
-        setAmount("")
-        setDate(new Date().toISOString().split("T")[0])
-        setSplitMethod("amount")
-      }
-
-      if (selectedGroupId) {
-        setSelectedGroup(selectedGroupId)
-        loadGroupMembers(selectedGroupId)
-      }
+    if (!isOpen) {
+      initializedRef.current = false // allow init next time it opens
+      return
     }
-  }, [isOpen, selectedGroupId])
+    if (initializedRef.current) return
+
+    loadCurrentUser()
+
+    if (editingExpense) {
+      setDescription(editingExpense.description || "")
+      setAmount(editingExpense.total_amount.toString() || "")
+      setDate(editingExpense.expense_date || "")
+      setPaidBy(editingExpense.paid_by || "")
+      setSplitMethod("amount")
+      loadEditingExpenseData()
+    } else if (transaction) {
+      const formattedDate = new Date(transaction.date).toISOString().split("T")[0]
+      transactionDataRef.current = {
+        description: transaction.description || "",
+        amount: (transaction.amount ?? 0).toString(),
+        date: formattedDate,
+      }
+      setDescription(transactionDataRef.current.description)
+      setAmount(transactionDataRef.current.amount)
+      setDate(transactionDataRef.current.date)
+      setSplitMethod("amount")
+    } else {
+      transactionDataRef.current = null
+      setDescription("")
+      setAmount("")
+      setDate(new Date().toISOString().split("T")[0])
+      setSplitMethod("amount")
+    }
+
+    if (selectedGroupId) {
+      setSelectedGroup(selectedGroupId)
+      loadGroupMembers(selectedGroupId)
+    }
+
+    initializedRef.current = true
+  }, [isOpen]) // removed selectedGroupId from dependencies
 
   const loadCurrentUser = async () => {
     const {
@@ -236,24 +234,25 @@ export function SplitExpenseDialog({
 
       setGroupMembers(combinedMembers)
 
-      // Restore transaction data from ref after loading group members
-      if (transactionDataRef.current && !editingExpense) {
+      // Restore description/amount/date if we had a prefill
+      if (!editingExpense && transactionDataRef.current) {
         setDescription(transactionDataRef.current.description)
         setAmount(transactionDataRef.current.amount)
         setDate(transactionDataRef.current.date)
       }
 
-      // Initialize participants if not editing
+      // Initialize participants only; do NOT touch description/amount/date here
       if (!editingExpense) {
-        const initialParticipants: Participant[] = combinedMembers.map((member) => ({
-          userId: member.user_id,
-          userName: member.user_name,
-          amount: 0,
-          percentage: 0,
-          shares: 1,
-          isSelected: false,
-        }))
-        setParticipants(initialParticipants)
+        setParticipants(
+          combinedMembers.map((member) => ({
+            userId: member.user_id,
+            userName: member.user_name,
+            amount: 0,
+            percentage: 0,
+            shares: 1,
+            isSelected: false,
+          })),
+        )
       }
     } catch (error) {
       console.error("Error loading group members:", error)
@@ -505,6 +504,7 @@ export function SplitExpenseDialog({
     setParticipants([])
     setGroupMembers([])
     transactionDataRef.current = null
+    initializedRef.current = false
     onClose()
   }
 
@@ -562,7 +562,12 @@ export function SplitExpenseDialog({
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={handleClose}>
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) handleClose()
+        }}
+      >
         <DialogContent className="max-w-2xl mx-auto bg-background">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
