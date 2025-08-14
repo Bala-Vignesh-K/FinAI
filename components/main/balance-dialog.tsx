@@ -93,7 +93,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       // Get all unsettled participants
       const { data: allParticipants, error: participantsError } = await supabase
         .from("split_expense_participants")
-        .select("user_id, user_name, mobile_number, amount_owed, split_expense_id")
+        .select("user_id, user_name, amount_owed, split_expense_id") // Updated line
         .in("split_expense_id", expenseIds)
         .eq("is_settled", false)
 
@@ -141,7 +141,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
           userBalances.set(key, {
             user_id: participant.user_id,
             user_name: participant.user_name,
-            mobile_number: participant.mobile_number,
+            mobile_number: "", // Updated line
             owedByUser: 0,
             owesToUser: 0,
           })
@@ -178,7 +178,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
             userBalances.set(key, {
               user_id: expense.paid_by,
               user_name: expense.paid_by_name,
-              mobile_number: "", // We don't have this for removed members
+              mobile_number: "", // Updated line
               owedByUser: 0,
               owesToUser: 0,
             })
