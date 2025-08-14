@@ -11,8 +11,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { Users, Calendar, Loader2 } from "lucide-react"
-import { GroupSelectionContent } from "./group-selection-content"
-import { setCurrentUser } from "@/lib/user"
 
 interface Transaction {
   id: string
@@ -53,6 +51,107 @@ interface SplitExpenseDialogProps {
   transaction: Transaction | null
   selectedGroupId: string | null
   editingExpense?: GroupExpense | null
+}
+
+interface Group {
+  id: string
+  name: string
+  member_count: number
+}
+
+function InlineGroupSelection({ onSelect }: { onSelect: (groupId: string) => void }) {
+  const [groups, setGroups] = useState<Group[]>([])
+  const [loading, setLoading] = useState(true)
+  const supabase = createClient()
+
+  useEffect(() => {
+    loadGroups()
+  }, [])
+
+  const loadGroups = async () => {
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+
+      if (userError || !user) {
+        toast.error("Please log in to continue")
+        return
+      }
+
+      const { data: groups, error: groupsError } = await supabase
+        .from("split_groups")
+        .select(`
+          id,
+          name,
+          split_group_members!inner(count)
+        `)
+        .eq("split_group_members.user_id", user.id)
+
+      if (groupsError) {
+        console.error("Error loading groups:", groupsError)
+        toast.error("Failed to load groups")
+        return
+      }
+
+      const formattedGroups =
+        groups?.map((group) => ({
+          id: group.id,
+          name: group.name,
+          member_count: group.split_group_members?.length || 0,
+        })) || []
+
+      setGroups(formattedGroups)
+    } catch (error) {
+      console.error("Error loading groups:", error)
+      toast.error("Failed to load groups")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-6 w-6 animate-spin text-money-green-500" />
+      </div>
+    )
+  }
+
+  if (groups.length === 0) {
+    return (
+      <div className="text-center p-8 text-muted-foreground">
+        <Users className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+        <p>No groups found. Create a group first to split expenses.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="max-h-72 overflow-y-auto space-y-2">
+      {groups.map((group) => (
+        <Button
+          key={group.id}
+          variant="outline"
+          className="w-full justify-start p-4 h-auto border-money-green-200 hover:bg-money-green-50 bg-transparent"
+          onClick={() => onSelect(group.id)}
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-money-green-100 rounded-full">
+              <Users className="h-4 w-4 text-money-green-600" />
+            </div>
+            <div className="text-left">
+              <div className="font-medium">{group.name}</div>
+              <div className="text-sm text-muted-foreground">
+                {group.member_count} member{group.member_count !== 1 ? "s" : ""}
+              </div>
+            </div>
+          </div>
+        </Button>
+      ))}
+    </div>
+  )
 }
 
 export function SplitExpenseDialog({
@@ -157,7 +256,6 @@ export function SplitExpenseDialog({
       return
     }
 
-    setCurrentUser({ id: user.id, name: profile.full_name })
     setPaidBy(user.id)
   }
 
@@ -566,8 +664,8 @@ export function SplitExpenseDialog({
 
         {stage === "pick-group" ? (
           <div className="space-y-4">
-            <Label>Select a group</Label>
-            <GroupSelectionContent onSelect={handleGroupSelect} />
+            <div className="text-sm text-muted-foreground">Please select a group to split the expense with.</div>
+            <InlineGroupSelection onSelect={handleGroupSelect} />
           </div>
         ) : (
           <div className="space-y-6">
