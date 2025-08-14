@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -56,7 +56,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
     onClose()
   }
 
-  // Manual search (still available on button), but we also auto-search on input below.
+  // Manual search only when user clicks search button
   async function search() {
     const q = query.trim()
     if (!q) {
@@ -88,50 +88,6 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
       setSearching(false)
     }
   }
-
-  // Auto-search as user types (debounced)
-  useEffect(() => {
-    const q = query.trim()
-    // Clear existing results when query is empty
-    if (!q) {
-      setResults([])
-      if (abortRef.current) abortRef.current.abort()
-      setSearching(false)
-      return
-    }
-
-    setSearching(true)
-    // Cancel previous
-    if (abortRef.current) abortRef.current.abort()
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/split/search-users?q=${encodeURIComponent(q)}`, {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-          signal: ctrl.signal,
-        })
-        const json = await res.json()
-        if (!res.ok) throw new Error(json?.error || "Search failed")
-        const hits = (json?.users || []) as UserHit[]
-        setResults(hits.filter((h) => !selected.some((s) => s.mobile_number === h.mobile_number)))
-      } catch (e: any) {
-        if (e?.name !== "AbortError") {
-          toast.error(e?.message || "Failed to search")
-        }
-      } finally {
-        setSearching(false)
-      }
-    }, 300) // debounce 300ms
-
-    return () => {
-      clearTimeout(t)
-      ctrl.abort()
-    }
-  }, [query, selected])
 
   function add(u: UserHit) {
     setSelected((prev) => (prev.some((p) => p.mobile_number === u.mobile_number) ? prev : [...prev, u]))

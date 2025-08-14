@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -45,13 +45,11 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
     onClose()
   }
 
-  // Auto-search as user types (debounced)
-  useEffect(() => {
+  // Manual search only when user clicks search button
+  async function search() {
     const q = query.trim()
     if (!q) {
       setResults([])
-      if (abortRef.current) abortRef.current.abort()
-      setSearching(false)
       return
     }
 
@@ -60,32 +58,25 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
     const ctrl = new AbortController()
     abortRef.current = ctrl
 
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/split/search-users?q=${encodeURIComponent(q)}`, {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-          signal: ctrl.signal,
-        })
-        const json = await res.json()
-        if (!res.ok) throw new Error(json?.error || "Search failed")
-        const hits = (json?.users || []) as UserHit[]
-        setResults(hits)
-      } catch (e: any) {
-        if (e?.name !== "AbortError") {
-          toast.error(e?.message || "Failed to search")
-        }
-      } finally {
-        setSearching(false)
+    try {
+      const res = await fetch(`/api/split/search-users?q=${encodeURIComponent(q)}`, {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+        signal: ctrl.signal,
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json?.error || "Search failed")
+      const hits = (json?.users || []) as UserHit[]
+      setResults(hits)
+    } catch (e: any) {
+      if (e?.name !== "AbortError") {
+        toast.error(e?.message || "Failed to search")
       }
-    }, 300)
-
-    return () => {
-      clearTimeout(t)
-      ctrl.abort()
+    } finally {
+      setSearching(false)
     }
-  }, [query])
+  }
 
   const addMember = async (mobile: string) => {
     setAdding(mobile)
@@ -132,7 +123,7 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
                 placeholder="Start typing a number..."
                 className="flex-1"
               />
-              <Button size="icon" disabled={searching} aria-label="Search users">
+              <Button size="icon" onClick={search} disabled={searching} aria-label="Search users">
                 {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               </Button>
             </div>
