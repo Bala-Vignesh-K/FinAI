@@ -84,10 +84,10 @@ export function SplitExpenseDialog({
 
   const supabase = createClient()
 
-  // Initialize form data exactly once when dialog opens
+  // A) Initialize the form ONCE per open
   useEffect(() => {
     if (!isOpen) {
-      initializedRef.current = false // allow init next time it opens
+      initializedRef.current = false // let it init next time
       return
     }
     if (initializedRef.current) return
@@ -113,6 +113,7 @@ export function SplitExpenseDialog({
       setDate(transactionDataRef.current.date)
       setSplitMethod("amount")
     } else {
+      // brand-new split
       transactionDataRef.current = null
       setDescription("")
       setAmount("")
@@ -120,13 +121,18 @@ export function SplitExpenseDialog({
       setSplitMethod("amount")
     }
 
-    if (selectedGroupId) {
-      setSelectedGroup(selectedGroupId)
-      loadGroupMembers(selectedGroupId)
-    }
-
     initializedRef.current = true
-  }, [isOpen]) // removed selectedGroupId from dependencies
+  }, [isOpen]) // <-- no selectedGroupId here
+
+  // B) Load members when a group is available; do NOT touch description/amount/date here
+  useEffect(() => {
+    if (!isOpen) return
+    const gid = selectedGroupId || selectedGroup // prefer the prop if parent preselects
+    if (!gid) return
+
+    if (gid !== selectedGroup) setSelectedGroup(gid)
+    loadGroupMembers(gid)
+  }, [isOpen, selectedGroupId]) // <-- this effect only loads members
 
   const loadCurrentUser = async () => {
     const {
@@ -565,7 +571,7 @@ export function SplitExpenseDialog({
       <Dialog
         open={isOpen}
         onOpenChange={(open) => {
-          if (!open) handleClose()
+          if (!open) handleClose() // only reset on close
         }}
       >
         <DialogContent className="max-w-2xl mx-auto bg-background">
@@ -578,7 +584,7 @@ export function SplitExpenseDialog({
 
           <div className="space-y-6">
             {/* Group Selection */}
-            {!selectedGroupId && (
+            {!selectedGroup && (
               <div>
                 <Label>Group</Label>
                 <Button
