@@ -34,7 +34,6 @@ export default function SplitPage() {
     try {
       setLoading(true)
 
-      // Get current user
       const {
         data: { user },
         error: userError,
@@ -44,7 +43,6 @@ export default function SplitPage() {
         return
       }
 
-      // Get current user's profile
       const { data: currentUserProfile, error: profileError } = await supabase
         .from("user_profiles")
         .select("full_name")
@@ -57,7 +55,6 @@ export default function SplitPage() {
         return
       }
 
-      // Get groups where user is a member
       const { data: membershipData, error: membershipError } = await supabase
         .from("split_group_members")
         .select(`
@@ -76,20 +73,17 @@ export default function SplitPage() {
         return
       }
 
-      // Process groups and get additional data
       const groupsData: Group[] = []
       let totalUserBalance = 0
 
       for (const membership of membershipData || []) {
         const group = membership.split_groups
 
-        // Get member count
         const { count: memberCount } = await supabase
           .from("split_group_members")
           .select("*", { count: "exact", head: true })
           .eq("group_id", group.id)
 
-        // Get total expenses for this group
         const { data: expenses, error: expensesError } = await supabase
           .from("split_expenses")
           .select("total_amount")
@@ -97,7 +91,6 @@ export default function SplitPage() {
 
         const totalExpenses = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
-        // Calculate user's balance for this group using the corrected logic
         const userBalance = await calculateUserBalanceForGroup(user.id, group.id, currentUserProfile.full_name)
         totalUserBalance += userBalance
 
@@ -128,7 +121,6 @@ export default function SplitPage() {
     currentUserName: string,
   ): Promise<number> => {
     try {
-      // Get current group members (excluding removed members)
       const { data: currentMembers, error: membersError } = await supabase
         .from("split_group_members")
         .select("user_id")
@@ -141,7 +133,6 @@ export default function SplitPage() {
 
       const currentMemberIds = currentMembers?.map((member) => member.user_id) || []
 
-      // Get user profiles for current members to get their names
       const { data: memberProfiles, error: profilesError } = await supabase
         .from("user_profiles")
         .select("user_id, full_name")
@@ -154,7 +145,6 @@ export default function SplitPage() {
 
       const currentMemberNames = memberProfiles?.map((profile) => profile.full_name) || []
 
-      // Get all expenses in this group
       const { data: allExpenses, error: expensesError } = await supabase
         .from("split_expenses")
         .select("id, paid_by_name")
@@ -165,8 +155,6 @@ export default function SplitPage() {
         return 0
       }
 
-      // Calculate what current user is owed (current user paid, others participated - unsettled)
-      // Only include participants who are still current members
       const currentUserPaidExpenseIds =
         allExpenses?.filter((expense) => expense.paid_by_name === currentUserName).map((expense) => expense.id) || []
 
@@ -177,14 +165,11 @@ export default function SplitPage() {
         .neq("user_name", currentUserName)
         .eq("is_settled", false)
 
-      // Filter to only include current members
       const filteredOwedData =
         currentUserOwedData?.filter((participant) => currentMemberNames.includes(participant.user_name)) || []
 
       const currentUserOwed = filteredOwedData.reduce((sum, participant) => sum + participant.amount_owed, 0)
 
-      // Calculate what current user owes (others paid, current user participated - unsettled)
-      // Only include expenses paid by current members
       const othersPaidExpenseIds =
         allExpenses
           ?.filter(
@@ -201,7 +186,6 @@ export default function SplitPage() {
 
       const currentUserOwes = currentUserOwesData?.reduce((sum, participant) => sum + participant.amount_owed, 0) || 0
 
-      // Net balance = what user is owed - what user owes
       return currentUserOwed - currentUserOwes
     } catch (error) {
       console.error("Error calculating user balance:", error)
@@ -234,7 +218,7 @@ export default function SplitPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background p-4">
+      <div className="min-h-screen bg-background p-3">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-center h-64">
             <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
@@ -245,32 +229,32 @@ export default function SplitPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4">
+    <div className="min-h-screen bg-background p-3">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold">Split Expenses</h1>
-            <p className="text-sm text-muted-foreground">Manage your group expenses and splits</p>
+            <h1 className="text-xl font-bold">Split Expenses</h1>
+            <p className="text-xs text-muted-foreground">Manage your group expenses and splits</p>
           </div>
         </div>
 
         {/* Overall Balance */}
-        <Card className="mb-6 cred-card">
-          <CardContent className="p-6">
+        <Card className="mb-4 cred-card">
+          <CardContent className="p-4">
             <div className="text-center">
-              <h2 className="text-lg font-medium text-muted-foreground mb-2">Your Overall Balance</h2>
+              <h2 className="text-sm font-medium text-muted-foreground mb-1">Your Overall Balance</h2>
               {balanceLoading ? (
-                <div className="h-8 w-24 bg-muted animate-pulse rounded mx-auto" />
+                <div className="h-6 w-20 bg-muted animate-pulse rounded mx-auto" />
               ) : (
-                <div className="text-3xl font-bold">
+                <div className="text-2xl font-bold">
                   <span className={overallBalance >= 0 ? "text-money-green-500" : "text-red-500"}>
                     {overallBalance >= 0 ? "+" : ""}
                     {formatCurrency(overallBalance)}
                   </span>
                 </div>
               )}
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 {overallBalance > 0
                   ? "You are owed overall"
                   : overallBalance < 0
@@ -282,62 +266,64 @@ export default function SplitPage() {
         </Card>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-2 gap-3 mb-4">
           <Button
-            className="flex flex-col items-center gap-2 h-20 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
+            className="flex flex-col items-center gap-1 h-16 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
             onClick={() => setShowCreateGroup(true)}
           >
-            <Users className="h-5 w-5" />
-            <span className="text-sm">Create Group</span>
+            <Users className="h-4 w-4" />
+            <span className="text-xs">Create Group</span>
           </Button>
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
+            className="flex flex-col items-center gap-1 h-16 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
             onClick={() => setShowAddSplit(true)}
           >
-            <Plus className="h-5 w-5" />
-            <span className="text-sm">Add Split</span>
+            <Plus className="h-4 w-4" />
+            <span className="text-xs">Add Split</span>
           </Button>
         </div>
 
         {/* Groups List */}
         <Card className="cred-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-money-green-500" />
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Users className="h-4 w-4 text-money-green-500" />
               Your Groups ({groups.length})
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2">
             {groups.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No groups yet</p>
-                <p className="text-sm">Create your first group to start splitting expenses</p>
+              <div className="text-center py-6 text-muted-foreground">
+                <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />
+                <p className="text-sm">No groups yet</p>
+                <p className="text-xs">Create your first group to start splitting expenses</p>
               </div>
             ) : (
               groups.map((group) => (
                 <div
                   key={group.id}
-                  className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-money-green-100 dark:hover:bg-money-green-950 transition-colors cursor-pointer border border-transparent hover:border-money-green-300 dark:hover:border-money-green-700"
+                  className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-money-green-100 dark:hover:bg-money-green-950 transition-colors cursor-pointer border border-transparent hover:border-money-green-300 dark:hover:border-money-green-700"
                   onClick={() => router.push(`/split/group/${group.id}`)}
                 >
                   <div className="flex-1">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-money-green-100 dark:bg-money-green-900 rounded-lg">
-                        <Users className="h-4 w-4 text-money-green-600 dark:text-money-green-400" />
+                    <div className="flex items-center gap-2">
+                      <div className="p-1.5 bg-money-green-100 dark:bg-money-green-900 rounded-lg">
+                        <Users className="h-3 w-3 text-money-green-600 dark:text-money-green-400" />
                       </div>
                       <div>
-                        <h3 className="font-semibold">{group.name}</h3>
-                        <p className="text-sm text-muted-foreground">
+                        <h3 className="font-semibold text-sm">{group.name}</h3>
+                        <p className="text-xs text-muted-foreground">
                           {group.member_count} members • {formatCurrency(group.total_expenses)} total
                         </p>
                       </div>
                     </div>
                   </div>
-                  <div className="text-right flex items-center gap-3">
+                  <div className="text-right flex items-center gap-2">
                     <div>
-                      <p className={`font-bold ${group.user_balance >= 0 ? "text-money-green-500" : "text-red-500"}`}>
+                      <p
+                        className={`font-bold text-sm ${group.user_balance >= 0 ? "text-money-green-500" : "text-red-500"}`}
+                      >
                         {group.user_balance >= 0 ? "+" : ""}
                         {formatCurrency(group.user_balance)}
                       </p>
@@ -345,7 +331,7 @@ export default function SplitPage() {
                         {group.user_balance >= 0 ? "you are owed" : "you owe"}
                       </p>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                    <ArrowRight className="h-3 w-3 text-muted-foreground" />
                   </div>
                 </div>
               ))

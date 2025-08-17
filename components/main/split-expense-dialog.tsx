@@ -113,37 +113,37 @@ function InlineGroupSelection({ onSelect }: { onSelect: (groupId: string) => voi
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="h-6 w-6 animate-spin text-money-green-500" />
+      <div className="flex items-center justify-center p-6">
+        <Loader2 className="h-5 w-5 animate-spin text-money-green-500" />
       </div>
     )
   }
 
   if (groups.length === 0) {
     return (
-      <div className="text-center p-8 text-muted-foreground">
-        <Users className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-        <p>No groups found. Create a group first to split expenses.</p>
+      <div className="text-center p-6 text-muted-foreground">
+        <Users className="h-10 w-10 mx-auto mb-3 text-muted-foreground/50" />
+        <p className="text-sm">No groups found. Create a group first to split expenses.</p>
       </div>
     )
   }
 
   return (
-    <div className="max-h-72 overflow-y-auto space-y-2">
+    <div className="max-h-60 overflow-y-auto space-y-2">
       {groups.map((group) => (
         <Button
           key={group.id}
           variant="outline"
-          className="w-full justify-start p-4 h-auto border-money-green-200 hover:bg-money-green-50 bg-transparent"
+          className="w-full justify-start p-3 h-auto border-money-green-200 hover:bg-money-green-50 bg-transparent"
           onClick={() => onSelect(group.id)}
         >
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-money-green-100 rounded-full">
-              <Users className="h-4 w-4 text-money-green-600" />
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 bg-money-green-100 rounded-full">
+              <Users className="h-3 w-3 text-money-green-600" />
             </div>
             <div className="text-left">
-              <div className="font-medium">{group.name}</div>
-              <div className="text-sm text-muted-foreground">
+              <div className="font-medium text-sm">{group.name}</div>
+              <div className="text-xs text-muted-foreground">
                 {group.member_count} member{group.member_count !== 1 ? "s" : ""}
               </div>
             </div>
@@ -628,19 +628,19 @@ export function SplitExpenseDialog({
       const remaining = 100 - totalPercentage
       return {
         isValid: Math.abs(remaining) < 0.01,
-        message: `Total: 100% | Allocated: ${totalPercentage.toFixed(1)}% | Remaining: ${remaining.toFixed(1)}%`,
+        message: `${totalPercentage.toFixed(1)}% allocated | ${remaining.toFixed(1)}% remaining`,
       }
     } else if (splitMethod === "shares") {
       const totalShares = getTotalShares()
       return {
         isValid: totalShares > 0,
-        message: `Total shares: ${totalShares}`,
+        message: `${totalShares} total shares`,
       }
     } else {
       const remaining = getRemainingAmount()
       return {
         isValid: Math.abs(remaining) < 0.01,
-        message: `Total: ₹${Number.parseFloat(amount || "0").toFixed(2)} | Allocated: ₹${getTotalAmount().toFixed(2)} | Remaining: ₹${remaining.toFixed(2)}`,
+        message: `₹${getTotalAmount().toFixed(0)} allocated | ₹${remaining.toFixed(0)} remaining`,
       }
     }
   }
@@ -654,83 +654,91 @@ export function SplitExpenseDialog({
         if (!open) handleClose()
       }}
     >
-      <DialogContent className="max-w-2xl mx-auto bg-background">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-money-green-500" />
+      <DialogContent className="max-w-md mx-auto bg-background max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="pb-2">
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Users className="h-4 w-4 text-money-green-500" />
             {editingExpense ? "Edit Split" : "Create Split"}
           </DialogTitle>
         </DialogHeader>
 
         {stage === "pick-group" ? (
-          <div className="space-y-4">
-            <div className="text-sm text-muted-foreground">Please select a group to split the expense with.</div>
+          <div className="space-y-3">
+            <div className="text-xs text-muted-foreground">Please select a group to split the expense with.</div>
             <InlineGroupSelection onSelect={handleGroupSelect} />
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-4">
             {!selectedGroup && (
               <div>
-                <Label>Group</Label>
+                <Label className="text-xs">Group</Label>
                 <Button
                   variant="outline"
                   onClick={() => setStage("pick-group")}
-                  className="w-full justify-start border-money-green-200 hover:bg-money-green-50"
+                  className="w-full justify-start border-money-green-200 hover:bg-money-green-50 h-8 text-xs"
                 >
-                  <Users className="h-4 w-4 mr-2" />
+                  <Users className="h-3 w-3 mr-2" />
                   Select Group
                 </Button>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description" className="text-xs">
+                  Description
+                </Label>
                 <Input
                   id="description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Enter expense description"
-                  className="border-money-green-200 focus:border-money-green-500"
+                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs"
                 />
               </div>
               <div>
-                <Label htmlFor="amount">Amount (₹)</Label>
+                <Label htmlFor="amount" className="text-xs">
+                  Amount (₹)
+                </Label>
                 <Input
                   id="amount"
                   type="number"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{ MozAppearance: "textfield" }}
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="date">Date</Label>
+                <Label htmlFor="date" className="text-xs">
+                  Date
+                </Label>
                 <div className="relative">
-                  <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Calendar className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
                   <Input
                     id="date"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="pl-10 border-money-green-200 focus:border-money-green-500"
+                    className="pl-7 border-money-green-200 focus:border-money-green-500 h-8 text-xs"
                   />
                 </div>
               </div>
               <div>
-                <Label htmlFor="paidBy">Paid by</Label>
+                <Label htmlFor="paidBy" className="text-xs">
+                  Paid by
+                </Label>
                 <Select value={paidBy} onValueChange={setPaidBy}>
-                  <SelectTrigger className="border-money-green-200 focus:border-money-green-500">
+                  <SelectTrigger className="border-money-green-200 focus:border-money-green-500 h-8 text-xs">
                     <SelectValue placeholder="Select who paid" />
                   </SelectTrigger>
                   <SelectContent>
                     {groupMembers.map((member) => (
-                      <SelectItem key={member.user_id} value={member.user_id}>
+                      <SelectItem key={member.user_id} value={member.user_id} className="text-xs">
                         {member.user_name}
                       </SelectItem>
                     ))}
@@ -740,76 +748,46 @@ export function SplitExpenseDialog({
             </div>
 
             <div>
-              <Label>Split method</Label>
-              <div className="flex gap-2 mt-2">
-                <Button
-                  variant={splitMethod === "equal" ? "default" : "outline"}
-                  onClick={() => handleSplitMethodChange("equal")}
-                  className={
-                    splitMethod === "equal"
-                      ? "bg-money-green-500 hover:bg-money-green-600"
-                      : "border-money-green-200 hover:bg-money-green-50"
-                  }
-                >
-                  Equal
-                </Button>
-                <Button
-                  variant={splitMethod === "amount" ? "default" : "outline"}
-                  onClick={() => handleSplitMethodChange("amount")}
-                  className={
-                    splitMethod === "amount"
-                      ? "bg-money-green-500 hover:bg-money-green-600"
-                      : "border-money-green-200 hover:bg-money-green-50"
-                  }
-                >
-                  Amounts
-                </Button>
-                <Button
-                  variant={splitMethod === "percent" ? "default" : "outline"}
-                  onClick={() => handleSplitMethodChange("percent")}
-                  className={
-                    splitMethod === "percent"
-                      ? "bg-money-green-500 hover:bg-money-green-600"
-                      : "border-money-green-200 hover:bg-money-green-50"
-                  }
-                >
-                  Percent
-                </Button>
-                <Button
-                  variant={splitMethod === "shares" ? "default" : "outline"}
-                  onClick={() => handleSplitMethodChange("shares")}
-                  className={
-                    splitMethod === "shares"
-                      ? "bg-money-green-500 hover:bg-money-green-600"
-                      : "border-money-green-200 hover:bg-money-green-50"
-                  }
-                >
-                  Shares
-                </Button>
+              <Label className="text-xs">Split method</Label>
+              <div className="flex gap-1 mt-1">
+                {["equal", "amount", "percent", "shares"].map((method) => (
+                  <Button
+                    key={method}
+                    variant={splitMethod === method ? "default" : "outline"}
+                    onClick={() => handleSplitMethodChange(method as any)}
+                    className={`flex-1 h-7 text-xs ${
+                      splitMethod === method
+                        ? "bg-money-green-500 hover:bg-money-green-600"
+                        : "border-money-green-200 hover:bg-money-green-50"
+                    }`}
+                  >
+                    {method.charAt(0).toUpperCase() + method.slice(1)}
+                  </Button>
+                ))}
               </div>
             </div>
 
             {groupMembers.length > 0 && (
               <div>
-                <Label>Split with</Label>
-                <div className="space-y-3 mt-2 max-h-60 overflow-y-auto">
+                <Label className="text-xs">Split with</Label>
+                <div className="space-y-2 mt-1 max-h-48 overflow-y-auto">
                   {participants.map((participant) => (
-                    <div key={participant.userId} className="flex items-center gap-3 p-3 bg-muted/20 rounded-lg">
+                    <div key={participant.userId} className="flex items-center gap-2 p-2 bg-muted/20 rounded-lg">
                       <Checkbox
                         checked={participant.isSelected}
                         onCheckedChange={() => handleParticipantToggle(participant.userId)}
-                        className="border-money-green-500 data-[state=checked]:bg-money-green-500"
+                        className="border-money-green-500 data-[state=checked]:bg-money-green-500 h-3 w-3"
                       />
-                      <Avatar className="h-8 w-8">
+                      <Avatar className="h-6 w-6">
                         <AvatarFallback className="bg-money-green-100 text-money-green-600 text-xs">
                           {getInitials(participant.userName)}
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
-                        <p className="font-medium text-sm">{participant.userName}</p>
+                        <p className="font-medium text-xs">{participant.userName}</p>
                       </div>
                       {participant.isSelected && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1">
                           <Input
                             type="number"
                             value={
@@ -831,14 +809,14 @@ export function SplitExpenseDialog({
                             onFocus={(e) => {
                               e.target.select()
                             }}
-                            className="w-20 text-right border-money-green-200 focus:border-money-green-500 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-14 text-right border-money-green-200 focus:border-money-green-500 h-6 text-xs [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
                             step="1"
                             disabled={splitMethod === "equal"}
                             min="0"
                           />
-                          <span className="text-sm text-muted-foreground">
-                            {splitMethod === "percent" ? "%" : splitMethod === "shares" ? "shares" : "₹"}
+                          <span className="text-xs text-muted-foreground">
+                            {splitMethod === "percent" ? "%" : splitMethod === "shares" ? "sh" : "₹"}
                           </span>
                         </div>
                       )}
@@ -847,9 +825,9 @@ export function SplitExpenseDialog({
                 </div>
 
                 <div
-                  className={`mt-4 p-3 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
+                  className={`mt-2 p-2 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
                 >
-                  <div className="flex justify-center text-sm">
+                  <div className="flex justify-center text-xs">
                     <span className={validation.isValid ? "text-money-green-600" : "text-red-600"}>
                       {validation.message}
                     </span>
@@ -858,22 +836,22 @@ export function SplitExpenseDialog({
               </div>
             )}
 
-            <div className="flex gap-3 pt-4">
+            <div className="flex gap-2 pt-2">
               <Button
                 variant="outline"
                 onClick={handleClose}
-                className="flex-1 border-money-green-200 hover:bg-money-green-50 bg-transparent"
+                className="flex-1 border-money-green-200 hover:bg-money-green-50 bg-transparent h-8 text-xs"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleSubmit}
                 disabled={loading || !selectedGroup || !validation.isValid}
-                className="flex-1 bg-money-green-500 hover:bg-money-green-600"
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 h-8 text-xs"
               >
                 {loading ? (
                   <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
                     {editingExpense ? "Updating..." : "Creating..."}
                   </>
                 ) : editingExpense ? (

@@ -49,7 +49,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
     try {
       setLoading(true)
 
-      // Get current user
       const {
         data: { user },
         error: userError,
@@ -59,7 +58,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get current user's profile
       const { data: currentUserProfile, error: profileError } = await supabase
         .from("user_profiles")
         .select("full_name")
@@ -71,7 +69,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get current group members
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
         .select("user_id, user_name, mobile_number")
@@ -84,10 +81,8 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get current member names
       const currentMemberNames = members.map((member) => member.user_name)
 
-      // Get all expenses in this group
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
         .select("id, paid_by, paid_by_name")
@@ -101,15 +96,13 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
 
       const expenseIds = expenses?.map((e) => e.id) || []
 
-      // Calculate balance with each member
       const memberBalances: MemberBalance[] = []
 
       for (const member of members || []) {
-        let currentUserOwedByMember = 0 // What member owes to current user
-        let currentUserOwesMember = 0 // What current user owes to member
+        let currentUserOwedByMember = 0
+        let currentUserOwesMember = 0
 
         if (expenseIds.length > 0) {
-          // Case 1: Current user paid, member participated (member owes current user)
           const { data: memberOwesData, error: memberOwesError } = await supabase
             .from("split_expense_participants")
             .select("amount_owed")
@@ -124,7 +117,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
             currentUserOwedByMember = memberOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
           }
 
-          // Case 2: Member paid, current user participated (current user owes member)
           const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
             .from("split_expense_participants")
             .select("amount_owed")
@@ -140,11 +132,9 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
           }
         }
 
-        // Net balance: positive means member owes current user, negative means current user owes member
         const netBalance = currentUserOwedByMember - currentUserOwesMember
 
         if (Math.abs(netBalance) > 0.01) {
-          // Only show if there's a meaningful balance
           memberBalances.push({
             user_id: member.user_id,
             user_name: member.user_name,
@@ -177,7 +167,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
     if (!selectedMember) return
 
     try {
-      // Get current user
       const {
         data: { user },
         error: userError,
@@ -187,7 +176,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get current user's profile
       const { data: currentUserProfile, error: profileError } = await supabase
         .from("user_profiles")
         .select("full_name")
@@ -199,7 +187,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return
       }
 
-      // Get all expenses in this group
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
         .select("id, paid_by_name")
@@ -213,7 +200,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
 
       const currentTime = new Date().toISOString()
 
-      // Case 1: Current user paid, selected member participated
       const currentUserPaidExpenseIds = expenses
         .filter((e) => e.paid_by_name === currentUserProfile.full_name)
         .map((e) => e.id)
@@ -236,7 +222,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         }
       }
 
-      // Case 2: Selected member paid, current user participated
       const memberPaidExpenseIds = expenses.filter((e) => e.paid_by_name === selectedMember.user_name).map((e) => e.id)
 
       if (memberPaidExpenseIds.length > 0) {
@@ -260,8 +245,8 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       toast.success(`Settled up with ${selectedMember.user_name}`)
       setShowSettleDialog(false)
       setSelectedMember(null)
-      loadBalances() // Refresh balances
-      onBalanceSettled?.() // Notify parent component
+      loadBalances()
+      onBalanceSettled?.()
     } catch (error) {
       console.error("Error settling balance:", error)
       toast.error("Failed to settle balance")
@@ -280,51 +265,51 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-lg mx-auto bg-background border border-gray-800 max-h-[90vh]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-money-green-500" />
+        <DialogContent className="max-w-md mx-auto bg-background border border-gray-800 max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="pb-2">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Users className="h-4 w-4 text-money-green-500" />
               Balances in {groupName}
             </DialogTitle>
           </DialogHeader>
 
           <ScrollArea className="max-h-[70vh] pr-1">
             {loading ? (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center gap-3 p-3">
-                    <div className="h-10 w-10 bg-muted animate-pulse rounded-full" />
+                  <div key={i} className="flex items-center gap-2 p-2">
+                    <div className="h-8 w-8 bg-muted animate-pulse rounded-full" />
                     <div className="flex-1">
-                      <div className="h-4 w-24 bg-muted animate-pulse rounded mb-1" />
-                      <div className="h-3 w-16 bg-muted animate-pulse rounded" />
+                      <div className="h-3 w-20 bg-muted animate-pulse rounded mb-1" />
+                      <div className="h-2 w-12 bg-muted animate-pulse rounded" />
                     </div>
-                    <div className="h-8 w-20 bg-muted animate-pulse rounded" />
+                    <div className="h-6 w-16 bg-muted animate-pulse rounded" />
                   </div>
                 ))}
               </div>
             ) : balances.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>All settled up!</p>
-                <p className="text-sm">No outstanding balances in this group</p>
+              <div className="text-center py-6 text-muted-foreground">
+                <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />
+                <p className="text-sm">All settled up!</p>
+                <p className="text-xs">No outstanding balances in this group</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {balances.map((member) => (
                   <div
                     key={member.user_id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border"
+                    className="flex items-center justify-between p-2 rounded-lg bg-muted/20 border"
                   >
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback className="bg-money-green-100 text-money-green-600">
+                    <div className="flex items-center gap-2">
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="bg-money-green-100 text-money-green-600 text-xs">
                           {initials(member.user_name)}
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <div className="font-medium flex items-center gap-2">{member.user_name}</div>
+                        <div className="font-medium flex items-center gap-2 text-sm">{member.user_name}</div>
                         {member.mobile_number && (
-                          <div className="text-sm text-muted-foreground">{member.mobile_number}</div>
+                          <div className="text-xs text-muted-foreground">{member.mobile_number}</div>
                         )}
                         <div className="text-xs">
                           {member.relationship === "owes_you" ? (
@@ -337,10 +322,10 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                     </div>
                     <Button
                       size="sm"
-                      className="bg-orange-500 hover:bg-orange-600 text-white"
+                      className="bg-orange-500 hover:bg-orange-600 text-white h-6 text-xs"
                       onClick={() => handleSettleUp(member)}
                     >
-                      <HandCoins className="h-4 w-4 mr-1" />
+                      <HandCoins className="h-3 w-3 mr-1" />
                       Settle Up!
                     </Button>
                   </div>
@@ -349,8 +334,8 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
             )}
           </ScrollArea>
 
-          <div className="flex justify-end pt-3 border-t">
-            <Button variant="outline" onClick={onClose} className="bg-transparent">
+          <div className="flex justify-end pt-2 border-t">
+            <Button variant="outline" onClick={onClose} className="bg-transparent h-8 text-xs">
               Close
             </Button>
           </div>

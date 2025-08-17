@@ -57,7 +57,6 @@ export default function GroupSettingsPage() {
     try {
       setLoading(true)
 
-      // Get current user
       const {
         data: { user },
         error: userError,
@@ -70,7 +69,6 @@ export default function GroupSettingsPage() {
 
       setCurrentUserId(user.id)
 
-      // Get group basic info
       const { data: group, error: groupError } = await supabase
         .from("split_groups")
         .select("id, name, description, created_by, created_at")
@@ -83,7 +81,6 @@ export default function GroupSettingsPage() {
         return
       }
 
-      // Get group members
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
         .select("id, user_id, user_name, mobile_number, joined_at")
@@ -131,7 +128,6 @@ export default function GroupSettingsPage() {
     try {
       setIsDeleting(true)
 
-      // First, settle all balances between all group members
       const { data: groupExpenses, error: expensesError } = await supabase
         .from("split_expenses")
         .select("id")
@@ -146,7 +142,6 @@ export default function GroupSettingsPage() {
       const expenseIds = groupExpenses?.map((e) => e.id) || []
 
       if (expenseIds.length > 0) {
-        // Mark all unsettled participant records as settled
         const { error: settleError } = await supabase
           .from("split_expense_participants")
           .update({ is_settled: true })
@@ -160,8 +155,6 @@ export default function GroupSettingsPage() {
         }
       }
 
-      // Delete in correct order to avoid foreign key constraints
-      // 1. Delete participants
       const { error: participantsError } = await supabase
         .from("split_expense_participants")
         .delete()
@@ -171,21 +164,18 @@ export default function GroupSettingsPage() {
         console.error("Error deleting participants:", participantsError)
       }
 
-      // 2. Delete expenses
       const { error: expensesDeleteError } = await supabase.from("split_expenses").delete().eq("group_id", groupId)
 
       if (expensesDeleteError) {
         console.error("Error deleting expenses:", expensesDeleteError)
       }
 
-      // 3. Delete members
       const { error: membersError } = await supabase.from("split_group_members").delete().eq("group_id", groupId)
 
       if (membersError) {
         console.error("Error deleting members:", membersError)
       }
 
-      // 4. Delete group
       const { error: groupError } = await supabase.from("split_groups").delete().eq("id", groupId)
 
       if (groupError) {
@@ -234,8 +224,6 @@ export default function GroupSettingsPage() {
     try {
       setIsRemovingMember(true)
 
-      // First, settle all balances for this member
-      // Get all expenses in this group where the member is a participant
       const { data: groupExpenses, error: expensesError } = await supabase
         .from("split_expenses")
         .select("id")
@@ -250,7 +238,6 @@ export default function GroupSettingsPage() {
       const expenseIds = groupExpenses?.map((e) => e.id) || []
 
       if (expenseIds.length > 0) {
-        // Mark all unsettled participant records for this member as settled
         const { error: settleError } = await supabase
           .from("split_expense_participants")
           .update({ is_settled: true })
@@ -265,7 +252,6 @@ export default function GroupSettingsPage() {
         }
       }
 
-      // Then remove member from group
       const { error } = await supabase.from("split_group_members").delete().eq("id", member.id)
 
       if (error) {
@@ -275,7 +261,7 @@ export default function GroupSettingsPage() {
       }
 
       toast.success(`${member.user_name} removed from group and all balances settled`)
-      loadGroupData() // Reload the group data
+      loadGroupData()
     } catch (error) {
       console.error("Error removing member:", error)
       toast.error("Failed to remove member")
@@ -287,17 +273,17 @@ export default function GroupSettingsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background p-4">
+      <div className="min-h-screen bg-background p-3">
         <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-4 mb-6">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
+          <div className="flex items-center gap-3 mb-4">
+            <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-8 w-8">
+              <ArrowLeft className="h-4 w-4" />
             </Button>
-            <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+            <div className="h-6 w-32 bg-muted animate-pulse rounded" />
           </div>
-          <div className="space-y-4">
-            <div className="h-64 bg-muted animate-pulse rounded-lg" />
-            <div className="h-32 bg-muted animate-pulse rounded-lg" />
+          <div className="space-y-3">
+            <div className="h-48 bg-muted animate-pulse rounded-lg" />
+            <div className="h-24 bg-muted animate-pulse rounded-lg" />
           </div>
         </div>
       </div>
@@ -306,13 +292,13 @@ export default function GroupSettingsPage() {
 
   if (!groupData) {
     return (
-      <div className="min-h-screen bg-background p-4">
+      <div className="min-h-screen bg-background p-3">
         <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-4 mb-6">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
+          <div className="flex items-center gap-3 mb-4">
+            <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-8 w-8">
+              <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h1 className="text-2xl font-bold">Group not found</h1>
+            <h1 className="text-lg font-bold">Group not found</h1>
           </div>
         </div>
       </div>
@@ -320,27 +306,27 @@ export default function GroupSettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4">
+    <div className="min-h-screen bg-background p-3">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-8 w-8">
+              <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
-              <h1 className="text-2xl font-bold">{groupData.name} Settings</h1>
-              <p className="text-sm text-muted-foreground">Manage group members and settings</p>
+              <h1 className="text-lg font-bold">{groupData.name} Settings</h1>
+              <p className="text-xs text-muted-foreground">Manage group members and settings</p>
             </div>
           </div>
         </div>
 
         {/* Members Section */}
-        <Card className="mb-6 cred-card">
-          <CardHeader>
+        <Card className="mb-4 cred-card">
+          <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-money-green-500" />
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Users className="h-4 w-4 text-money-green-500" />
                 Members ({groupData.members.length})
               </CardTitle>
               <Button
@@ -352,44 +338,44 @@ export default function GroupSettingsPage() {
                   setShowAddMember(true)
                 }}
                 size="sm"
-                className="bg-money-green-500 hover:bg-money-green-600 cred-button"
+                className="bg-money-green-500 hover:bg-money-green-600 cred-button h-7 text-xs"
               >
-                <UserPlus className="h-4 w-4 mr-2" />
+                <UserPlus className="h-3 w-3 mr-1" />
                 Add Member
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2">
             {groupData.members.map((member) => (
-              <div key={member.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-money-green-100 text-money-green-600">
+              <div key={member.id} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <Avatar className="h-8 w-8">
+                    <AvatarFallback className="bg-money-green-100 text-money-green-600 text-xs">
                       {getInitials(member.user_name)}
                     </AvatarFallback>
                   </Avatar>
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-medium">{member.user_name}</p>
+                      <p className="font-medium text-sm">{member.user_name}</p>
                       {member.user_id === groupData.created_by && (
-                        <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded">Admin</span>
+                        <span className="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded">Admin</span>
                       )}
                     </div>
-                    <p className="text-sm text-muted-foreground">{member.mobile_number}</p>
+                    <p className="text-xs text-muted-foreground">{member.mobile_number}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <div className="text-right">
-                    <p className="text-sm text-muted-foreground">Joined {formatDate(member.joined_at)}</p>
+                    <p className="text-xs text-muted-foreground">Joined {formatDate(member.joined_at)}</p>
                   </div>
                   {member.user_id !== groupData.created_by && (
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setShowRemoveMember(member)}
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-6 w-6 p-0"
                     >
-                      <UserMinus className="h-4 w-4" />
+                      <UserMinus className="h-3 w-3" />
                     </Button>
                   )}
                 </div>
@@ -400,11 +386,11 @@ export default function GroupSettingsPage() {
 
         {/* Delete Group Section */}
         <Card className="border-red-200 cred-card">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between p-4 bg-red-50 rounded-lg">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
               <div>
-                <h3 className="font-medium text-red-900">Delete Group</h3>
-                <p className="text-sm text-red-700">
+                <h3 className="font-medium text-red-900 text-sm">Delete Group</h3>
+                <p className="text-xs text-red-700">
                   Permanently delete this group and all its expenses. This action cannot be undone.
                 </p>
               </div>
@@ -412,9 +398,9 @@ export default function GroupSettingsPage() {
                 variant="destructive"
                 onClick={() => setShowDeleteGroup(true)}
                 disabled={isDeleting}
-                className="bg-red-600 hover:bg-red-700 cred-button"
+                className="bg-red-600 hover:bg-red-700 cred-button h-8 text-xs"
               >
-                <Trash2 className="h-4 w-4 mr-2" />
+                <Trash2 className="h-3 w-3 mr-1" />
                 Delete Group
               </Button>
             </div>
@@ -431,10 +417,10 @@ export default function GroupSettingsPage() {
 
         {/* Remove Member Confirmation */}
         <AlertDialog open={!!showRemoveMember} onOpenChange={() => setShowRemoveMember(null)}>
-          <AlertDialogContent>
+          <AlertDialogContent className="max-w-sm mx-auto">
             <AlertDialogHeader>
-              <AlertDialogTitle>Remove Member</AlertDialogTitle>
-              <AlertDialogDescription>
+              <AlertDialogTitle className="text-base">Remove Member</AlertDialogTitle>
+              <AlertDialogDescription className="text-xs">
                 Are you sure you want to remove "{showRemoveMember?.user_name}" from this group?
                 <br />
                 <br />
@@ -447,11 +433,13 @@ export default function GroupSettingsPage() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={isRemovingMember}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={isRemovingMember} className="text-xs">
+                Cancel
+              </AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => showRemoveMember && handleRemoveMember(showRemoveMember)}
                 disabled={isRemovingMember}
-                className="bg-red-600 hover:bg-red-700"
+                className="bg-red-600 hover:bg-red-700 text-xs"
               >
                 {isRemovingMember ? "Removing..." : "Remove Member"}
               </AlertDialogAction>
@@ -461,20 +449,22 @@ export default function GroupSettingsPage() {
 
         {/* Delete Group Confirmation */}
         <AlertDialog open={showDeleteGroup} onOpenChange={setShowDeleteGroup}>
-          <AlertDialogContent>
+          <AlertDialogContent className="max-w-sm mx-auto">
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Group</AlertDialogTitle>
-              <AlertDialogDescription>
+              <AlertDialogTitle className="text-base">Delete Group</AlertDialogTitle>
+              <AlertDialogDescription className="text-xs">
                 Are you sure you want to delete "{groupData.name}"? This will permanently delete all expenses and member
                 data. This action cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={isDeleting} className="text-xs">
+                Cancel
+              </AlertDialogCancel>
               <AlertDialogAction
                 onClick={handleDeleteGroup}
                 disabled={isDeleting}
-                className="bg-red-600 hover:bg-red-700"
+                className="bg-red-600 hover:bg-red-700 text-xs"
               >
                 {isDeleting ? "Deleting..." : "Delete Group"}
               </AlertDialogAction>
@@ -484,17 +474,19 @@ export default function GroupSettingsPage() {
 
         {/* Admin Only Dialog */}
         <AlertDialog open={!!showAdminOnlyDialog} onOpenChange={() => setShowAdminOnlyDialog(null)}>
-          <AlertDialogContent>
+          <AlertDialogContent className="max-w-sm mx-auto">
             <AlertDialogHeader>
-              <AlertDialogTitle>Admin Permission Required</AlertDialogTitle>
-              <AlertDialogDescription>
+              <AlertDialogTitle className="text-base">Admin Permission Required</AlertDialogTitle>
+              <AlertDialogDescription className="text-xs">
                 {showAdminOnlyDialog === "remove" && "Only the group admin can remove members from this group."}
                 {showAdminOnlyDialog === "delete" && "Only the group admin can delete this group."}
                 {showAdminOnlyDialog === "add" && "Only the group admin can add new members to this group."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogAction onClick={() => setShowAdminOnlyDialog(null)}>Understood</AlertDialogAction>
+              <AlertDialogAction onClick={() => setShowAdminOnlyDialog(null)} className="text-xs">
+                Understood
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

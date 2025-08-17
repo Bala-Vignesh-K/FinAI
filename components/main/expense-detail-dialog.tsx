@@ -47,7 +47,6 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
     try {
       setLoading(true)
 
-      // Get expense participants
       const { data: participantData, error: participantError } = await supabase
         .from("split_expense_participants")
         .select("user_id, user_name, amount_owed, is_settled")
@@ -92,79 +91,79 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md mx-auto">
-        <DialogHeader>
-          <DialogTitle>Expense Details</DialogTitle>
+      <DialogContent className="max-w-sm mx-auto max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="pb-2">
+          <DialogTitle className="text-base">Expense Details</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Expense Info */}
           <Card>
-            <CardContent className="p-4 space-y-3">
+            <CardContent className="p-3 space-y-2">
               <div className="flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-money-green-500" />
-                <span className="font-medium">{expense.description}</span>
+                <DollarSign className="h-3 w-3 text-money-green-500" />
+                <span className="font-medium text-sm">{expense.description}</span>
               </div>
 
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Calendar className="h-4 w-4" />
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Calendar className="h-3 w-3" />
                 <span>{formatDate(expense.expense_date)}</span>
               </div>
 
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <User className="h-4 w-4" />
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <User className="h-3 w-3" />
                 <span>Paid by {expense.paid_by_name}</span>
               </div>
 
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Users className="h-4 w-4" />
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Users className="h-3 w-3" />
                 <span>{expense.participants_count} participants</span>
               </div>
 
               <Separator />
 
               <div className="flex justify-between items-center">
-                <span className="font-medium">Total Amount:</span>
-                <span className="text-lg font-bold text-money-green-500">{formatCurrency(expense.total_amount)}</span>
+                <span className="font-medium text-sm">Total Amount:</span>
+                <span className="text-base font-bold text-money-green-500">{formatCurrency(expense.total_amount)}</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Participants */}
           <Card>
-            <CardContent className="p-4">
-              <h3 className="font-medium mb-3 flex items-center gap-2">
-                <Users className="h-4 w-4" />
+            <CardContent className="p-3">
+              <h3 className="font-medium mb-2 flex items-center gap-2 text-sm">
+                <Users className="h-3 w-3" />
                 Share Breakdown
               </h3>
 
               {loading ? (
-                <div className="space-y-2">
+                <div className="space-y-1">
                   {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-12 bg-muted animate-pulse rounded" />
+                    <div key={i} className="h-10 bg-muted animate-pulse rounded" />
                   ))}
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-1">
                   {participants.map((participant) => (
                     <div
                       key={participant.user_id}
                       className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
                     >
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-purple-500/20 rounded-full flex items-center justify-center">
+                        <div className="w-6 h-6 bg-purple-500/20 rounded-full flex items-center justify-center">
                           <span className="text-xs font-medium text-purple-500">
                             {participant.user_name.charAt(0).toUpperCase()}
                           </span>
                         </div>
-                        <span className="text-sm font-medium">{participant.user_name}</span>
+                        <span className="text-xs font-medium">{participant.user_name}</span>
                         {participant.is_settled && (
-                          <Badge variant="secondary" className="text-xs">
+                          <Badge variant="secondary" className="text-xs h-4">
                             Settled
                           </Badge>
                         )}
                       </div>
-                      <span className="text-sm font-medium">{formatCurrency(participant.amount_owed)}</span>
+                      <span className="text-xs font-medium">{formatCurrency(participant.amount_owed)}</span>
                     </div>
                   ))}
                 </div>

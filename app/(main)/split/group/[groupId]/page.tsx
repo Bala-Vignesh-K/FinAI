@@ -68,7 +68,6 @@ export default function GroupDetailPage() {
     try {
       setLoading(true)
 
-      // Get current user
       const {
         data: { user },
         error: userError,
@@ -79,7 +78,6 @@ export default function GroupDetailPage() {
         return
       }
 
-      // Get current user's profile
       const { data: currentUserProfile, error: profileError } = await supabase
         .from("user_profiles")
         .select("full_name")
@@ -91,7 +89,6 @@ export default function GroupDetailPage() {
         return
       }
 
-      // Get group basic info
       const { data: group, error: groupError } = await supabase
         .from("split_groups")
         .select("id, name, created_by, created_at")
@@ -104,7 +101,6 @@ export default function GroupDetailPage() {
         return
       }
 
-      // Get group members
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
         .select("user_id, user_name, mobile_number")
@@ -117,7 +113,6 @@ export default function GroupDetailPage() {
         return
       }
 
-      // Get group expenses
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
         .select("id, description, total_amount, paid_by, paid_by_name, expense_date, created_at, original_expense_id")
@@ -130,10 +125,8 @@ export default function GroupDetailPage() {
         return
       }
 
-      // Get all expenses in this group
       const expenseIds = expenses?.map((e) => e.id) || []
 
-      // Get participant counts for each expense
       let participantCounts: Record<string, number> = {}
 
       if (expenseIds.length > 0) {
@@ -153,10 +146,8 @@ export default function GroupDetailPage() {
         }
       }
 
-      // Get settlement information for each expense
       const expensesWithSettlement = []
       for (const expense of expenses || []) {
-        // Get settled participants for this expense
         const { data: settledParticipants, error: settledError } = await supabase
           .from("split_expense_participants")
           .select("user_name")
@@ -174,14 +165,11 @@ export default function GroupDetailPage() {
 
       const expensesWithCounts = expensesWithSettlement
 
-      // Calculate user's balance using the same logic as balance dialog
       let userBalance = 0
 
-      // Get current member names
       const currentMemberNames = members.map((member) => member.user_name)
 
       if (expenseIds.length > 0) {
-        // Calculate what current user is owed (others owe current user)
         const { data: currentUserOwedData, error: currentUserOwedError } = await supabase
           .from("split_expense_participants")
           .select("amount_owed")
@@ -195,11 +183,10 @@ export default function GroupDetailPage() {
               )
               .map((e) => e.id),
           )
-          .in("user_name", currentMemberNames) // Only include participants who are still in the group
+          .in("user_name", currentMemberNames)
 
         const currentUserOwed = currentUserOwedData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
 
-        // Calculate what current user owes (current user owes others)
         const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
           .from("split_expense_participants")
           .select("amount_owed")
@@ -216,11 +203,9 @@ export default function GroupDetailPage() {
 
         const currentUserOwes = currentUserOwesData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
 
-        // Net balance: positive means user is owed, negative means user owes
         userBalance = currentUserOwed - currentUserOwes
       }
 
-      // Calculate balances for each member (keeping existing logic for member balances)
       const balances: GroupBalance[] = []
       const totalAmount = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
@@ -228,11 +213,9 @@ export default function GroupDetailPage() {
         let totalPaid = 0
         let totalOwed = 0
 
-        // Calculate total paid by this member
         const paidExpenses = expenses?.filter((e) => e.paid_by === member.user_id) || []
         totalPaid = paidExpenses.reduce((sum, expense) => sum + expense.total_amount, 0)
 
-        // Calculate total owed by this member (only unsettled)
         if (expenseIds.length > 0) {
           const { data: participantData, error: participantError } = await supabase
             .from("split_expense_participants")
@@ -246,7 +229,6 @@ export default function GroupDetailPage() {
           }
         }
 
-        // Net balance: positive means they should get money back, negative means they owe money
         const balance = totalPaid - totalOwed
 
         balances.push({
@@ -256,8 +238,6 @@ export default function GroupDetailPage() {
           balance,
         })
       }
-
-      // Add participant counts to expenses
 
       setGroupData({
         id: group.id,
@@ -291,7 +271,6 @@ export default function GroupDetailPage() {
 
   const handleDeleteExpense = async (expenseId: string) => {
     try {
-      // Delete participants first
       const { error: participantsError } = await supabase
         .from("split_expense_participants")
         .delete()
@@ -303,7 +282,6 @@ export default function GroupDetailPage() {
         return
       }
 
-      // Delete the expense
       const { error: expenseError } = await supabase.from("split_expenses").delete().eq("id", expenseId)
 
       if (expenseError) {
@@ -313,7 +291,7 @@ export default function GroupDetailPage() {
       }
 
       toast.success("Expense deleted successfully")
-      loadGroupData() // Reload data
+      loadGroupData()
     } catch (error) {
       console.error("Error deleting expense:", error)
       toast.error("Failed to delete expense")
@@ -332,7 +310,7 @@ export default function GroupDetailPage() {
   }
 
   const handleBalanceSettled = () => {
-    loadGroupData() // Reload data after settlement
+    loadGroupData()
   }
 
   const handleExpenseClick = (expense: GroupExpense) => {
@@ -342,17 +320,17 @@ export default function GroupDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background p-4">
+      <div className="min-h-screen bg-background p-3">
         <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-4 mb-6">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
+          <div className="flex items-center gap-3 mb-4">
+            <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-8 w-8">
+              <ArrowLeft className="h-4 w-4" />
             </Button>
-            <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+            <div className="h-6 w-32 bg-muted animate-pulse rounded" />
           </div>
-          <div className="space-y-4">
-            <div className="h-32 bg-muted animate-pulse rounded-lg" />
-            <div className="h-64 bg-muted animate-pulse rounded-lg" />
+          <div className="space-y-3">
+            <div className="h-24 bg-muted animate-pulse rounded-lg" />
+            <div className="h-48 bg-muted animate-pulse rounded-lg" />
           </div>
         </div>
       </div>
@@ -361,13 +339,13 @@ export default function GroupDetailPage() {
 
   if (!groupData) {
     return (
-      <div className="min-h-screen bg-background p-4">
+      <div className="min-h-screen bg-background p-3">
         <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-4 mb-6">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
+          <div className="flex items-center gap-3 mb-4">
+            <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-8 w-8">
+              <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h1 className="text-2xl font-bold">Group not found</h1>
+            <h1 className="text-lg font-bold">Group not found</h1>
           </div>
         </div>
       </div>
@@ -375,17 +353,17 @@ export default function GroupDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4">
+    <div className="min-h-screen bg-background p-3">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-5 w-5" />
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-8 w-8">
+              <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
-              <h1 className="text-2xl font-bold">{groupData.name}</h1>
-              <p className="text-sm text-muted-foreground">
+              <h1 className="text-lg font-bold">{groupData.name}</h1>
+              <p className="text-xs text-muted-foreground">
                 {groupData.members.length} members • ₹{groupData.totalAmount} total
               </p>
             </div>
@@ -393,16 +371,16 @@ export default function GroupDetailPage() {
         </div>
 
         {/* Group Balance */}
-        <Card className="mb-6 cred-card">
-          <CardContent className="p-6">
+        <Card className="mb-4 cred-card">
+          <CardContent className="p-4">
             <div className="text-center">
-              <h2 className="text-lg font-medium text-muted-foreground mb-2">Your Balance in {groupData.name}</h2>
+              <h2 className="text-sm font-medium text-muted-foreground mb-1">Your Balance in {groupData.name}</h2>
               <p
-                className={`text-3xl font-bold ${groupData.userBalance >= 0 ? "text-money-green-500" : "text-red-500"}`}
+                className={`text-2xl font-bold ${groupData.userBalance >= 0 ? "text-money-green-500" : "text-red-500"}`}
               >
                 {groupData.userBalance >= 0 ? "+" : ""}₹{Math.abs(groupData.userBalance).toLocaleString("en-IN")}
               </p>
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 {groupData.userBalance >= 0 ? "You are owed in this group" : "You owe in this group"}
               </p>
             </div>
@@ -410,49 +388,49 @@ export default function GroupDetailPage() {
         </Card>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-3 gap-2 mb-4">
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
+            className="flex flex-col items-center gap-1 h-14 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
             onClick={() => setShowBalanceDialog(true)}
           >
-            <Users className="h-5 w-5" />
-            <span className="text-sm">Balances</span>
+            <Users className="h-4 w-4" />
+            <span className="text-xs">Balances</span>
           </Button>
           <Button
-            className="flex flex-col items-center gap-2 h-20 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
+            className="flex flex-col items-center gap-1 h-14 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
             onClick={() => setShowSplitDialog(true)}
           >
-            <Plus className="h-5 w-5" />
-            <span className="text-sm">Add Split</span>
+            <Plus className="h-4 w-4" />
+            <span className="text-xs">Add Split</span>
           </Button>
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-2 h-20 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
+            className="flex flex-col items-center gap-1 h-14 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
             onClick={() => router.push(`/split/group/${groupId}/settings`)}
           >
-            <Settings className="h-5 w-5" />
-            <span className="text-sm">Settings</span>
+            <Settings className="h-4 w-4" />
+            <span className="text-xs">Settings</span>
           </Button>
         </div>
 
         {/* Group Expenses */}
         <Card className="cred-card">
-          <CardHeader>
+          <CardHeader className="pb-2">
             <CardTitle className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-money-green-500" />
-                Group Expenses ({groupData.expenses.length})
+                <Users className="h-4 w-4 text-money-green-500" />
+                <span className="text-sm">Group Expenses ({groupData.expenses.length})</span>
               </div>
-              <p className="text-xs text-muted-foreground font-normal">Swipe left to edit expenses</p>
+              <p className="text-xs text-muted-foreground font-normal">Swipe left to edit</p>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2">
             {groupData.expenses.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No expenses yet</p>
-                <p className="text-sm">Add your first split to get started</p>
+              <div className="text-center py-6 text-muted-foreground">
+                <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />
+                <p className="text-sm">No expenses yet</p>
+                <p className="text-xs">Add your first split to get started</p>
               </div>
             ) : (
               groupData.expenses.map((expense) => (

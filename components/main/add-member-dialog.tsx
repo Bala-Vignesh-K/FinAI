@@ -45,7 +45,6 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
     onClose()
   }
 
-  // Manual search only when user clicks search button
   async function search() {
     const q = query.trim()
     if (!q) {
@@ -102,17 +101,19 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-lg mx-auto bg-background border border-gray-800 max-h-[90vh]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5" />
+      <DialogContent className="max-w-md mx-auto bg-background border border-gray-800 max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="pb-2">
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <UserPlus className="h-4 w-4" />
             Add Members
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div>
-            <Label htmlFor="mobile">Search by Mobile Number</Label>
+            <Label htmlFor="mobile" className="text-xs">
+              Search by Mobile Number
+            </Label>
             <div className="flex gap-2 mt-1">
               <Input
                 id="mobile"
@@ -121,10 +122,10 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Start typing a number..."
-                className="flex-1"
+                className="flex-1 h-8 text-xs"
               />
-              <Button size="icon" onClick={search} disabled={searching} aria-label="Search users">
-                {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              <Button size="icon" onClick={search} disabled={searching} aria-label="Search users" className="h-8 w-8">
+                {searching ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
               </Button>
             </div>
           </div>
@@ -132,23 +133,23 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
           {results.length > 0 && (
             <ScrollArea className="max-h-[50vh]">
               <div className="space-y-2">
-                <Label>Results</Label>
+                <Label className="text-xs">Results</Label>
                 {results.map((u) => (
-                  <div key={u.mobile_number} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-8 w-8">
-                        <AvatarFallback className="bg-purple-500/20 text-purple-600">
+                  <div key={u.mobile_number} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <Avatar className="h-6 w-6">
+                        <AvatarFallback className="bg-purple-500/20 text-purple-600 text-xs">
                           {initials(u.full_name || "U")}
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <div className="text-sm font-medium">{u.full_name}</div>
+                        <div className="text-xs font-medium">{u.full_name}</div>
                         <div className="text-xs text-muted-foreground">{u.mobile_number}</div>
                       </div>
                     </div>
                     <Button
                       size="sm"
-                      className="bg-purple-600 hover:bg-purple-700"
+                      className="bg-purple-600 hover:bg-purple-700 h-6 text-xs"
                       onClick={() => addMember(u.mobile_number)}
                       disabled={adding === u.mobile_number}
                     >
@@ -161,8 +162,8 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
           )}
         </div>
 
-        <div className="flex gap-2 pt-3 border-t">
-          <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent">
+        <div className="flex gap-2 pt-2 border-t">
+          <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent h-8 text-xs">
             Close
           </Button>
         </div>

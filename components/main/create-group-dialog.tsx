@@ -56,14 +56,12 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
     onClose()
   }
 
-  // Manual search only when user clicks search button
   async function search() {
     const q = query.trim()
     if (!q) {
       setResults([])
       return
     }
-    // Cancel any in-flight request
     if (abortRef.current) abortRef.current.abort()
     const ctrl = new AbortController()
     abortRef.current = ctrl
@@ -130,37 +128,43 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-lg mx-auto bg-background border border-gray-800 max-h-[90vh]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
+      <DialogContent className="max-w-md mx-auto bg-background border border-gray-800 max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="pb-2">
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Users className="h-4 w-4" />
             {step === "details" ? "Create New Group" : "Add Members"}
           </DialogTitle>
         </DialogHeader>
 
         <ScrollArea className="max-h-[70vh] pr-1">
           {step === "details" ? (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div>
-                <Label htmlFor="name">Group Name *</Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1" />
+                <Label htmlFor="name" className="text-xs">
+                  Group Name *
+                </Label>
+                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-8 text-xs" />
               </div>
               <div>
-                <Label htmlFor="desc">Description (Optional)</Label>
+                <Label htmlFor="desc" className="text-xs">
+                  Description (Optional)
+                </Label>
                 <Textarea
                   id="desc"
-                  rows={3}
+                  rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1"
+                  className="mt-1 text-xs resize-none"
                   placeholder="What's this group for?"
                 />
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div>
-                <Label htmlFor="mobile">Search by Mobile Number</Label>
+                <Label htmlFor="mobile" className="text-xs">
+                  Search by Mobile Number
+                </Label>
                 <div className="flex gap-2 mt-1">
                   <Input
                     id="mobile"
@@ -168,33 +172,40 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                     inputMode="numeric"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Start typing a number (e.g., 9, 93, 933...)"
+                    placeholder="Start typing a number..."
+                    className="h-8 text-xs"
                   />
-                  <Button onClick={search} size="icon" disabled={searching} aria-label="Search users">
-                    {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  <Button
+                    onClick={search}
+                    size="icon"
+                    disabled={searching}
+                    aria-label="Search users"
+                    className="h-8 w-8"
+                  >
+                    {searching ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
                   </Button>
                 </div>
               </div>
 
               {results.length > 0 && (
                 <div className="space-y-2">
-                  <Label>Results</Label>
+                  <Label className="text-xs">Results</Label>
                   {results.map((u) => (
-                    <div key={u.mobile_number} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="bg-money-green-100 dark:bg-money-green-900 text-money-green-600 dark:text-money-green-400">
+                    <div key={u.mobile_number} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <Avatar className="h-6 w-6">
+                          <AvatarFallback className="bg-money-green-100 dark:bg-money-green-900 text-money-green-600 dark:text-money-green-400 text-xs">
                             {initials(u.full_name || "U")}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <div className="text-sm font-medium">{u.full_name}</div>
+                          <div className="text-xs font-medium">{u.full_name}</div>
                           <div className="text-xs text-muted-foreground">{u.mobile_number}</div>
                         </div>
                       </div>
                       <Button
                         size="sm"
-                        className="bg-money-green-500 hover:bg-money-green-600 text-white"
+                        className="bg-money-green-500 hover:bg-money-green-600 text-white h-6 text-xs"
                         onClick={() => add(u)}
                       >
                         Add
@@ -206,25 +217,25 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
 
               {selected.length > 0 && (
                 <div className="space-y-2">
-                  <Label>Selected ({selected.length})</Label>
-                  <div className="space-y-2">
+                  <Label className="text-xs">Selected ({selected.length})</Label>
+                  <div className="space-y-1">
                     {selected.map((u) => (
                       <div
                         key={u.mobile_number}
-                        className="flex items-center justify-between p-3 rounded-lg border border-money-green-200 dark:border-money-green-800 bg-money-green-50 dark:bg-money-green-950"
+                        className="flex items-center justify-between p-2 rounded-lg border border-money-green-200 dark:border-money-green-800 bg-money-green-50 dark:bg-money-green-950"
                       >
-                        <div className="text-sm">
+                        <div className="text-xs">
                           <div className="font-medium">{u.full_name}</div>
                           <div className="text-xs text-muted-foreground">{u.mobile_number}</div>
                         </div>
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-6 w-6"
                           onClick={() => remove(u.mobile_number)}
                           aria-label={`Remove ${u.full_name}`}
                         >
-                          <X className="h-4 w-4" />
+                          <X className="h-3 w-3" />
                         </Button>
                       </div>
                     ))}
@@ -235,29 +246,29 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
           )}
         </ScrollArea>
 
-        <div className="flex gap-2 pt-3 border-t">
+        <div className="flex gap-2 pt-2 border-t">
           {step === "details" ? (
             <>
-              <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent">
+              <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent h-8 text-xs">
                 Cancel
               </Button>
               <Button
                 onClick={() => setStep("members")}
                 disabled={!name.trim()}
-                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white"
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white h-8 text-xs"
               >
                 Next: Add Members
               </Button>
             </>
           ) : (
             <>
-              <Button variant="outline" onClick={() => setStep("details")} className="flex-1">
+              <Button variant="outline" onClick={() => setStep("details")} className="flex-1 h-8 text-xs">
                 Back
               </Button>
               <Button
                 onClick={create}
                 disabled={creating}
-                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white"
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white h-8 text-xs"
               >
                 {creating ? "Creating..." : "Create Group"}
               </Button>
