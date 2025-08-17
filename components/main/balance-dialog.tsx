@@ -265,7 +265,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-md mx-auto bg-background border border-gray-800 max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-md mx-auto bg-background border border-gray-800 max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader className="pb-2">
             <DialogTitle className="flex items-center gap-2 text-base">
               <Users className="h-4 w-4 text-money-green-500" />
@@ -298,7 +298,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                 {balances.map((member) => (
                   <div
                     key={member.user_id}
-                    className="flex items-center justify-between p-2 rounded-lg bg-muted/20 border"
+                    className="flex items-center justify-between p-2 rounded-xl bg-muted/20 border"
                   >
                     <div className="flex items-center gap-2">
                       <Avatar className="h-8 w-8">
@@ -322,7 +322,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                     </div>
                     <Button
                       size="sm"
-                      className="bg-orange-500 hover:bg-orange-600 text-white h-6 text-xs"
+                      className="bg-orange-500 hover:bg-orange-600 text-white h-6 text-xs rounded-xl"
                       onClick={() => handleSettleUp(member)}
                     >
                       <HandCoins className="h-3 w-3 mr-1" />
@@ -335,7 +335,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
           </ScrollArea>
 
           <div className="flex justify-end pt-2 border-t">
-            <Button variant="outline" onClick={onClose} className="bg-transparent h-8 text-xs">
+            <Button variant="outline" onClick={onClose} className="bg-transparent h-8 text-xs rounded-xl">
               Close
             </Button>
           </div>

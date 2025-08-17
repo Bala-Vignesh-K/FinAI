@@ -91,14 +91,14 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-sm mx-auto max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-sm mx-auto max-h-[90vh] overflow-y-auto rounded-2xl">
         <DialogHeader className="pb-2">
           <DialogTitle className="text-base">Expense Details</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">
           {/* Expense Info */}
-          <Card>
+          <Card className="rounded-xl">
             <CardContent className="p-3 space-y-2">
               <div className="flex items-center gap-2">
                 <DollarSign className="h-3 w-3 text-money-green-500" />
@@ -130,7 +130,7 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
           </Card>
 
           {/* Participants */}
-          <Card>
+          <Card className="rounded-xl">
             <CardContent className="p-3">
               <h3 className="font-medium mb-2 flex items-center gap-2 text-sm">
                 <Users className="h-3 w-3" />
@@ -148,7 +148,7 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
                   {participants.map((participant) => (
                     <div
                       key={participant.user_id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
+                      className="flex items-center justify-between p-2 rounded-xl bg-muted/50"
                     >
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 bg-purple-500/20 rounded-full flex items-center justify-center">
@@ -158,7 +158,7 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
                         </div>
                         <span className="text-xs font-medium">{participant.user_name}</span>
                         {participant.is_settled && (
-                          <Badge variant="secondary" className="text-xs h-4">
+                          <Badge variant="secondary" className="text-xs h-4 rounded-lg">
                             Settled
                           </Badge>
                         )}

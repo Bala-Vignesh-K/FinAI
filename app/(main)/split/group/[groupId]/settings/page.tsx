@@ -323,8 +323,8 @@ export default function GroupSettingsPage() {
 
         {/* Members Section */}
         <Card className="mb-4 cred-card">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
+          <CardHeader className="pb-2 px-2">
+            <div className="flex items-center justify-between px-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Users className="h-4 w-4 text-money-green-500" />
                 Members ({groupData.members.length})
@@ -345,9 +345,9 @@ export default function GroupSettingsPage() {
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-1 p-1">
             {groupData.members.map((member) => (
-              <div key={member.id} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
+              <div key={member.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-xl mx-1">
                 <div className="flex items-center gap-2">
                   <Avatar className="h-8 w-8">
                     <AvatarFallback className="bg-money-green-100 text-money-green-600 text-xs">
@@ -417,7 +417,7 @@ export default function GroupSettingsPage() {
 
         {/* Remove Member Confirmation */}
         <AlertDialog open={!!showRemoveMember} onOpenChange={() => setShowRemoveMember(null)}>
-          <AlertDialogContent className="max-w-sm mx-auto">
+          <AlertDialogContent className="max-w-sm mx-auto rounded-2xl">
             <AlertDialogHeader>
               <AlertDialogTitle className="text-base">Remove Member</AlertDialogTitle>
               <AlertDialogDescription className="text-xs">
@@ -433,13 +433,13 @@ export default function GroupSettingsPage() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={isRemovingMember} className="text-xs">
+              <AlertDialogCancel disabled={isRemovingMember} className="text-xs rounded-xl">
                 Cancel
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => showRemoveMember && handleRemoveMember(showRemoveMember)}
                 disabled={isRemovingMember}
-                className="bg-red-600 hover:bg-red-700 text-xs"
+                className="bg-red-600 hover:bg-red-700 text-xs rounded-xl"
               >
                 {isRemovingMember ? "Removing..." : "Remove Member"}
               </AlertDialogAction>
@@ -449,7 +449,7 @@ export default function GroupSettingsPage() {
 
         {/* Delete Group Confirmation */}
         <AlertDialog open={showDeleteGroup} onOpenChange={setShowDeleteGroup}>
-          <AlertDialogContent className="max-w-sm mx-auto">
+          <AlertDialogContent className="max-w-sm mx-auto rounded-2xl">
             <AlertDialogHeader>
               <AlertDialogTitle className="text-base">Delete Group</AlertDialogTitle>
               <AlertDialogDescription className="text-xs">
@@ -458,13 +458,13 @@ export default function GroupSettingsPage() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={isDeleting} className="text-xs">
+              <AlertDialogCancel disabled={isDeleting} className="text-xs rounded-xl">
                 Cancel
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={handleDeleteGroup}
                 disabled={isDeleting}
-                className="bg-red-600 hover:bg-red-700 text-xs"
+                className="bg-red-600 hover:bg-red-700 text-xs rounded-xl"
               >
                 {isDeleting ? "Deleting..." : "Delete Group"}
               </AlertDialogAction>
@@ -474,7 +474,7 @@ export default function GroupSettingsPage() {
 
         {/* Admin Only Dialog */}
         <AlertDialog open={!!showAdminOnlyDialog} onOpenChange={() => setShowAdminOnlyDialog(null)}>
-          <AlertDialogContent className="max-w-sm mx-auto">
+          <AlertDialogContent className="max-w-sm mx-auto rounded-2xl">
             <AlertDialogHeader>
               <AlertDialogTitle className="text-base">Admin Permission Required</AlertDialogTitle>
               <AlertDialogDescription className="text-xs">
@@ -484,7 +484,7 @@ export default function GroupSettingsPage() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogAction onClick={() => setShowAdminOnlyDialog(null)} className="text-xs">
+              <AlertDialogAction onClick={() => setShowAdminOnlyDialog(null)} className="text-xs rounded-xl">
                 Understood
               </AlertDialogAction>
             </AlertDialogFooter>

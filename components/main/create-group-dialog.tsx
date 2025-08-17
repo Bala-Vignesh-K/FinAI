@@ -128,7 +128,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-md mx-auto bg-background border border-gray-800 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-md mx-auto bg-background border border-gray-800 max-h-[90vh] overflow-y-auto rounded-2xl">
         <DialogHeader className="pb-2">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Users className="h-4 w-4" />
@@ -143,7 +143,12 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                 <Label htmlFor="name" className="text-xs">
                   Group Name *
                 </Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-8 text-xs" />
+                <Input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="mt-1 h-8 text-xs rounded-xl"
+                />
               </div>
               <div>
                 <Label htmlFor="desc" className="text-xs">
@@ -154,7 +159,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 text-xs resize-none"
+                  className="mt-1 text-xs resize-none rounded-xl"
                   placeholder="What's this group for?"
                 />
               </div>
@@ -173,14 +178,14 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Start typing a number..."
-                    className="h-8 text-xs"
+                    className="h-8 text-xs rounded-xl"
                   />
                   <Button
                     onClick={search}
                     size="icon"
                     disabled={searching}
                     aria-label="Search users"
-                    className="h-8 w-8"
+                    className="h-8 w-8 rounded-xl"
                   >
                     {searching ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
                   </Button>
@@ -191,7 +196,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                 <div className="space-y-2">
                   <Label className="text-xs">Results</Label>
                   {results.map((u) => (
-                    <div key={u.mobile_number} className="flex items-center justify-between p-2 bg-muted/20 rounded-lg">
+                    <div key={u.mobile_number} className="flex items-center justify-between p-2 bg-muted/20 rounded-xl">
                       <div className="flex items-center gap-2">
                         <Avatar className="h-6 w-6">
                           <AvatarFallback className="bg-money-green-100 dark:bg-money-green-900 text-money-green-600 dark:text-money-green-400 text-xs">
@@ -205,7 +210,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                       </div>
                       <Button
                         size="sm"
-                        className="bg-money-green-500 hover:bg-money-green-600 text-white h-6 text-xs"
+                        className="bg-money-green-500 hover:bg-money-green-600 text-white h-6 text-xs rounded-xl"
                         onClick={() => add(u)}
                       >
                         Add
@@ -222,7 +227,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                     {selected.map((u) => (
                       <div
                         key={u.mobile_number}
-                        className="flex items-center justify-between p-2 rounded-lg border border-money-green-200 dark:border-money-green-800 bg-money-green-50 dark:bg-money-green-950"
+                        className="flex items-center justify-between p-2 rounded-xl border border-money-green-200 dark:border-money-green-800 bg-money-green-50 dark:bg-money-green-950"
                       >
                         <div className="text-xs">
                           <div className="font-medium">{u.full_name}</div>
@@ -231,7 +236,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-6 w-6"
+                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-6 w-6 rounded-xl"
                           onClick={() => remove(u.mobile_number)}
                           aria-label={`Remove ${u.full_name}`}
                         >
@@ -249,26 +254,26 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
         <div className="flex gap-2 pt-2 border-t">
           {step === "details" ? (
             <>
-              <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent h-8 text-xs">
+              <Button variant="outline" onClick={handleClose} className="flex-1 bg-transparent h-8 text-xs rounded-xl">
                 Cancel
               </Button>
               <Button
                 onClick={() => setStep("members")}
                 disabled={!name.trim()}
-                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white h-8 text-xs"
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white h-8 text-xs rounded-xl"
               >
                 Next: Add Members
               </Button>
             </>
           ) : (
             <>
-              <Button variant="outline" onClick={() => setStep("details")} className="flex-1 h-8 text-xs">
+              <Button variant="outline" onClick={() => setStep("details")} className="flex-1 h-8 text-xs rounded-xl">
                 Back
               </Button>
               <Button
                 onClick={create}
                 disabled={creating}
-                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white h-8 text-xs"
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 text-white h-8 text-xs rounded-xl"
               >
                 {creating ? "Creating..." : "Create Group"}
               </Button>

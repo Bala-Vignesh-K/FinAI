@@ -416,8 +416,8 @@ export default function GroupDetailPage() {
 
         {/* Group Expenses */}
         <Card className="cred-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center justify-between">
+          <CardHeader className="pb-2 px-2">
+            <CardTitle className="flex items-center justify-between px-2">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-money-green-500" />
                 <span className="text-sm">Group Expenses ({groupData.expenses.length})</span>
@@ -425,7 +425,7 @@ export default function GroupDetailPage() {
               <p className="text-xs text-muted-foreground font-normal">Swipe left to edit</p>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-1 p-1">
             {groupData.expenses.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
                 <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />

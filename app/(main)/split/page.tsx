@@ -286,13 +286,13 @@ export default function SplitPage() {
 
         {/* Groups List */}
         <Card className="cred-card">
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Users className="h-4 w-4 text-money-green-500" />
               Your Groups ({groups.length})
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-1 p-2">
             {groups.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
                 <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />
@@ -303,7 +303,7 @@ export default function SplitPage() {
               groups.map((group) => (
                 <div
                   key={group.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-money-green-100 dark:hover:bg-money-green-950 transition-colors cursor-pointer border border-transparent hover:border-money-green-300 dark:hover:border-money-green-700"
+                  className="flex items-center justify-between p-3 rounded-xl bg-muted/30 hover:bg-money-green-100 dark:hover:bg-money-green-950 transition-colors cursor-pointer border border-transparent hover:border-money-green-300 dark:hover:border-money-green-700"
                   onClick={() => router.push(`/split/group/${group.id}`)}
                 >
                   <div className="flex-1">
