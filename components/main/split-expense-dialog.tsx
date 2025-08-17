@@ -134,7 +134,7 @@ function InlineGroupSelection({ onSelect }: { onSelect: (groupId: string) => voi
         <Button
           key={group.id}
           variant="outline"
-          className="w-full justify-start p-3 h-auto border-money-green-200 hover:bg-money-green-50 bg-transparent rounded-xl"
+          className="w-full justify-start p-3 h-auto border-money-green-200 hover:bg-money-green-50 bg-transparent"
           onClick={() => onSelect(group.id)}
         >
           <div className="flex items-center gap-2">
@@ -654,7 +654,7 @@ export function SplitExpenseDialog({
         if (!open) handleClose()
       }}
     >
-      <DialogContent className="max-w-md mx-auto bg-background max-h-[90vh] overflow-y-auto rounded-2xl">
+      <DialogContent className="max-w-md mx-auto bg-background max-h-[90vh] overflow-y-auto">
         <DialogHeader className="pb-2">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Users className="h-4 w-4 text-money-green-500" />
@@ -675,7 +675,7 @@ export function SplitExpenseDialog({
                 <Button
                   variant="outline"
                   onClick={() => setStage("pick-group")}
-                  className="w-full justify-start border-money-green-200 hover:bg-money-green-50 h-8 text-xs rounded-xl"
+                  className="w-full justify-start border-money-green-200 hover:bg-money-green-50 h-8 text-xs"
                 >
                   <Users className="h-3 w-3 mr-2" />
                   Select Group
@@ -683,7 +683,7 @@ export function SplitExpenseDialog({
               </div>
             )}
 
-            <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="description" className="text-xs">
                   Description
@@ -693,7 +693,7 @@ export function SplitExpenseDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Enter expense description"
-                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs rounded-xl mt-1"
+                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs"
                 />
               </div>
               <div>
@@ -706,7 +706,7 @@ export function SplitExpenseDialog({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs rounded-xl mt-1 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{ MozAppearance: "textfield" }}
                 />
               </div>
@@ -717,14 +717,14 @@ export function SplitExpenseDialog({
                 <Label htmlFor="date" className="text-xs">
                   Date
                 </Label>
-                <div className="relative mt-1">
+                <div className="relative">
                   <Calendar className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
                   <Input
                     id="date"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="pl-7 border-money-green-200 focus:border-money-green-500 h-8 text-xs rounded-xl"
+                    className="pl-7 border-money-green-200 focus:border-money-green-500 h-8 text-xs"
                   />
                 </div>
               </div>
@@ -733,10 +733,10 @@ export function SplitExpenseDialog({
                   Paid by
                 </Label>
                 <Select value={paidBy} onValueChange={setPaidBy}>
-                  <SelectTrigger className="border-money-green-200 focus:border-money-green-500 h-8 text-xs rounded-xl mt-1">
+                  <SelectTrigger className="border-money-green-200 focus:border-money-green-500 h-8 text-xs">
                     <SelectValue placeholder="Select who paid" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl">
+                  <SelectContent>
                     {groupMembers.map((member) => (
                       <SelectItem key={member.user_id} value={member.user_id} className="text-xs">
                         {member.user_name}
@@ -755,7 +755,7 @@ export function SplitExpenseDialog({
                     key={method}
                     variant={splitMethod === method ? "default" : "outline"}
                     onClick={() => handleSplitMethodChange(method as any)}
-                    className={`flex-1 h-7 text-xs rounded-xl ${
+                    className={`flex-1 h-7 text-xs ${
                       splitMethod === method
                         ? "bg-money-green-500 hover:bg-money-green-600"
                         : "border-money-green-200 hover:bg-money-green-50"
@@ -772,7 +772,7 @@ export function SplitExpenseDialog({
                 <Label className="text-xs">Split with</Label>
                 <div className="space-y-2 mt-1 max-h-48 overflow-y-auto">
                   {participants.map((participant) => (
-                    <div key={participant.userId} className="flex items-center gap-2 p-2 bg-muted/20 rounded-xl">
+                    <div key={participant.userId} className="flex items-center gap-2 p-2 bg-muted/20 rounded-lg">
                       <Checkbox
                         checked={participant.isSelected}
                         onCheckedChange={() => handleParticipantToggle(participant.userId)}
@@ -809,7 +809,7 @@ export function SplitExpenseDialog({
                             onFocus={(e) => {
                               e.target.select()
                             }}
-                            className="w-14 text-right border-money-green-200 focus:border-money-green-500 h-6 text-xs rounded-lg [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-14 text-right border-money-green-200 focus:border-money-green-500 h-6 text-xs [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
                             step="1"
                             disabled={splitMethod === "equal"}
@@ -825,7 +825,7 @@ export function SplitExpenseDialog({
                 </div>
 
                 <div
-                  className={`mt-2 p-2 rounded-xl border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
+                  className={`mt-2 p-2 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
                 >
                   <div className="flex justify-center text-xs">
                     <span className={validation.isValid ? "text-money-green-600" : "text-red-600"}>
@@ -840,14 +840,14 @@ export function SplitExpenseDialog({
               <Button
                 variant="outline"
                 onClick={handleClose}
-                className="flex-1 border-money-green-200 hover:bg-money-green-50 bg-transparent h-8 text-xs rounded-xl"
+                className="flex-1 border-money-green-200 hover:bg-money-green-50 bg-transparent h-8 text-xs"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleSubmit}
                 disabled={loading || !selectedGroup || !validation.isValid}
-                className="flex-1 bg-money-green-500 hover:bg-money-green-600 h-8 text-xs rounded-xl"
+                className="flex-1 bg-money-green-500 hover:bg-money-green-600 h-8 text-xs"
               >
                 {loading ? (
                   <>
