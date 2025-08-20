@@ -105,7 +105,7 @@ export default function GoalsPage() {
     }
   }
 
-  const fetchChatHistory = async (currentUserId: string) => {
+  const fetchChatHistory = useCallback(async (currentUserId: string) => {
     try {
       const { data, error } = await supabase
         .from("user_message_pairs")
@@ -147,19 +147,23 @@ export default function GoalsPage() {
         })
 
         setMessages(chatHistory)
+      } else {
+        setMessages([initialMessage])
       }
     } catch (error) {
       console.error("Error in fetchChatHistory:", error)
     }
-  }
+  }, [supabase, initialMessage])
 
   useEffect(() => {
+    console.log("🔄 Goals useEffect - setupPage starting")
     const setupPage = async () => {
       try {
         const {
           data: { user },
         } = await supabase.auth.getUser()
         if (user) {
+          console.log("👤 User authenticated, setting up goals and chat history")
           setUserId(user.id)
           await fetchGoals(user.id)
           await fetchChatHistory(user.id)
@@ -169,11 +173,12 @@ export default function GoalsPage() {
       }
     }
     setupPage()
-  }, [supabase, fetchGoals])
+  }, [fetchGoals, fetchChatHistory])
 
   const handleChatSubmit = async (message: string) => {
     if (!userId || isChatLoading) return
 
+    console.log("🎯 Goals chat submit - starting request")
     setIsChatLoading(true)
     setConnectionError(false)
 
@@ -201,6 +206,7 @@ export default function GoalsPage() {
         throw new Error(data.error)
       }
 
+      console.log("✅ Goals chat response received:", data.reply)
       const aiReply: ChatMessage = {
         id: (Date.now() + 1).toString(),
         text:

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { Chatbox } from "@/components/main/chatbox"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
@@ -25,6 +25,8 @@ const chatTypes = [
 ]
 
 export default function FinAIPage() {
+  console.log("🔄 FinAIPage component rendering")
+  
   const [activeChat, setActiveChat] = useState("general")
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [generalMessages, setGeneralMessages] = useState<ChatMessage[]>([
@@ -52,9 +54,19 @@ export default function FinAIPage() {
   const [isGoalsLoading, setIsGoalsLoading] = useState(false)
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
+  
+  // Add ref to track if page has been set up to prevent multiple setups
+  const isSetupRef = useRef<boolean>(false)
+  
+  // Add refs to track if initial messages have been set for each chat type
+  const initialMessagesSetRef = useRef({
+    general: false,
+    goals: false,
+    insights: false
+  })
 
-  const formatChatHistory = (data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
+  const formatChatHistory = useCallback((data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
     const chatHistory: ChatMessage[] = [initialMessage]
     if (data && data.length > 0) {
       data.reverse().forEach((record) => {
@@ -70,14 +82,29 @@ export default function FinAIPage() {
       })
     }
     return chatHistory
-  }
+  }, [])
 
-  const fetchChatHistory = async (
+  const fetchChatHistory = useCallback(async (
     currentUserId: string,
     agent: string,
     setMessages: (messages: ChatMessage[]) => void,
     initialMessage: ChatMessage,
   ) => {
+    console.log(`📥 Fetching chat history for ${agent}`)
+    
+    // Determine which chat type this is
+    let chatType: 'general' | 'goals' | 'insights'
+    if (agent === 'FinAdvisorAgent') chatType = 'general'
+    else if (agent === 'GoalAdvisorAI') chatType = 'goals'
+    else if (agent === 'InsightsAgent') chatType = 'insights'
+    else chatType = 'general'
+    
+    // Check if initial messages have already been set for this chat type
+    if (initialMessagesSetRef.current[chatType]) {
+      console.log(`📥 Initial messages already set for ${chatType}, skipping`)
+      return
+    }
+    
     const { data, error } = await supabase
       .from("user_message_pairs")
       .select("message_pair, created_at")
@@ -90,57 +117,104 @@ export default function FinAIPage() {
       console.error(`Error fetching ${agent} chat history:`, error)
       return
     }
-    setMessages(formatChatHistory(data, initialMessage))
-  }
+    
+    const formattedHistory = formatChatHistory(data, initialMessage)
+    console.log(`📥 Setting ${chatType} messages, count:`, formattedHistory.length)
+    setMessages(formattedHistory)
+    
+    // Mark initial messages as set for this chat type
+    initialMessagesSetRef.current[chatType] = true
+  }, [supabase, formatChatHistory])
 
   useEffect(() => {
+    console.log("🔄 FinAI useEffect - setupPage starting")
+    console.log("🔄 isSetupRef.current:", isSetupRef.current)
+    console.log("🔄 fetchChatHistory dependency:", fetchChatHistory)
+    
+    if (isSetupRef.current) {
+      console.log("🔄 Page already set up, skipping setup")
+      return
+    }
+    
     const setupPage = async () => {
+      console.log("🔄 Setting up page for the first time")
       const {
         data: { user },
       } = await supabase.auth.getUser()
       if (user) {
+        console.log("👤 User authenticated, setting up chat history")
         setUserId(user.id)
-        fetchChatHistory(user.id, "FinAdvisorAgent", setGeneralMessages, {
-          id: "initial-general",
-          text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
-          sender: "ai",
-        })
-        fetchChatHistory(user.id, "GoalAdvisorAI", setGoalsMessages, {
-          id: "initial-goals",
-          text: "Welcome to Goals AI! How can I help you plan your financial future?",
-          sender: "ai",
-        })
-        fetchChatHistory(user.id, "InsightsAgent", setInsightsMessages, {
-          id: "initial-insights",
-          text: "Insights AI here. What would you like to analyze about your spending patterns?",
-          sender: "ai",
-        })
+        isSetupRef.current = true // Mark as set up
+        
+        // Fetch chat history for all three agents
+        await Promise.all([
+          fetchChatHistory(user.id, "FinAdvisorAgent", setGeneralMessages, {
+            id: "initial-general",
+            text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
+            sender: "ai",
+          }),
+          fetchChatHistory(user.id, "GoalAdvisorAI", setGoalsMessages, {
+            id: "initial-goals",
+            text: "Welcome to Goals AI! How can I help you plan your financial future?",
+            sender: "ai",
+          }),
+          fetchChatHistory(user.id, "InsightsAgent", setInsightsMessages, {
+            id: "initial-insights",
+            text: "Insights AI here. What would you like to analyze about your spending patterns?",
+            sender: "ai",
+          })
+        ])
+        console.log("✅ All chat histories fetched successfully")
       }
     }
     setupPage()
-  }, [supabase])
+  }, [fetchChatHistory])
 
   const handleGeneralChatSubmit = async (message: string) => {
-    if (!userId || isGeneralLoading) return
+    console.log("🚀 General chat submit called with message:", message)
+    console.log("🚀 Current userId:", userId)
+    console.log("🚀 Current isGeneralLoading:", isGeneralLoading)
+    console.log("🚀 Current generalMessages length:", generalMessages.length)
+    
+    if (!userId || isGeneralLoading) {
+      console.log("❌ Early return - userId:", userId, "isGeneralLoading:", isGeneralLoading)
+      return
+    }
 
+    console.log("🚀 General chat submit - starting request")
     setIsGeneralLoading(true)
     const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
-    setGeneralMessages((prev) => [...prev, userMessage])
+    console.log("🚀 Adding user message to state:", userMessage)
+    setGeneralMessages((prev) => {
+      console.log("🚀 Previous messages length:", prev.length)
+      const newMessages = [...prev, userMessage]
+      console.log("🚀 New messages length:", newMessages.length)
+      return newMessages
+    })
 
     try {
+      console.log("🚀 Making API call to /api/finadvisor-chat")
       const response = await fetch("/api/finadvisor-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId, message: message }),
       })
 
+      console.log("🚀 API response status:", response.status)
       if (!response.ok) throw new Error("API request failed")
 
       const data = await response.json()
+      console.log("✅ General chat response received:", data.reply)
       const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
-      setGeneralMessages((prev) => [...prev, aiReply])
+      console.log("🚀 Adding AI reply to state:", aiReply)
+      setGeneralMessages((prev) => {
+        console.log("🚀 Adding AI reply - previous messages length:", prev.length)
+        const newMessages = [...prev, aiReply]
+        console.log("🚀 After adding AI reply - new messages length:", newMessages.length)
+        return newMessages
+      })
     } catch (error) {
-      console.error("Error in finadvisor chat:", error)
+      console.error("❌ Error in finadvisor chat:", error)
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         text: "Sorry, I couldn't process that. Please try again.",
@@ -148,6 +222,7 @@ export default function FinAIPage() {
       }
       setGeneralMessages((prev) => [...prev, errorMessage])
     } finally {
+      console.log("🚀 Setting loading to false")
       setIsGeneralLoading(false)
     }
   }
@@ -155,6 +230,7 @@ export default function FinAIPage() {
   const handleGoalsChatSubmit = async (message: string) => {
     if (!userId || isGoalsLoading) return
 
+    console.log("🎯 Goals chat submit - starting request")
     setIsGoalsLoading(true)
     const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
     setGoalsMessages((prev) => [...prev, userMessage])
@@ -169,6 +245,7 @@ export default function FinAIPage() {
       if (!response.ok) throw new Error("API request failed")
 
       const data = await response.json()
+      console.log("✅ Goals chat response received:", data.reply)
       const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
       setGoalsMessages((prev) => [...prev, aiReply])
     } catch (error) {
@@ -187,6 +264,7 @@ export default function FinAIPage() {
   const handleInsightsChatSubmit = async (message: string) => {
     if (!userId || isInsightsLoading) return
 
+    console.log("💡 Insights chat submit - starting request")
     setIsInsightsLoading(true)
     const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
     setInsightsMessages((prev) => [...prev, userMessage])
@@ -201,6 +279,7 @@ export default function FinAIPage() {
       if (!response.ok) throw new Error("API request failed")
 
       const data = await response.json()
+      console.log("✅ Insights chat response received:", data.reply)
       const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
       setInsightsMessages((prev) => [...prev, aiReply])
     } catch (error) {
@@ -228,12 +307,16 @@ export default function FinAIPage() {
   }
 
   const getCurrentHandler = () => {
+    console.log("🔍 getCurrentHandler called, activeChat:", activeChat)
     switch (activeChat) {
       case "goals":
+        console.log("🔍 Returning handleGoalsChatSubmit")
         return handleGoalsChatSubmit
       case "insights":
+        console.log("🔍 Returning handleInsightsChatSubmit")
         return handleInsightsChatSubmit
       default:
+        console.log("🔍 Returning handleGeneralChatSubmit")
         return handleGeneralChatSubmit
     }
   }

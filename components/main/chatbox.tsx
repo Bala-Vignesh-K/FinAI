@@ -335,12 +335,22 @@ export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask
   }, [])
 
   const handleSend = async () => {
-    if (inputValue.trim() === "" || isLoading) return
+    console.log("📤 Chatbox handleSend called")
+    console.log("📤 Input value:", inputValue)
+    console.log("📤 Is loading:", isLoading)
+    
+    if (inputValue.trim() === "" || isLoading) {
+      console.log("❌ Early return - empty input or loading")
+      return
+    }
 
     const messageToSend = inputValue
+    console.log("📤 Sending message:", messageToSend)
     setInputValue("")
 
+    console.log("📤 Calling onSendMessage")
     await onSendMessage(messageToSend)
+    console.log("📤 onSendMessage completed")
   }
 
   return (
