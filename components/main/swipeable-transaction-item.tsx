@@ -1,7 +1,7 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { ArrowUpCircle, ArrowDownCircle, Edit, Trash2 } from 'lucide-react'
+import { Edit, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 // Category colors from insights page
@@ -23,6 +23,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Transfer: "#f59e0b",
   Pets: "#84cc16",
   Supplies: "#06b6d4",
+  "Credit Repayment": "#6b21a8",
   Others: "#78716c",
 }
 

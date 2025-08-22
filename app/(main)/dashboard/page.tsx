@@ -4,18 +4,10 @@ import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Banknote,
-  Target,
-  ArrowDownCircle,
-  ArrowUpCircle,
-  Bot,
-  Clock,
-  Mail,
-  TrendingUp,
-  TrendingDown,
-} from "lucide-react"
+import { Banknote, Target, ArrowDownCircle, Bot, Clock, Mail, TrendingUp, TrendingDown } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
+import OnboardingBanner from "@/components/main/onboarding-banner"
+import { SpendingSummary } from "@/components/main/spending-summary"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
@@ -136,8 +128,7 @@ export default function DashboardPage() {
         .limit(2)
 
       if (error) {
-        console.error("Error fetching goals:", error)
-        return
+        throw error
       }
 
       const mappedGoals: Goal[] = data.map((goal, index) => {
@@ -358,20 +349,22 @@ export default function DashboardPage() {
       return (
         <Card className="cred-card">
           <CardContent className="p-4">
-            <div className="text-center py-8">
-              <div className="flex justify-center mb-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-3">
                 <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
                   <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
                 </div>
-              </div>
-              <h3 className="text-lg font-semibold mb-2">Processing Your Account Details</h3>
-              <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-                We're analyzing your emails to extract your account details. This process may take a couple of hours to
-                complete.
-              </p>
-              <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
-                <Mail className="h-4 w-4" />
-                <span>Email analysis in progress</span>
+                <div>
+                  <p className="font-semibold">Processing Your Account Details</p>
+                  <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                    We're analyzing your emails to extract your account details. This process may take a couple of hours
+                    to complete.
+                  </p>
+                  <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
+                    <Mail className="h-4 w-4" />
+                    <span>Email analysis in progress</span>
+                  </div>
+                </div>
               </div>
             </div>
           </CardContent>
@@ -415,45 +408,15 @@ export default function DashboardPage() {
       </div>
 
       <div className="container mx-auto p-2 sm:p-4 space-y-8">
-        {/* Weekly Transaction Summary */}
-        <div className="space-y-3">
-          <h2 className="text-lg font-bold cred-heading">Last 7 Days</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <Card className="cred-card">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                      <Banknote className="h-4 w-4 text-red-600 dark:text-red-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-muted-foreground">Debit</p>
-                      <p className="text-lg font-bold text-red-500">₹{totalDebit.toLocaleString("en-IN")}</p>
-                    </div>
-                  </div>
-                  <TrendingUp className="h-4 w-4 text-red-500" />
-                </div>
-              </CardContent>
-            </Card>
+        {/* Onboarding Banner */}
+        {userId && <OnboardingBanner userId={userId} />}
 
-            <Card className="cred-card">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                      <Banknote className="h-4 w-4 text-green-600 dark:text-green-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-muted-foreground">Credit</p>
-                      <p className="text-lg font-bold text-green-500">₹{totalCredit.toLocaleString("en-IN")}</p>
-                    </div>
-                  </div>
-                  <TrendingDown className="h-4 w-4 text-green-500" />
-                </div>
-              </CardContent>
-            </Card>
+        {/* Spending Summary Section */}
+        {userId && (
+          <div className="space-y-3">
+            <SpendingSummary userId={userId} />
           </div>
-        </div>
+        )}
 
         {/* Your Accounts */}
         <div className="space-y-4">
@@ -476,7 +439,7 @@ export default function DashboardPage() {
               <div
                 className="relative cursor-pointer overflow-hidden"
                 onTouchStart={handleTouchStart}
-                style={{ height: "200px" }}
+                style={{ height: "180px" }} // Reduced height from 200px to 180px to bring indicators closer
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
@@ -596,7 +559,9 @@ export default function DashboardPage() {
 
               {/* Enhanced card indicators with proper spacing */}
               {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2 pt-2">
+                <div className="flex justify-center space-x-2 pt-0">
+                  {" "}
+                  {/* Reduced padding-top from pt-2 to pt-0 to minimize gap */}
                   {bankAccounts.map((_, idx) => (
                     <button
                       key={idx}
@@ -616,8 +581,58 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Goals Section */}
+        {/* Weekly Transaction Summary */}
         <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold cred-heading">Last 7 Days</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => router.push("/insights")}
+            >
+              view all transactions
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Card className="cred-card">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                      <Banknote className="h-4 w-4 text-red-600 dark:text-red-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Debit</p>
+                      <p className="text-lg font-bold text-red-500">₹{totalDebit.toLocaleString("en-IN")}</p>
+                    </div>
+                  </div>
+                  <TrendingUp className="h-4 w-4 text-red-500" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="cred-card">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                      <Banknote className="h-4 w-4 text-green-600 dark:text-green-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Credit</p>
+                      <p className="text-lg font-bold text-green-500">₹{totalCredit.toLocaleString("en-IN")}</p>
+                    </div>
+                  </div>
+                  <TrendingDown className="h-4 w-4 text-green-500" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Goals Section */}
+        <div className="space-y-3 pb-8">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
             <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
@@ -677,58 +692,6 @@ export default function DashboardPage() {
               </Card>
             )}
           </div>
-        </div>
-
-        {/* Recent Transactions */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              onClick={() => router.push("/insights")}
-            >
-              view all
-            </Button>
-          </div>
-
-          <Card className="cred-card">
-            <CardContent className="p-2 sm:p-4 space-y-2">
-              {recentExpenses.length > 0
-                ? recentExpenses.map((expense) => (
-                    <div
-                      key={expense.id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                    >
-                      <div className="flex items-center space-x-2">
-                        <div className="p-2 bg-background rounded-lg shadow-sm">
-                          {expense.direction.toUpperCase() === "CREDIT" ? (
-                            <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                          ) : (
-                            <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-sm">{expense.category}</p>
-                          <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p
-                          className={`font-bold amount-display ${
-                            expense.direction.toUpperCase() === "CREDIT" ? "text-green-500" : "text-red-500"
-                          }`}
-                        >
-                          ₹{expense.amount.toLocaleString("en-IN")}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                      </div>
-                    </div>
-                  ))
-                : renderEmptyState()}
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>

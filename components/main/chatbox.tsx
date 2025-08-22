@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,26 +13,26 @@ import { ChatTable } from "@/components/ui/chat-table"
 // External link handler for Capacitor
 const handleExternalLink = async (event: Event, url: string) => {
   event.preventDefault()
-  
+
   // Check if we're in a Capacitor environment
-  if (typeof window !== 'undefined' && 'Capacitor' in window) {
+  if (typeof window !== "undefined" && "Capacitor" in window) {
     try {
-      const { Browser } = await import('@capacitor/browser')
+      const { Browser } = await import("@capacitor/browser")
       await Browser.open({ url })
     } catch (error) {
-      console.error('Failed to open external link:', error)
+      console.error("Failed to open external link:", error)
       // Fallback to regular navigation
-      window.open(url, '_blank')
+      window.open(url, "_blank")
     }
   } else {
     // Fallback for web environment
-    window.open(url, '_blank')
+    window.open(url, "_blank")
   }
 }
 
 // Make the function globally available for onclick handlers
-if (typeof window !== 'undefined') {
-  (window as any).handleExternalLink = handleExternalLink
+if (typeof window !== "undefined") {
+  ;(window as any).handleExternalLink = handleExternalLink
 }
 
 interface ChatMessage {
@@ -309,6 +311,8 @@ const ParsedContent = ({ content }: { content: string }) => {
 export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask FinAI anything..." }: ChatboxProps) {
   const [inputValue, setInputValue] = useState("")
   const scrollAreaRef = useRef<HTMLDivElement>(null)
+  const sendingRef = useRef(false)
+  const lastSendTimeRef = useRef(0)
 
   useEffect(() => {
     // Scroll to bottom when new messages are added
@@ -335,22 +339,47 @@ export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask
   }, [])
 
   const handleSend = async () => {
-    console.log("📤 Chatbox handleSend called")
-    console.log("📤 Input value:", inputValue)
-    console.log("📤 Is loading:", isLoading)
-    
-    if (inputValue.trim() === "" || isLoading) {
-      console.log("❌ Early return - empty input or loading")
+    console.log("[v0] handleSend called")
+    const now = Date.now()
+
+    console.log(
+      "[v0] Checks - inputValue:",
+      inputValue.trim(),
+      "isLoading:",
+      isLoading,
+      "sendingRef:",
+      sendingRef.current,
+      "timeDiff:",
+      now - lastSendTimeRef.current,
+    )
+
+    if (inputValue.trim() === "" || isLoading || sendingRef.current || now - lastSendTimeRef.current < 1000) {
+      console.log("[v0] handleSend blocked by guards")
       return
     }
 
+    console.log("[v0] handleSend proceeding with message:", inputValue)
+    sendingRef.current = true
+    lastSendTimeRef.current = now
     const messageToSend = inputValue
-    console.log("📤 Sending message:", messageToSend)
     setInputValue("")
 
-    console.log("📤 Calling onSendMessage")
-    await onSendMessage(messageToSend)
-    console.log("📤 onSendMessage completed")
+    try {
+      console.log("[v0] Calling onSendMessage with:", messageToSend)
+      await onSendMessage(messageToSend)
+      console.log("[v0] onSendMessage completed")
+    } finally {
+      console.log("[v0] Setting sendingRef to false")
+      sendingRef.current = false
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const isComposing = (e.nativeEvent as any).isComposing
+    if (e.key === "Enter" && !e.shiftKey && !isComposing) {
+      e.preventDefault()
+      if (!sendingRef.current) handleSend()
+    }
   }
 
   return (
@@ -395,13 +424,17 @@ export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask
         <Input
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
-          onKeyPress={(e) => e.key === "Enter" && handleSend()}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={isLoading}
           className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8 lg:h-12 lg:bg-background lg:border lg:border-input"
         />
         <Button
-          onClick={handleSend}
+          onClick={() => {
+            console.log("[v0] Send button clicked")
+            handleSend()
+          }}
+          type="button"
           size="icon"
           disabled={isLoading || !inputValue.trim()}
           className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 lg:h-12 lg:w-12"

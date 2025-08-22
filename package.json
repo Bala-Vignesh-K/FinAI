@@ -9,6 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@capacitor/app": "latest",
     "@capacitor/browser": "latest",
     "@capacitor/core": "latest",
     "@emotion/is-prop-valid": "latest",

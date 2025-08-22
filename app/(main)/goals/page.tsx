@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,8 @@ import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
 import { EditGoalDialog, type Goal as GoalType } from "@/components/main/edit-goal-dialog"
 import { toast } from "sonner"
 import { ViewGoalDialog } from "@/components/main/view-goal-dialog"
+import { useSearchParams, useRouter } from "next/navigation"
+import { GoalCelebration } from "@/components/main/goal-celebration"
 
 interface Goal extends GoalType {
   icon: React.ReactNode
@@ -34,6 +36,8 @@ const initialMessage: ChatMessage = {
 }
 
 export default function GoalsPage() {
+  const supabase = useMemo(() => createClient(), [])
+
   const [goals, setGoals] = useState<Goal[]>([])
   const [messages, setMessages] = useState<ChatMessage[]>([initialMessage])
   const [isChatLoading, setIsChatLoading] = useState(false)
@@ -43,7 +47,112 @@ export default function GoalsPage() {
   const [editingGoal, setEditingGoal] = useState<GoalType | null>(null)
   const [viewingGoal, setViewingGoal] = useState<GoalType | null>(null)
   const [swipeResetFunctions, setSwipeResetFunctions] = useState<{ [key: string]: () => void }>({})
-  const supabase = createClient()
+  const [celebratingGoal, setCelebratingGoal] = useState<string | null>(null)
+  const [completedGoals, setCompletedGoals] = useState<Set<string>>(new Set())
+
+  const searchParams = useSearchParams()
+  const router = useRouter()
+
+  const lastMessageRef = useRef<string>("")
+  const inFlightRef = useRef<boolean>(false)
+
+  const newId = () => {
+    try {
+      return crypto.randomUUID()
+    } catch {
+      return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    }
+  }
+
+  const safeSend = async (message: string, endpoint = "goal-chat") => {
+    if (!userId || !message.trim()) return
+
+    // Prevent identical messages within 3 seconds
+    const messageKey = `goals:${endpoint}:${userId}:${message}`
+    const lastSent = sessionStorage.getItem(messageKey)
+    const now = Date.now()
+    if (lastSent && now - Number.parseInt(lastSent) < 3000) {
+      console.log("[v0] Blocked duplicate message within 3s")
+      return
+    }
+
+    // Prevent concurrent sends
+    if (inFlightRef.current) {
+      console.log("[v0] Blocked concurrent send")
+      return
+    }
+
+    // Check for identical consecutive messages
+    if (lastMessageRef.current === message) {
+      console.log("[v0] Blocked identical consecutive message")
+      return
+    }
+
+    inFlightRef.current = true
+    lastMessageRef.current = message
+    sessionStorage.setItem(messageKey, now.toString())
+
+    setIsChatLoading(true)
+    setConnectionError(false)
+
+    // Add user message to UI
+    const userMsg: ChatMessage = { id: newId(), text: message, sender: "user" }
+    setMessages((prev) => [...prev, userMsg])
+
+    try {
+      const idempotencyKey = `goals:${endpoint}:${userId}:${message}`
+
+      const response = await fetch(`/api/${endpoint}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          user_id: userId,
+          message: message,
+          idempotency_key: idempotencyKey,
+        }),
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(`HTTP error! status: ${response.status}, body: ${errorText}`)
+      }
+
+      const data = await response.json()
+
+      if (data.error) {
+        throw new Error(data.error)
+      }
+
+      const aiMsg: ChatMessage = {
+        id: newId(),
+        text:
+          data.reply ||
+          "I received your message but couldn't generate a proper response. Could you try rephrasing your goal?",
+        sender: "ai",
+      }
+      setMessages((prev) => [...prev, aiMsg])
+
+      await fetchGoals(userId)
+    } catch (error) {
+      console.error("Error in goal chat:", error)
+      setConnectionError(true)
+
+      const errorMessage: ChatMessage = {
+        id: newId(),
+        text: "Sorry, I'm having trouble processing your request right now. Please try again in a moment.",
+        sender: "ai",
+      }
+      setMessages((prev) => [...prev, errorMessage])
+    } finally {
+      setIsChatLoading(false)
+      inFlightRef.current = false
+    }
+  }
+
+  const handleChatSubmit = (message: string) => safeSend(message, "goal-chat")
 
   const fetchGoals = useCallback(
     async (currentUserId: string) => {
@@ -62,20 +171,39 @@ export default function GoalsPage() {
 
         const mappedGoals: Goal[] = data.map((goal, index) => {
           const { icon, card_type } = getGoalIconAndColor(goal.name, index)
+          const progress = goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0
+
+          if (progress >= 100 && !completedGoals.has(goal.id)) {
+            setCompletedGoals((prev) => new Set([...prev, goal.id]))
+            setCelebratingGoal(goal.name)
+          }
+
           return {
             ...goal,
-            progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
+            progress,
             icon,
             card_type,
           }
         })
-        setGoals(mappedGoals)
+
+        const sortedGoals = mappedGoals.sort((a, b) => {
+          const aCompleted = a.progress >= 100
+          const bCompleted = b.progress >= 100
+
+          if (aCompleted && !bCompleted) return 1
+          if (!aCompleted && bCompleted) return -1
+
+          // If both have same completion status, sort by created_at (newest first)
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        })
+
+        setGoals(sortedGoals)
       } catch (error) {
         console.error("Error in fetchGoals:", error)
         toast.error("An unexpected error occurred while fetching goals.")
       }
     },
-    [supabase],
+    [supabase, completedGoals],
   )
 
   const handleDeleteGoal = async (goalId: string) => {
@@ -105,7 +233,7 @@ export default function GoalsPage() {
     }
   }
 
-  const fetchChatHistory = useCallback(async (currentUserId: string) => {
+  const fetchChatHistory = async (currentUserId: string) => {
     try {
       const { data, error } = await supabase
         .from("user_message_pairs")
@@ -147,23 +275,19 @@ export default function GoalsPage() {
         })
 
         setMessages(chatHistory)
-      } else {
-        setMessages([initialMessage])
       }
     } catch (error) {
       console.error("Error in fetchChatHistory:", error)
     }
-  }, [supabase, initialMessage])
+  }
 
   useEffect(() => {
-    console.log("🔄 Goals useEffect - setupPage starting")
     const setupPage = async () => {
       try {
         const {
           data: { user },
         } = await supabase.auth.getUser()
         if (user) {
-          console.log("👤 User authenticated, setting up goals and chat history")
           setUserId(user.id)
           await fetchGoals(user.id)
           await fetchChatHistory(user.id)
@@ -173,64 +297,39 @@ export default function GoalsPage() {
       }
     }
     setupPage()
-  }, [fetchGoals, fetchChatHistory])
+  }, [supabase, fetchGoals])
 
-  const handleChatSubmit = async (message: string) => {
-    if (!userId || isChatLoading) return
+  useEffect(() => {
+    if (!userId) return
 
-    console.log("🎯 Goals chat submit - starting request")
-    setIsChatLoading(true)
-    setConnectionError(false)
+    const autoSendMessage = searchParams.get("autoSend")
+    const autoId = searchParams.get("autoId")
 
-    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
-    setMessages((prev) => [...prev, userMessage])
+    if (autoSendMessage && autoId) {
+      const token = autoId || autoSendMessage
+      const storageKey = `goals:auto:${userId}:goal-chat:${token}`
 
-    try {
-      const response = await fetch("/api/goal-chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ user_id: userId, message: message }),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`HTTP error! status: ${response.status}, body: ${errorText}`)
+      // Check if already sent
+      if (sessionStorage.getItem(storageKey)) {
+        console.log("[v0] Auto-send already completed for token:", token)
+        return
       }
 
-      const data = await response.json()
+      // Mark as completed BEFORE scheduling to prevent React StrictMode duplicates
+      sessionStorage.setItem(storageKey, Date.now().toString())
 
-      if (data.error) {
-        throw new Error(data.error)
-      }
+      // Open chat and send message
+      setIsChatOpen(true)
 
-      console.log("✅ Goals chat response received:", data.reply)
-      const aiReply: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text:
-          data.reply ||
-          "I received your message but couldn't generate a proper response. Could you try rephrasing your goal?",
-        sender: "ai",
-      }
-      setMessages((prev) => [...prev, aiReply])
+      setTimeout(() => {
+        safeSend(autoSendMessage, "goal-chat")
 
-      await fetchGoals(userId)
-    } catch (error) {
-      console.error("Error in goal chat:", error)
-      setConnectionError(true)
-
-      const errorMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text: "Sorry, I'm having trouble processing your request right now. Please try again in a moment.",
-        sender: "ai",
-      }
-      setMessages((prev) => [...prev, errorMessage])
-    } finally {
-      setIsChatLoading(false)
+        // Clean up URL parameters
+        const newUrl = window.location.pathname
+        router.replace(newUrl)
+      }, 500)
     }
-  }
+  }, [userId]) // Only depend on userId to avoid re-triggering
 
   const totalCurrent = goals.reduce((sum, goal) => sum + goal.current_amount, 0)
   const totalTarget = goals.reduce((sum, goal) => sum + goal.target_amount, 0)
@@ -260,6 +359,8 @@ export default function GoalsPage() {
 
   return (
     <>
+      {celebratingGoal && <GoalCelebration goalName={celebratingGoal} onComplete={() => setCelebratingGoal(null)} />}
+
       <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
         <div className="flex-grow overflow-y-auto mb-4">
           {/* Header */}

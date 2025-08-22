@@ -1,20 +1,26 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Chatbox } from "@/components/main/chatbox"
 import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { createClient } from "@/lib/supabase/client"
-import { PieChart, TrendingUp, TrendingDown, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle, Bot, CreditCard, Building2 } from 'lucide-react'
+import {
+  PieChart,
+  TrendingUp,
+  TrendingDown,
+  ChevronDown,
+  Loader2,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Bot,
+  CreditCard,
+  Building2,
+} from "lucide-react"
 import { toast } from "sonner"
-
-// Move date calculation outside component to prevent recalculation
-const currentDate = new Date()
-const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
 
 // Valid category values from the database - EXACT MATCH
 const VALID_CATEGORIES = [
@@ -35,6 +41,7 @@ const VALID_CATEGORIES = [
   "Transfer",
   "Pets",
   "Supplies",
+  "Credit Repayment",
   "Others",
 ] as const
 
@@ -56,6 +63,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Transfer: "#f59e0b",
   Pets: "#84cc16",
   Supplies: "#06b6d4",
+  "Credit Repayment": "#6b21a8",
   Others: "#78716c",
 }
 
@@ -87,6 +95,8 @@ interface ChatMessage {
 }
 
 export default function InsightsPage() {
+  const currentDate = new Date()
+  const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
   const [selectedMonth, setSelectedMonth] = useState(currentMonthFormatted)
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
@@ -114,16 +124,12 @@ export default function InsightsPage() {
   ])
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
 
-  const supabase = useMemo(() => createClient(), [])
-  
-  // Add ref to track previous month and prevent unnecessary data fetching
-  const previousMonthRef = useRef<string>(currentMonthFormatted)
-  const isFirstLoadRef = useRef<boolean>(true)
+  const supabase = createClient()
 
   const isDebitTransaction = (direction: string): boolean => direction?.toLowerCase() === "debit"
   const isCreditTransaction = (direction: string): boolean => direction?.toLowerCase() === "credit"
 
-  const formatChatHistory = useCallback((data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
+  const formatChatHistory = (data: any[] | null, initialMessage: ChatMessage): ChatMessage[] => {
     const chatHistory: ChatMessage[] = [initialMessage]
     if (data && data.length > 0) {
       data.reverse().forEach((record) => {
@@ -139,9 +145,9 @@ export default function InsightsPage() {
       })
     }
     return chatHistory
-  }, [])
+  }
 
-  const fetchInsightsChatHistory = useCallback(async (currentUserId: string) => {
+  const fetchInsightsChatHistory = async (currentUserId: string) => {
     const { data, error } = await supabase
       .from("user_message_pairs")
       .select("message_pair, created_at")
@@ -162,13 +168,12 @@ export default function InsightsPage() {
     })
 
     setInsightsMessages(formattedMessages)
-  }, [supabase, formatChatHistory])
+  }
 
   const fetchInsightsData = useCallback(
-    async (currentUserId: string, monthToFetch: string) => {
-      console.log("📊 fetchInsightsData called for user:", currentUserId, "monthToFetch:", monthToFetch)
+    async (currentUserId: string) => {
       setLoading(true)
-      const [year, month] = monthToFetch.split("-").map(Number)
+      const [year, month] = selectedMonth.split("-").map(Number)
       const startDate = new Date(Date.UTC(year, month - 1, 1)).toISOString()
       const endDate = new Date(Date.UTC(year, month, 1)).toISOString()
 
@@ -234,9 +239,7 @@ export default function InsightsPage() {
       setTotalSpent(total)
 
       // Calculate credit card and bank account spending
-      const creditCardLast4Numbers = (bankAccounts || [])
-        .map(account => account.credit_card_last4)
-        .filter(Boolean)
+      const creditCardLast4Numbers = (bankAccounts || []).map((account) => account.credit_card_last4).filter(Boolean)
 
       let creditCardTotal = 0
       let bankAccountTotal = 0
@@ -299,68 +302,32 @@ export default function InsightsPage() {
         }))
         .sort((a, b) => b.value - a.value)
 
-      // Always update chart data - the memoization will handle preventing re-renders
       setChartData(newChartData)
       setLoading(false)
     },
-    [supabase], // Now only depends on supabase
+    [selectedMonth, supabase],
   )
 
-  // Remove the memoized chart data since we're fixing the root cause
-  // const memoizedChartData = useMemo(() => {
-  //   console.log("📊 Memoizing chart data, length:", chartData.length)
-  //   return chartData
-  // }, [chartData])
-
   useEffect(() => {
-    console.log("🔄 Insights useEffect - setupPage starting")
-    console.log("🔄 fetchInsightsChatHistory dependency:", fetchInsightsChatHistory)
     const setupPage = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
       if (user) {
-        console.log("👤 User authenticated, setting up insights chat history")
         setUserId(user.id)
-        // Remove the previousMonthRef initialization - it's handled in the useEffect now
         await fetchInsightsChatHistory(user.id)
-        // Don't call fetchInsightsData here - it will be called by the other useEffect
       } else {
         setLoading(false)
       }
     }
     setupPage()
-  }, [fetchInsightsChatHistory])
+  }, [supabase])
 
   useEffect(() => {
-    console.log("📊 Insights data useEffect triggered")
-    console.log("📊 userId:", userId)
-    console.log("📊 selectedMonth:", selectedMonth)
-    console.log("📊 previousMonth:", previousMonthRef.current)
-    console.log("📊 isFirstLoad:", isFirstLoadRef.current)
-    
     if (userId) {
-      // Fetch data if the month changed OR if this is the first load
-      if (selectedMonth !== previousMonthRef.current || isFirstLoadRef.current) {
-        if (isFirstLoadRef.current) {
-          console.log("📊 First load - fetching initial data")
-        } else {
-          console.log("📊 Month changed from", previousMonthRef.current, "to", selectedMonth, "- fetching new data")
-        }
-        
-        previousMonthRef.current = selectedMonth
-        isFirstLoadRef.current = false
-        
-        // Call fetchInsightsData with current selectedMonth
-        const fetchData = async () => {
-          await fetchInsightsData(userId, selectedMonth)
-        }
-        fetchData()
-      } else {
-        console.log("📊 Month unchanged, skipping data fetch")
-      }
+      fetchInsightsData(userId)
     }
-  }, [userId, selectedMonth]) // Keep dependencies but add logic to prevent unnecessary fetches
+  }, [userId, selectedMonth, fetchInsightsData])
 
   const handleAddTransaction = async (newTransaction: Partial<Expense>) => {
     if (!userId) return
@@ -369,7 +336,7 @@ export default function InsightsPage() {
       toast.error("Failed to add transaction.", { description: error.message })
     } else {
       toast.success("Transaction added successfully!")
-      await fetchInsightsData(userId, selectedMonth)
+      await fetchInsightsData(userId)
     }
   }
 
@@ -389,7 +356,7 @@ export default function InsightsPage() {
       toast.error("Failed to update transaction.", { description: error.message })
     } else {
       toast.success("Transaction updated successfully!")
-      await fetchInsightsData(userId, selectedMonth)
+      await fetchInsightsData(userId)
     }
   }
 
@@ -400,14 +367,13 @@ export default function InsightsPage() {
       toast.error("Failed to delete transaction.", { description: error.message })
     } else {
       toast.success("Transaction deleted successfully!")
-      await fetchInsightsData(userId, selectedMonth)
+      await fetchInsightsData(userId)
     }
   }
 
   const handleInsightsChatSubmit = async (message: string) => {
     if (!userId || isInsightsLoading) return
 
-    console.log("💡 Insights chat submit - starting request")
     setIsInsightsLoading(true)
     const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
     setInsightsMessages((prev) => [...prev, userMessage])
@@ -422,7 +388,6 @@ export default function InsightsPage() {
       if (!response.ok) throw new Error("API request failed")
 
       const data = await response.json()
-      console.log("✅ Insights chat response received:", data.reply)
       const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
       setInsightsMessages((prev) => [...prev, aiReply])
     } catch (error) {
@@ -542,7 +507,7 @@ export default function InsightsPage() {
                     <p className="text-lg font-bold amount-display text-blue-500">
                       ₹{creditCardSpent.toLocaleString("en-IN")}
                     </p>
-                    <p className="text-xs text-muted-foreground">Credit Cards</p>
+                    <p className="text-xs text-muted-foreground">Spent via Credit Cards</p>
                   </CardContent>
                 </Card>
                 <Card className="cred-card">
@@ -553,7 +518,7 @@ export default function InsightsPage() {
                     <p className="text-lg font-bold amount-display text-green-500">
                       ₹{bankAccountSpent.toLocaleString("en-IN")}
                     </p>
-                    <p className="text-xs text-muted-foreground">Bank Accounts</p>
+                    <p className="text-xs text-muted-foreground">Spent from Bank Accounts</p>
                   </CardContent>
                 </Card>
               </div>
@@ -598,9 +563,9 @@ export default function InsightsPage() {
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
                   <Button
-                    variant="link"
-                    size="sm"
-                    className="text-money-green-500"
+                    variant="default"
+                    size="default"
+                    className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
                     onClick={() => setIsPopupOpen(true)}
                   >
                     View all
@@ -652,9 +617,10 @@ export default function InsightsPage() {
                   InsightsPal
                 </span>
                 <Button
+                  variant="ghost"
                   size="icon"
-                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
                   onClick={() => setIsChatOpen(true)}
+                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
                 >
                   <Bot className="h-7 w-7 text-white" />
                   <span className="sr-only">Open Insights AI</span>

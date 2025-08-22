@@ -69,7 +69,7 @@ export default function EmailOTPPage() {
   const [mobileNumber, setMobileNumber] = useState("")
 
   const handleSendOTP = async () => {
-    if (!email || !fullName) {
+    if (!email || !fullName || !mobileNumber) {
       setError("Please fill in all fields")
       return
     }
@@ -81,8 +81,7 @@ export default function EmailOTPPage() {
       return
     }
 
-    // Validate mobile number format if provided (optional field)
-    if (mobileNumber && !/^\d{10}$/.test(mobileNumber)) {
+    if (!/^\d{10}$/.test(mobileNumber)) {
       setError("Please enter a valid 10-digit mobile number")
       return
     }
@@ -100,11 +99,9 @@ export default function EmailOTPPage() {
         options: {
           shouldCreateUser: true,
           emailRedirectTo: undefined, // Ensure no redirect URL conflicts
-          data: mobileNumber
-            ? {
-                phone: `+91${mobileNumber}`,
-              }
-            : undefined,
+          data: {
+            phone: `+91${mobileNumber}`,
+          },
         },
       })
 
@@ -235,7 +232,7 @@ export default function EmailOTPPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="mobileNumber">Mobile Number (Optional)</Label>
+              <Label htmlFor="mobileNumber">Mobile Number</Label>
               <div className="relative">
                 <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <div className="absolute left-10 top-3 text-sm text-muted-foreground">+91</div>

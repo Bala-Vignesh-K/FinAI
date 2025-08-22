@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     }
 
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 30000)
+    const timeoutId = setTimeout(() => controller.abort(), 120000)
 
     try {
       const response = await fetch("https://finapp-j49d.onrender.com/insights_chat", {
@@ -43,16 +43,6 @@ export async function POST(request: NextRequest) {
       }
 
       const data = await response.json()
-
-      // Store the message pair in the database
-      await supabase.from("user_message_pairs").insert({
-        user_id: user.id,
-        agent: "InsightsAgent",
-        message_pair: {
-          user: message,
-          assistant: data.reply || "No response received",
-        },
-      })
 
       return NextResponse.json({ reply: data.reply })
     } catch (error: any) {
