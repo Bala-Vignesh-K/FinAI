@@ -357,7 +357,7 @@ export default function DashboardPage() {
                 <div>
                   <p className="font-semibold">Processing Your Account Details</p>
                   <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-                    We're analyzing your emails to extract your account details. This process may take a couple of hours
+                    We're analyzing your emails to extract your account details. This process may take 30 - 40 mins
                     to complete.
                   </p>
                   <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
