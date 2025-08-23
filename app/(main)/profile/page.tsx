@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { User, Mail, Calendar, Shield, Trash2 } from "lucide-react"
+import { User, Mail, Calendar, Shield, Trash2, ArrowLeft } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
@@ -102,7 +102,13 @@ export default function ProfilePage() {
   return (
     <div className="container mx-auto p-2 sm:p-4 max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Profile</h1>
+        <div className="flex items-center space-x-4">
+          <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard")} className="flex items-center">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+          <h1 className="text-3xl font-bold">Profile</h1>
+        </div>
         <div className="space-x-2 flex items-center">
           <ThemeToggle />
         </div>

@@ -349,21 +349,19 @@ export default function DashboardPage() {
       return (
         <Card className="cred-card">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-                  <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
-                </div>
-                <div>
-                  <p className="font-semibold">Processing Your Account Details</p>
-                  <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-                    We're analyzing your emails to extract your account details. This process may take 30 - 40 mins
-                    to complete.
-                  </p>
-                  <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
-                    <Mail className="h-4 w-4" />
-                    <span>Email analysis in progress</span>
-                  </div>
+            <div className="flex flex-col items-center justify-center text-center space-y-4">
+              <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+                <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+              </div>
+              <div>
+                <p className="font-semibold">Processing Your Account Details</p>
+                <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                  We're analyzing your emails to extract your account details. This process may take 30 - 40 mins to
+                  complete.
+                </p>
+                <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
+                  <Mail className="h-4 w-4" />
+                  <span>Email analysis in progress</span>
                 </div>
               </div>
             </div>
@@ -560,7 +558,6 @@ export default function DashboardPage() {
               {/* Enhanced card indicators with proper spacing */}
               {bankAccounts.length > 1 && (
                 <div className="flex justify-center space-x-2 pt-0">
-                  {" "}
                   {/* Reduced padding-top from pt-2 to pt-0 to minimize gap */}
                   {bankAccounts.map((_, idx) => (
                     <button
