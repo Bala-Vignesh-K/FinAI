@@ -152,7 +152,7 @@ export default function EmailOTPPage() {
       }
 
       // Save user profile
-      const profileResult = await saveUserProfile(fullName, mobileNumber ? `+91${mobileNumber}` : null)
+      const profileResult = await saveUserProfile(fullName, mobileNumber ? `+91${mobileNumber}` : null, email)
       if (!profileResult.success) {
         console.error("Failed to save profile:", profileResult.error)
       }
