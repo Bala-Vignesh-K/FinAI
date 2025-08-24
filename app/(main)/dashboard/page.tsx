@@ -48,6 +48,7 @@ export default function DashboardPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [userCreatedAt, setUserCreatedAt] = useState<string | null>(null)
   const [isNewUser, setIsNewUser] = useState(false)
+  const [pastEmailsRead, setPastEmailsRead] = useState(false)
   const [goals, setGoals] = useState<Goal[]>([])
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
   const [loadingAccounts, setLoadingAccounts] = useState(true)
@@ -172,6 +173,27 @@ export default function DashboardPage() {
     [supabase],
   )
 
+  const fetchPastEmailsReadStatus = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("user_profiles")
+        .select("past_emails_read")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error) {
+        console.error("Error fetching past_emails_read status:", error)
+        return
+      }
+
+      if (data) {
+        setPastEmailsRead(data.past_emails_read || false)
+      }
+    } catch (error) {
+      console.error("Error in fetchPastEmailsReadStatus:", error)
+    }
+  }
+
   // Auto-advance cards every 5 seconds
   useEffect(() => {
     if (!isAutoAdvancing || bankAccounts.length <= 1) return
@@ -227,6 +249,7 @@ export default function DashboardPage() {
         setUserId(user.id)
         setUserCreatedAt(user.created_at)
         setIsNewUser(checkIfNewUser(user.created_at))
+        fetchPastEmailsReadStatus(user.id)
         fetchRecentExpenses(user.id)
         fetchGoals(user.id)
         fetchBankAccounts(user.id) // Fetch initial data
@@ -407,7 +430,7 @@ export default function DashboardPage() {
 
       <div className="container mx-auto p-2 sm:p-4 space-y-8">
         {/* Onboarding Banner */}
-        {userId && !isNewUser && <OnboardingBanner userId={userId} />}
+        {userId && pastEmailsRead && <OnboardingBanner userId={userId} />}
 
         {/* Spending Summary Section */}
         {userId && (
