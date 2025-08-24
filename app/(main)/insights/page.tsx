@@ -94,6 +94,12 @@ interface ChatMessage {
   sender: "user" | "ai"
 }
 
+interface PaginationState {
+  hasMore: boolean
+  isLoading: boolean
+  offset: number
+}
+
 export default function InsightsPage() {
   const currentDate = new Date()
   const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
@@ -115,14 +121,14 @@ export default function InsightsPage() {
   const [creditCardSpent, setCreditCardSpent] = useState(0)
   const [bankAccountSpent, setBankAccountSpent] = useState(0)
 
-  const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
-    {
-      id: "initial-insights",
-      text: "Insights AI here. What would you like to analyze about your spending patterns?",
-      sender: "ai",
-    },
-  ])
+  const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([])
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
+
+  const [pagination, setPagination] = useState<PaginationState>({
+    hasMore: true,
+    isLoading: false,
+    offset: 0,
+  })
 
   const supabase = createClient()
 
@@ -147,27 +153,49 @@ export default function InsightsPage() {
     return chatHistory
   }
 
-  const fetchInsightsChatHistory = async (currentUserId: string) => {
+  const fetchInsightsChatHistory = async (currentUserId: string, isLoadMore = false) => {
+    if (pagination.isLoading) return
+
+    setPagination((prev) => ({ ...prev, isLoading: true }))
+
+    const limit = isLoadMore ? 10 : 5 // Load 5 initially, 10 for load more
     const { data, error } = await supabase
       .from("user_message_pairs")
       .select("message_pair, created_at")
       .eq("user_id", currentUserId)
       .eq("agent", "InsightsAgent")
       .order("created_at", { ascending: false })
-      .limit(20)
+      .range(pagination.offset, pagination.offset + limit - 1)
 
     if (error) {
       console.error("Error fetching insights chat history:", error)
+      setPagination((prev) => ({ ...prev, isLoading: false }))
       return
     }
 
-    const formattedMessages = formatChatHistory(data, {
+    const hasMore = data.length === limit
+    const initialMessage = {
       id: "initial-insights",
       text: "Insights AI here. What would you like to analyze about your spending patterns?",
-      sender: "ai",
-    })
+      sender: "ai" as const,
+    }
 
-    setInsightsMessages(formattedMessages)
+    const newMessages = formatChatHistory(data, initialMessage)
+
+    if (isLoadMore) {
+      // Prepend new messages (excluding initial message for load more)
+      const messagesToAdd = newMessages.slice(1) // Remove initial message
+      setInsightsMessages((prev) => [...messagesToAdd, ...prev])
+    } else {
+      // Initial load
+      setInsightsMessages(newMessages)
+    }
+
+    setPagination((prev) => ({
+      hasMore,
+      isLoading: false,
+      offset: prev.offset + data.length,
+    }))
   }
 
   const fetchInsightsData = useCallback(
@@ -307,6 +335,11 @@ export default function InsightsPage() {
     },
     [selectedMonth, supabase],
   )
+
+  const loadMoreMessages = () => {
+    if (!userId || !pagination.hasMore || pagination.isLoading) return
+    fetchInsightsChatHistory(userId, true)
+  }
 
   useEffect(() => {
     const setupPage = async () => {
@@ -643,6 +676,9 @@ export default function InsightsPage() {
                     onSendMessage={handleInsightsChatSubmit}
                     isLoading={isInsightsLoading}
                     placeholder="Ask about your spending habits..."
+                    onLoadMore={loadMoreMessages}
+                    hasMore={pagination.hasMore}
+                    isLoadingMore={pagination.isLoading}
                   />
                 </div>
               </div>

@@ -16,6 +16,12 @@ interface ChatMessage {
   sender: "user" | "ai"
 }
 
+interface PaginationState {
+  hasMore: boolean
+  isLoading: boolean
+  offset: number
+}
+
 const chatTypes = [
   {
     id: "general",
@@ -57,6 +63,22 @@ export default function FinAIPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [isSetupComplete, setIsSetupComplete] = useState(false)
 
+  const [generalPagination, setGeneralPagination] = useState<PaginationState>({
+    hasMore: true,
+    isLoading: false,
+    offset: 0,
+  })
+  const [goalsPagination, setGoalsPagination] = useState<PaginationState>({
+    hasMore: true,
+    isLoading: false,
+    offset: 0,
+  })
+  const [insightsPagination, setInsightsPagination] = useState<PaginationState>({
+    hasMore: true,
+    isLoading: false,
+    offset: 0,
+  })
+
   const supabase = useMemo(() => createClient(), [])
   const lastMessageRef = useRef<{ content: string; ts: number } | null>(null)
   const inFlightRef = useRef(false)
@@ -89,20 +111,91 @@ export default function FinAIPage() {
     agent: string,
     setMessages: (messages: ChatMessage[]) => void,
     initialMessage: ChatMessage,
+    pagination: PaginationState,
+    setPagination: React.Dispatch<React.SetStateAction<PaginationState>>,
+    isLoadMore = false,
   ) => {
+    if (pagination.isLoading) return
+
+    setPagination((prev) => ({ ...prev, isLoading: true }))
+
+    const limit = isLoadMore ? 10 : 5 // Load 5 initially, 10 for load more
     const { data, error } = await supabase
       .from("user_message_pairs")
       .select("message_pair, created_at")
       .eq("user_id", currentUserId)
       .eq("agent", agent)
       .order("created_at", { ascending: false })
-      .limit(20)
+      .range(pagination.offset, pagination.offset + limit - 1)
 
     if (error) {
       console.error(`Error fetching ${agent} chat history:`, error)
+      setPagination((prev) => ({ ...prev, isLoading: false }))
       return
     }
-    setMessages(formatChatHistory(data, initialMessage))
+
+    const hasMore = data.length === limit
+    const newMessages = formatChatHistory(data, initialMessage)
+
+    if (isLoadMore) {
+      // Prepend new messages (excluding initial message for load more)
+      const messagesToAdd = newMessages.slice(1) // Remove initial message
+      setMessages((prev) => [...messagesToAdd, ...prev])
+    } else {
+      // Initial load
+      setMessages(newMessages)
+    }
+
+    setPagination((prev) => ({
+      hasMore,
+      isLoading: false,
+      offset: prev.offset + data.length,
+    }))
+  }
+
+  const fetchGeneralChatHistory = async (
+    currentUserId: string,
+    setMessages: (messages: ChatMessage[]) => void,
+    initialMessage: ChatMessage,
+    pagination: PaginationState,
+    setPagination: React.Dispatch<React.SetStateAction<PaginationState>>,
+    isLoadMore = false,
+  ) => {
+    if (pagination.isLoading) return
+
+    setPagination((prev) => ({ ...prev, isLoading: true }))
+
+    const limit = isLoadMore ? 10 : 5 // Load 5 initially, 10 for load more
+    const { data, error } = await supabase
+      .from("user_message_pairs")
+      .select("message_pair, created_at")
+      .eq("user_id", currentUserId)
+      .order("created_at", { ascending: false })
+      .range(pagination.offset, pagination.offset + limit - 1)
+
+    if (error) {
+      console.error("Error fetching general chat history:", error)
+      setPagination((prev) => ({ ...prev, isLoading: false }))
+      return
+    }
+
+    const hasMore = data.length === limit
+    const newMessages = formatChatHistory(data, initialMessage)
+
+    if (isLoadMore) {
+      // Prepend new messages (excluding initial message for load more)
+      const messagesToAdd = newMessages.slice(1) // Remove initial message
+      setMessages((prev) => [...messagesToAdd, ...prev])
+    } else {
+      // Initial load
+      setMessages(newMessages)
+    }
+
+    setPagination((prev) => ({
+      hasMore,
+      isLoading: false,
+      offset: prev.offset + data.length,
+    }))
   }
 
   const safeSend = useCallback(
@@ -175,6 +268,56 @@ export default function FinAIPage() {
     [safeSend],
   )
 
+  const loadMoreGeneralMessages = () => {
+    if (!userId || !generalPagination.hasMore || generalPagination.isLoading) return
+    fetchGeneralChatHistory(
+      userId,
+      setGeneralMessages,
+      {
+        id: "initial-general",
+        text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
+        sender: "ai",
+      },
+      generalPagination,
+      setGeneralPagination,
+      true,
+    )
+  }
+
+  const loadMoreGoalsMessages = () => {
+    if (!userId || !goalsPagination.hasMore || goalsPagination.isLoading) return
+    fetchChatHistory(
+      userId,
+      "GoalAdvisorAI",
+      setGoalsMessages,
+      {
+        id: "initial-goals",
+        text: "Welcome to Goals AI! How can I help you plan your financial future?",
+        sender: "ai",
+      },
+      goalsPagination,
+      setGoalsPagination,
+      true,
+    )
+  }
+
+  const loadMoreInsightsMessages = () => {
+    if (!userId || !insightsPagination.hasMore || insightsPagination.isLoading) return
+    fetchChatHistory(
+      userId,
+      "InsightsAgent",
+      setInsightsMessages,
+      {
+        id: "initial-insights",
+        text: "Insights AI here. What would you like to analyze about your spending patterns?",
+        sender: "ai",
+      },
+      insightsPagination,
+      setInsightsPagination,
+      true,
+    )
+  }
+
   useEffect(() => {
     const setupPage = async () => {
       const {
@@ -183,21 +326,41 @@ export default function FinAIPage() {
       if (user) {
         setUserId(user.id)
         await Promise.all([
-          fetchChatHistory(user.id, "FinAdvisorAgent", setGeneralMessages, {
-            id: "initial-general",
-            text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
-            sender: "ai",
-          }),
-          fetchChatHistory(user.id, "GoalAdvisorAI", setGoalsMessages, {
-            id: "initial-goals",
-            text: "Welcome to Goals AI! How can I help you plan your financial future?",
-            sender: "ai",
-          }),
-          fetchChatHistory(user.id, "InsightsAgent", setInsightsMessages, {
-            id: "initial-insights",
-            text: "Insights AI here. What would you like to analyze about your spending patterns?",
-            sender: "ai",
-          }),
+          fetchGeneralChatHistory(
+            user.id,
+            setGeneralMessages,
+            {
+              id: "initial-general",
+              text: "Hello! I'm your personal finance assistant. I can help you understand your spending patterns, create budgets, track expenses, and provide general financial guidance. Feel free to ask me anything about managing your money!",
+              sender: "ai",
+            },
+            generalPagination,
+            setGeneralPagination,
+          ),
+          fetchChatHistory(
+            user.id,
+            "GoalAdvisorAI",
+            setGoalsMessages,
+            {
+              id: "initial-goals",
+              text: "Welcome to Goals AI! How can I help you plan your financial future?",
+              sender: "ai",
+            },
+            goalsPagination,
+            setGoalsPagination,
+          ),
+          fetchChatHistory(
+            user.id,
+            "InsightsAgent",
+            setInsightsMessages,
+            {
+              id: "initial-insights",
+              text: "Insights AI here. What would you like to analyze about your spending patterns?",
+              sender: "ai",
+            },
+            insightsPagination,
+            setInsightsPagination,
+          ),
         ])
         setIsSetupComplete(true)
       }
@@ -274,6 +437,28 @@ export default function FinAIPage() {
         return "Get deeper insights into your spending..."
       default:
         return "Ask MoneyPal anything about your finances..."
+    }
+  }
+
+  const getCurrentLoadMore = () => {
+    switch (activeChat) {
+      case "goals":
+        return loadMoreGoalsMessages
+      case "insights":
+        return loadMoreInsightsMessages
+      default:
+        return loadMoreGeneralMessages
+    }
+  }
+
+  const getCurrentPagination = () => {
+    switch (activeChat) {
+      case "goals":
+        return goalsPagination
+      case "insights":
+        return insightsPagination
+      default:
+        return generalPagination
     }
   }
 
@@ -367,6 +552,9 @@ export default function FinAIPage() {
           onSendMessage={getCurrentHandler()}
           isLoading={getCurrentLoading()}
           placeholder={getCurrentPlaceholder()}
+          onLoadMore={getCurrentLoadMore()}
+          hasMore={getCurrentPagination().hasMore}
+          isLoadingMore={getCurrentPagination().isLoading}
         />
       </div>
     </div>

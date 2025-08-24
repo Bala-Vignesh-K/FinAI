@@ -29,6 +29,12 @@ interface ChatMessage {
   sender: "user" | "ai"
 }
 
+interface PaginationState {
+  hasMore: boolean
+  isLoading: boolean
+  offset: number
+}
+
 const initialMessage: ChatMessage = {
   id: "initial",
   text: "Hello! I'm your Goals AI. Tell me about a new financial goal you'd like to set up, or ask about your existing ones. For example: 'I want to save ₹50,000 for a vacation in 6 months' or 'Help me plan an emergency fund'.",
@@ -49,6 +55,11 @@ export default function GoalsPage() {
   const [swipeResetFunctions, setSwipeResetFunctions] = useState<{ [key: string]: () => void }>({})
   const [celebratingGoal, setCelebratingGoal] = useState<string | null>(null)
   const [completedGoals, setCompletedGoals] = useState<Set<string>>(new Set())
+  const [pagination, setPagination] = useState<PaginationState>({
+    hasMore: true,
+    isLoading: false,
+    offset: 0,
+  })
 
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -233,23 +244,31 @@ export default function GoalsPage() {
     }
   }
 
-  const fetchChatHistory = async (currentUserId: string) => {
+  const fetchChatHistory = async (currentUserId: string, isLoadMore = false) => {
+    if (pagination.isLoading) return
+
+    setPagination((prev) => ({ ...prev, isLoading: true }))
+
     try {
+      const limit = isLoadMore ? 10 : 5 // Load 5 initially, 10 for load more
       const { data, error } = await supabase
         .from("user_message_pairs")
         .select("message_pair, created_at")
         .eq("user_id", currentUserId)
-        .in("agent", ["GoalAdvisorAI", "Goal Tracker"]) // Check both possible agent names
+        .in("agent", ["GoalAdvisorAI", "Goal Tracker"])
         .order("created_at", { ascending: false })
-        .limit(20)
+        .range(pagination.offset, pagination.offset + limit - 1)
 
       if (error) {
         console.error("Error fetching chat history:", error)
+        setPagination((prev) => ({ ...prev, isLoading: false }))
         return
       }
 
+      const hasMore = data.length === limit
+
       if (data && data.length > 0) {
-        const chatHistory: ChatMessage[] = [initialMessage] // Start with the initial greeting
+        const newChatHistory: ChatMessage[] = []
 
         // Reverse to get chronological order (oldest first)
         data.reverse().forEach((record) => {
@@ -257,7 +276,7 @@ export default function GoalsPage() {
             const messagePair = record.message_pair as { user?: string; assistant?: string }
 
             if (messagePair.user) {
-              chatHistory.push({
+              newChatHistory.push({
                 id: `user-${record.created_at}`,
                 text: messagePair.user,
                 sender: "user",
@@ -265,7 +284,7 @@ export default function GoalsPage() {
             }
 
             if (messagePair.assistant) {
-              chatHistory.push({
+              newChatHistory.push({
                 id: `ai-${record.created_at}`,
                 text: messagePair.assistant,
                 sender: "ai",
@@ -274,11 +293,32 @@ export default function GoalsPage() {
           }
         })
 
-        setMessages(chatHistory)
+        if (isLoadMore) {
+          // Prepend new messages for load more
+          setMessages((prev) => [...newChatHistory, ...prev])
+        } else {
+          // Initial load - start with greeting then add history
+          setMessages([initialMessage, ...newChatHistory])
+        }
+      } else if (!isLoadMore) {
+        // No history, just show initial message
+        setMessages([initialMessage])
       }
+
+      setPagination((prev) => ({
+        hasMore,
+        isLoading: false,
+        offset: prev.offset + data.length,
+      }))
     } catch (error) {
       console.error("Error in fetchChatHistory:", error)
+      setPagination((prev) => ({ ...prev, isLoading: false }))
     }
+  }
+
+  const loadMoreMessages = () => {
+    if (!userId || !pagination.hasMore || pagination.isLoading) return
+    fetchChatHistory(userId, true)
   }
 
   useEffect(() => {
@@ -298,38 +338,6 @@ export default function GoalsPage() {
     }
     setupPage()
   }, [supabase, fetchGoals])
-
-  useEffect(() => {
-    if (!userId) return
-
-    const autoSendMessage = searchParams.get("autoSend")
-    const autoId = searchParams.get("autoId")
-
-    if (autoSendMessage && autoId) {
-      const token = autoId || autoSendMessage
-      const storageKey = `goals:auto:${userId}:goal-chat:${token}`
-
-      // Check if already sent
-      if (sessionStorage.getItem(storageKey)) {
-        console.log("[v0] Auto-send already completed for token:", token)
-        return
-      }
-
-      // Mark as completed BEFORE scheduling to prevent React StrictMode duplicates
-      sessionStorage.setItem(storageKey, Date.now().toString())
-
-      // Open chat and send message
-      setIsChatOpen(true)
-
-      setTimeout(() => {
-        safeSend(autoSendMessage, "goal-chat")
-
-        // Clean up URL parameters
-        const newUrl = window.location.pathname
-        router.replace(newUrl)
-      }, 500)
-    }
-  }, [userId]) // Only depend on userId to avoid re-triggering
 
   const totalCurrent = goals.reduce((sum, goal) => sum + goal.current_amount, 0)
   const totalTarget = goals.reduce((sum, goal) => sum + goal.target_amount, 0)
@@ -505,6 +513,9 @@ export default function GoalsPage() {
                 onSendMessage={handleChatSubmit}
                 isLoading={isChatLoading}
                 placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
+                onLoadMore={loadMoreMessages}
+                hasMore={pagination.hasMore}
+                isLoadingMore={pagination.isLoading}
               />
             </div>
           </div>

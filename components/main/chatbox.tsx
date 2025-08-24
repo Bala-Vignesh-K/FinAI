@@ -46,6 +46,9 @@ interface ChatboxProps {
   onSendMessage: (message: string) => Promise<void>
   isLoading: boolean
   placeholder?: string
+  onLoadMore?: () => void
+  hasMore?: boolean
+  isLoadingMore?: boolean
 }
 
 // Unicode-safe base64 helper functions
@@ -308,7 +311,15 @@ const ParsedContent = ({ content }: { content: string }) => {
   return <>{elements}</>
 }
 
-export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask FinAI anything..." }: ChatboxProps) {
+export function Chatbox({
+  messages,
+  onSendMessage,
+  isLoading,
+  placeholder = "Ask FinAI anything...",
+  onLoadMore,
+  hasMore = false,
+  isLoadingMore = false,
+}: ChatboxProps) {
   const [inputValue, setInputValue] = useState("")
   const scrollAreaRef = useRef<HTMLDivElement>(null)
   const sendingRef = useRef(false)
@@ -337,6 +348,18 @@ export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask
 
     return () => clearTimeout(timer)
   }, [])
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    if (!onLoadMore || !hasMore || isLoadingMore) return
+
+    const scrollElement = event.currentTarget
+    const scrollTop = scrollElement.scrollTop
+
+    // Load more when scrolled to top (within 100px)
+    if (scrollTop <= 100) {
+      onLoadMore()
+    }
+  }
 
   const handleSend = async () => {
     console.log("[v0] handleSend called")
@@ -384,8 +407,29 @@ export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask
 
   return (
     <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
-      <ScrollArea className="flex-1 p-2 lg:pb-32" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 p-2 lg:pb-32" ref={scrollAreaRef} onScrollCapture={handleScroll}>
         <div className="space-y-4">
+          {hasMore && (
+            <div className="flex justify-center py-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onLoadMore}
+                disabled={isLoadingMore}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                {isLoadingMore ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    Loading more messages...
+                  </>
+                ) : (
+                  "Load more messages"
+                )}
+              </Button>
+            </div>
+          )}
+
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
