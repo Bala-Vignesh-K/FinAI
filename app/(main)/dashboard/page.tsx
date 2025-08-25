@@ -428,14 +428,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-sm font-semibold">MoneyPal is here to help!</p>
-                <p className="text-xs text-muted-foreground mb-4 max-w-sm mx-auto">
-                  We're analyzing your emails to extract transaction data. This process may take a couple of hours to
-                  complete.
-                </p>
-                <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
-                  <Mail className="h-4 w-4" />
-                  <span>Email analysis in progress</span>
-                </div>
+                <p className="text-xs text-muted-foreground mb-4 max-w-sm mx-auto">Click here to chat..</p>
               </div>
             </div>
             <Button
