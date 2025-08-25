@@ -313,7 +313,21 @@ export default function DashboardPage() {
 
   const formatBalance = (account: BankAccount) => {
     if (account.balance === null) {
-      return account.account_type === "credit_card" ? "Credit limit unavailable" : "Balance unavailable"
+      if (account.account_type === "credit_card") {
+        return (
+          <div className="text-center">
+            <div className="text-lg font-bold tracking-wide leading-tight">Credit limit feature</div>
+            <div className="text-xs opacity-70 font-normal">coming soon</div>
+          </div>
+        )
+      } else {
+        return (
+          <div className="text-center">
+            <div className="text-lg font-bold tracking-wide leading-tight">Balance feature</div>
+            <div className="text-xs opacity-70 font-normal">coming soon</div>
+          </div>
+        )
+      }
     }
 
     const formattedAmount = new Intl.NumberFormat("en-IN", {
@@ -414,7 +428,14 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-sm font-semibold">MoneyPal is here to help!</p>
-                <p className="text-xs text-muted-foreground">Your AI-powered financial assistant</p>
+                <p className="text-xs text-muted-foreground mb-4 max-w-sm mx-auto">
+                  We're analyzing your emails to extract transaction data. This process may take a couple of hours to
+                  complete.
+                </p>
+                <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
+                  <Mail className="h-4 w-4" />
+                  <span>Email analysis in progress</span>
+                </div>
               </div>
             </div>
             <Button
@@ -545,7 +566,9 @@ export default function DashboardPage() {
 
                           {isActive && (
                             <div className="space-y-2">
-                              <p className="text-lg font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
+                              <div className="text-lg font-bold tracking-wide leading-tight">
+                                {formatBalance(account)}
+                              </div>
                               <div className="flex justify-between items-center">
                                 <p className="text-xs font-mono tracking-widest opacity-90 font-semibold">
                                   ••••{" "}
