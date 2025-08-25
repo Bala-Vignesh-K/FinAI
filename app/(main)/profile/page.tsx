@@ -70,10 +70,15 @@ export default function ProfilePage() {
 
   const updateUserPreferences = async (currentUserId: string, preferences: any) => {
     try {
-      const { error } = await supabase.from("user_state").upsert({
-        user_id: currentUserId,
-        user_preferences: preferences,
-      })
+      const { error } = await supabase.from("user_state").upsert(
+        {
+          user_id: currentUserId,
+          user_preferences: preferences,
+        },
+        {
+          onConflict: "user_id",
+        },
+      )
 
       if (error) {
         console.error("Error updating user preferences:", error)
