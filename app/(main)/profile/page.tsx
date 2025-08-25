@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { User, Mail, Calendar, Shield, Trash2, ArrowLeft } from "lucide-react"
+import { Switch } from "@/components/ui/switch"
+import { User, Mail, Calendar, Shield, Trash2, ArrowLeft, Settings } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
@@ -22,6 +23,8 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [roastMode, setRoastMode] = useState(true)
+  const [userId, setUserId] = useState<string | null>(null)
   const supabase = createClient()
 
   const router = useRouter()
@@ -35,6 +38,64 @@ export default function ProfilePage() {
     }
   }
 
+  const fetchUserPreferences = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("user_state")
+        .select("user_preferences")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error && error.code !== "PGRST116") {
+        console.error("Error fetching user preferences:", error)
+        return
+      }
+
+      if (!data || !data.user_preferences || Object.keys(data.user_preferences).length === 0) {
+        await updateUserPreferences(currentUserId, { roast_mode: true })
+        setRoastMode(true)
+      } else {
+        const roastModeValue = data.user_preferences.roast_mode !== undefined ? data.user_preferences.roast_mode : true
+        setRoastMode(roastModeValue)
+
+        if (data.user_preferences.roast_mode === undefined) {
+          await updateUserPreferences(currentUserId, { ...data.user_preferences, roast_mode: true })
+        }
+      }
+    } catch (error) {
+      console.error("Error in fetchUserPreferences:", error)
+      setRoastMode(true)
+    }
+  }
+
+  const updateUserPreferences = async (currentUserId: string, preferences: any) => {
+    try {
+      const { error } = await supabase.from("user_state").upsert({
+        user_id: currentUserId,
+        user_preferences: preferences,
+      })
+
+      if (error) {
+        console.error("Error updating user preferences:", error)
+      }
+    } catch (error) {
+      console.error("Error in updateUserPreferences:", error)
+    }
+  }
+
+  const handleRoastModeToggle = async (checked: boolean) => {
+    if (!userId) return
+
+    setRoastMode(checked)
+
+    const { data } = await supabase.from("user_state").select("user_preferences").eq("user_id", userId).single()
+
+    const currentPreferences = data?.user_preferences || {}
+    const updatedPreferences = { ...currentPreferences, roast_mode: checked }
+
+    await updateUserPreferences(userId, updatedPreferences)
+  }
+
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -43,7 +104,8 @@ export default function ProfilePage() {
         } = await supabase.auth.getUser()
 
         if (user) {
-          // Get user profile data
+          setUserId(user.id)
+
           const { data: profileData } = await supabase
             .from("user_profiles")
             .select("full_name")
@@ -55,6 +117,8 @@ export default function ProfilePage() {
             email: user.email || null,
             created_at: user.created_at || null,
           })
+
+          await fetchUserPreferences(user.id)
         }
       } catch (error) {
         console.error("Error fetching profile:", error)
@@ -195,6 +259,26 @@ export default function ProfilePage() {
             <Badge variant="secondary" className="bg-green-100 text-green-800">
               Connected
             </Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* User Preferences */}
+      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Settings className="h-5 w-5 mr-2" />
+            User Preferences
+          </CardTitle>
+          <CardDescription>Customize your MoneyPal experience</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Roast Mode</p>
+              <p className="text-sm text-muted-foreground">Enable sarcastic and humorous responses from MoneyPal</p>
+            </div>
+            <Switch checked={roastMode} onCheckedChange={handleRoastModeToggle} />
           </div>
         </CardContent>
       </Card>
