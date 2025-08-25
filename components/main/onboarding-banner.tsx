@@ -27,7 +27,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
       title: "Review your financial details",
       completed: false,
       icon: <FileText className="h-5 w-5" />,
-      message: "I want to review my financial data",
+      message: "Set up my finances",
       redirectTo: "/finai",
     },
     {
@@ -43,7 +43,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
       title: "Set your weekly and monthly budgets",
       completed: false,
       icon: <Calendar className="h-5 w-5" />,
-      message: "I want to set my budgets",
+      message: "I want to create my budgets",
       redirectTo: "/finai",
     },
   ])
