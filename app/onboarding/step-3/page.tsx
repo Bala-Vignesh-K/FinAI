@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { Mail, Shield, CheckCircle, Loader2, X } from "lucide-react"
+import { Mail, Shield, CheckCircle, Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { isMobileApp } from "@/lib/platform-config"
@@ -19,6 +19,7 @@ export default function GmailIntegrationPage() {
   const [countdown, setCountdown] = useState(3)
   const [videoCompleted, setVideoCompleted] = useState(false)
   const [canClose, setCanClose] = useState(false)
+  const [showGotItPopup, setShowGotItPopup] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -121,6 +122,7 @@ export default function GmailIntegrationPage() {
       const videoTimer = setTimeout(() => {
         setVideoCompleted(true)
         setCanClose(true)
+        setShowGotItPopup(true)
       }, 3000) // 3 seconds for first play
       return () => clearTimeout(videoTimer)
     }
@@ -172,9 +174,8 @@ export default function GmailIntegrationPage() {
   }
 
   const handleClosePopup = () => {
-    if (canClose) {
-      setShowPopup(false)
-    }
+    setShowPopup(false)
+    setShowGotItPopup(false)
   }
 
   if (loading || !isAuthenticated) {
@@ -294,25 +295,12 @@ export default function GmailIntegrationPage() {
       {showPopup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="relative w-full max-w-[364px] mx-auto max-h-[calc(80vh-100px)] flex flex-col">
-            {/* Floating title and close button */}
+            {/* Floating title */}
             <div className="flex-shrink-0 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
-              <div className="flex items-center justify-between">
-                <h3 className="text-white text-sm font-semibold">Please check these boxes for Gmail Connection</h3>
-                <button
-                  onClick={handleClosePopup}
-                  disabled={!canClose}
-                  className={`flex items-center justify-center w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm ${
-                    canClose ? "hover:bg-white/30 cursor-pointer" : "cursor-not-allowed opacity-50"
-                  }`}
-                >
-                  {countdown > 0 ? (
-                    <span className="text-sm font-bold text-white">{countdown}</span>
-                  ) : canClose ? (
-                    <X className="h-4 w-4 text-white" />
-                  ) : (
-                    <span className="text-xs text-white/70">Wait</span>
-                  )}
-                </button>
+              <div className="flex items-center justify-center">
+                <h3 className="text-white text-base font-bold text-center">
+                  Please check these boxes for Gmail Connection
+                </h3>
               </div>
             </div>
 
@@ -325,6 +313,20 @@ export default function GmailIntegrationPage() {
               />
             </div>
           </div>
+
+          {/* "Got it!" popup that appears after 6 seconds */}
+          {showGotItPopup && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-xl border">
+                <Button
+                  onClick={handleClosePopup}
+                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white rounded-lg px-8 py-3"
+                >
+                  Got it!
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </>

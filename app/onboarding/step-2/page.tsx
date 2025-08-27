@@ -235,7 +235,7 @@ export default function EmailOTPPage() {
               <Label htmlFor="mobileNumber">Mobile Number</Label>
               <div className="relative">
                 <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                <div className="absolute left-10 top-3 text-sm text-muted-foreground">+91</div>
+                <div className="absolute left-9 top-2.5 text-sm text-muted-foreground">+91</div>
                 <Input
                   id="mobileNumber"
                   type="tel"
