@@ -326,6 +326,13 @@ export function Chatbox({
   const lastSendTimeRef = useRef(0)
 
   useEffect(() => {
+    console.log(
+      "[v0] Chatbox messages:",
+      messages.map((m) => ({ id: m.id, sender: m.sender, textLength: m.text?.length })),
+    )
+  }, [messages])
+
+  useEffect(() => {
     // Scroll to bottom when new messages are added
     if (scrollAreaRef.current) {
       const scrollElement = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]")
@@ -430,23 +437,30 @@ export function Chatbox({
             </div>
           )}
 
-          {messages.map((msg) => (
-            <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
-                <div
-                  className={`rounded-2xl px-4 py-3 ${
-                    msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
-                  }`}
-                >
-                  {msg.sender === "ai" ? (
-                    <ParsedContent content={parseMarkdown(msg.text)} />
-                  ) : (
-                    <div className="leading-relaxed text-base">{msg.text}</div>
-                  )}
+          {messages.map((msg) => {
+            console.log("[v0] Rendering message:", {
+              id: msg.id,
+              sender: msg.sender,
+              textPreview: msg.text?.substring(0, 50),
+            })
+            return (
+              <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[90%] sm:max-w-[85%] md:max-w-[80%]`}>
+                  <div
+                    className={`rounded-2xl px-4 py-3 ${
+                      msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
+                    }`}
+                  >
+                    {msg.sender === "ai" ? (
+                      <ParsedContent content={parseMarkdown(msg.text)} />
+                    ) : (
+                      <div className="leading-relaxed text-base">{msg.text}</div>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
           {isLoading && (
             <div className="flex justify-start">
               <div className="max-w-[80%] mr-auto">
