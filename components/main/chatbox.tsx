@@ -308,7 +308,11 @@ const ParsedContent = ({ content }: { content: string }) => {
     }
   }
 
-  return <>{elements}</>
+  return (
+    <div className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_*]:break-words [&_a]:break-all [&_table]:table-fixed [&_table]:w-full [&_td]:align-top prose-p:my-2 prose-ul:my-2 prose-ol:my-2">
+      {elements}
+    </div>
+  )
 }
 
 export function Chatbox({
@@ -431,19 +435,18 @@ export function Chatbox({
           )}
 
           {messages.map((msg) => (
-            <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[90%] sm:max-w-[80%]`}>
-                <div
-                  className={`rounded-2xl px-4 py-3 ${
-                    msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
-                  }`}
-                >
-                  {msg.sender === "ai" ? (
-                    <ParsedContent content={parseMarkdown(msg.text)} />
-                  ) : (
-                    <div className="leading-relaxed text-base">{msg.text}</div>
-                  )}
-                </div>
+            <div key={msg.id} className="flex w-full">
+              <div
+                className={
+                  `min-w-0 w-fit max-w-[88%] md:max-w-[70%] rounded-2xl px-4 py-3 shadow-sm text-left break-words [&_*]:break-words [&_a]:break-all [&_table]:table-fixed [&_table]:w-full [&_td]:align-top ` +
+                  (msg.sender === "user" ? "ml-auto bg-zinc-800 text-gray-100" : "mr-auto bg-muted/40 text-foreground")
+                }
+              >
+                {msg.sender === "user" ? (
+                  <div className="leading-relaxed text-base whitespace-pre-wrap">{msg.text}</div>
+                ) : (
+                  <ParsedContent content={parseMarkdown(msg.text)} />
+                )}
               </div>
             </div>
           ))}
