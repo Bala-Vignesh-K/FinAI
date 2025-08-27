@@ -134,13 +134,13 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
   const strokeDashoffset = circumference - (completionPercentage / 100) * circumference
 
   return (
-    <Card className="cred-card mb-6">
-      <CardContent className="p-6">
-        <div className="space-y-6">
+    <Card className="cred-card mb-4">
+      <CardContent className="p-4">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-3">
               <div className="relative">
-                <svg className="w-12 h-12 transform -rotate-90" viewBox="0 0 36 36">
+                <svg className="w-10 h-10 transform -rotate-90" viewBox="0 0 36 36">
                   <circle cx="18" cy="18" r="16" fill="none" className="stroke-muted-foreground/20" strokeWidth="3" />
                   <circle
                     cx="18"
@@ -159,7 +159,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
                 </div>
               </div>
               <div>
-                <h3 className="text-xl font-bold">Complete your setup</h3>
+                <h3 className="text-lg font-bold">Complete your setup</h3>
                 <p className="text-sm text-muted-foreground">
                   You're {completionPercentage}% set up! Complete these steps to unlock smart insights.
                 </p>
@@ -167,20 +167,20 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
             </div>
           </div>
 
-          <div className="grid gap-4">
+          <div className="grid gap-2">
             {cards.map((card) => (
               <div
                 key={card.id}
-                className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-300 ${
+                className={`p-3 rounded-lg border-2 cursor-pointer transition-all duration-300 ${
                   card.completed
                     ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
                     : "bg-muted/30 border-muted-foreground/20 hover:bg-muted/50 hover:border-muted-foreground/40"
                 }`}
                 onClick={() => handleCardClick(card)}
               >
-                <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-3">
                   <div
-                    className={`p-3 rounded-xl ${
+                    className={`p-2.5 rounded-lg ${
                       card.completed
                         ? "bg-green-100 dark:bg-green-800/30 text-green-600 dark:text-green-400"
                         : "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
