@@ -5,11 +5,34 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { PlusCircle, X } from 'lucide-react'
+import { PlusCircle, X } from "lucide-react"
 import { SwipeableTransactionItem } from "./swipeable-transaction-item"
 import { AddTransactionDialog } from "./add-transaction-dialog"
 import { EditTransactionDialog } from "./edit-transaction-dialog"
 import type { Expense } from "@/app/(main)/insights/page"
+
+const VALID_CATEGORIES = [
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Transfer",
+  "Pets",
+  "Supplies",
+  "Credit Repayment",
+  "Cash Withdrawal",
+  "Others",
+] as const
 
 interface AllTransactionsPopupProps {
   isOpen: boolean
@@ -36,6 +59,7 @@ export function AllTransactionsPopup({
 }: AllTransactionsPopupProps) {
   const [accountFilter, setAccountFilter] = useState<string>("all")
   const [typeFilter, setTypeFilter] = useState<string>("all")
+  const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
 
@@ -59,11 +83,16 @@ export function AllTransactionsPopup({
         const accountId = accountFilter.split("•••• ")[1]
         return exp.account_last4 === accountId || exp.card_last4 === accountId
       })
-  }, [expenses, accountFilter, typeFilter])
+      .filter((exp) => {
+        if (categoryFilter === "all") return true
+        return exp.spend_category === categoryFilter
+      })
+  }, [expenses, accountFilter, typeFilter, categoryFilter])
 
   const clearFilters = () => {
     setAccountFilter("all")
     setTypeFilter("all")
+    setCategoryFilter("all")
   }
 
   const handleEdit = (transaction: Expense) => {
@@ -104,6 +133,21 @@ export function AllTransactionsPopup({
                   <SelectItem value="all">All Types</SelectItem>
                   <SelectItem value="debit">Debit</SelectItem>
                   <SelectItem value="credit">Credit</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-center">
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                  <SelectValue placeholder="Filter by category..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {VALID_CATEGORIES.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

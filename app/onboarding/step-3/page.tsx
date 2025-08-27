@@ -8,7 +8,7 @@ import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { Mail, Shield, CheckCircle, Loader2, X } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { isMobileApp, getPlatform } from "@/lib/platform-config"
+import { isMobileApp } from "@/lib/platform-config"
 import { MobileOAuthHandler } from "@/components/main/mobile-oauth-handler"
 
 export default function GmailIntegrationPage() {
@@ -27,19 +27,22 @@ export default function GmailIntegrationPage() {
   useEffect(() => {
     const checkAuthentication = async () => {
       try {
-        const { data: { user }, error: userError } = await supabase.auth.getUser()
-        
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser()
+
         if (userError || !user) {
-          console.error('User not authenticated, redirecting to step 2')
-          router.push('/onboarding/step-2')
+          console.error("User not authenticated, redirecting to step 2")
+          router.push("/onboarding/step-2")
           return
         }
-        
+
         setIsAuthenticated(true)
-        console.log('User authenticated:', user.id)
+        console.log("User authenticated:", user.id)
       } catch (error) {
-        console.error('Failed to check authentication:', error)
-        router.push('/onboarding/step-2')
+        console.error("Failed to check authentication:", error)
+        router.push("/onboarding/step-2")
         return
       }
     }
@@ -133,10 +136,13 @@ export default function GmailIntegrationPage() {
     // Web platform - get current user and redirect with userId
     try {
       const supabase = createClient()
-      const { data: { user }, error: userError } = await supabase.auth.getUser()
-      
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+
       if (userError || !user) {
-        setError('You must be logged in to connect Gmail. Please complete the previous steps first.')
+        setError("You must be logged in to connect Gmail. Please complete the previous steps first.")
         return
       }
 
@@ -144,8 +150,8 @@ export default function GmailIntegrationPage() {
       const url = `/api/auth/google?platform=web&userId=${user.id}`
       window.location.href = url
     } catch (error: any) {
-      console.error('Failed to get user for OAuth:', error)
-      setError('Failed to start Gmail connection. Please try again.')
+      console.error("Failed to get user for OAuth:", error)
+      setError("Failed to start Gmail connection. Please try again.")
     }
   }
 
@@ -177,7 +183,7 @@ export default function GmailIntegrationPage() {
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
           <span className="ml-2 text-sm text-gray-600">
-            {!isAuthenticated ? 'Checking authentication...' : 'Loading...'}
+            {!isAuthenticated ? "Checking authentication..." : "Loading..."}
           </span>
         </CardContent>
       </Card>
@@ -250,10 +256,7 @@ export default function GmailIntegrationPage() {
 
               {/* Use MobileOAuthHandler for mobile, regular button for web */}
               {isMobileApp() ? (
-                <MobileOAuthHandler 
-                  onSuccess={handleOAuthSuccess}
-                  onError={handleOAuthError}
-                />
+                <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
               ) : (
                 <Button
                   onClick={handleConnectGmail}
@@ -290,7 +293,7 @@ export default function GmailIntegrationPage() {
       {/* Gmail Permission Guide Popup */}
       {showPopup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="relative w-full max-w-sm mx-auto max-h-[80vh] flex flex-col">
+          <div className="relative w-full max-w-[364px] mx-auto max-h-[calc(80vh-100px)] flex flex-col">
             {/* Floating title and close button */}
             <div className="flex-shrink-0 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
               <div className="flex items-center justify-between">
