@@ -309,7 +309,7 @@ export default function GmailIntegrationPage() {
               <img
                 src="/gmail-permission-guide.gif"
                 alt="Gmail Permission Guide"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-bottom"
               />
             </div>
           </div>
