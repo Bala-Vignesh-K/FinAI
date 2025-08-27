@@ -419,21 +419,21 @@ export default function DashboardPage() {
       <DashboardHeader />
 
       {/* FinAI Banner */}
-      <div className="px-2 sm:px-4 pt-2 sm:pt-4 pb-2">
+      <div className="px-2 sm:px-4 pt-1 sm:pt-2 pb-1">
         <div className="notification-banner">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="p-3 bg-blue-500/20 rounded-full">
+            <div className="flex items-center space-x-2">
+              <div className="p-2 bg-blue-500/20 rounded-full">
                 <Bot className="h-4 w-4 text-blue-400" />
               </div>
               <div>
                 <p className="text-sm font-semibold">MoneyPal is here to help!</p>
-                <p className="text-sm text-muted-foreground mt-2 max-w-sm mx-auto">Click here to chat..</p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">Click here to chat..</p>
               </div>
             </div>
             <Button
               size="sm"
-              className="cred-button bg-blue-500 hover:bg-blue-600 text-white"
+              className="cred-button bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5"
               onClick={() => router.push("/finai")}
             >
               Chat Now
