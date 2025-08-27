@@ -568,23 +568,20 @@ export default function InsightsPage() {
                   {chartData.length > 0 ? (
                     <>
                       <DoughnutChart data={chartData} />
-                      <div className="mt-4 space-y-2">
+                      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {chartData.map((item) => (
                           <div
                             key={item.name}
-                            className="flex items-center justify-between p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                            className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
                           >
-                            <div className="flex items-center space-x-3">
-                              <div
-                                className="w-4 h-4 rounded-full flex-shrink-0"
-                                style={{ backgroundColor: item.color }}
-                              />
-                              <p className="text-sm font-medium">{item.name}</p>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-sm font-bold amount-display">₹{item.value.toLocaleString("en-IN")}</p>
-                              <p className="text-xs text-muted-foreground">{item.percentage}%</p>
-                            </div>
+                            <div
+                              className="w-4 h-4 rounded-full mx-auto mb-2"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <p className="text-sm font-medium">{item.name}</p>
+                            <p className="text-xs text-muted-foreground amount-display">
+                              ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                            </p>
                           </div>
                         ))}
                       </div>
