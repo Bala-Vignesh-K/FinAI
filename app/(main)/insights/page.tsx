@@ -478,8 +478,8 @@ export default function InsightsPage() {
 
   return (
     <>
-      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <div className="container mx-auto p-1 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div>
             <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
             <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
@@ -493,10 +493,10 @@ export default function InsightsPage() {
           </div>
         ) : (
           <>
-            <div className="space-y-6 overflow-y-auto flex-grow mb-4 pr-2">
-              <div className="grid grid-cols-2 gap-3 mb-6">
+            <div className="space-y-3 overflow-y-auto flex-grow mb-4 pr-2">
+              <div className="grid grid-cols-2 gap-3 mb-3">
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <p className="text-lg font-bold amount-display text-red-500">
                       ₹{totalSpent.toLocaleString("en-IN")}
                     </p>
@@ -504,7 +504,7 @@ export default function InsightsPage() {
                   </CardContent>
                 </Card>
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <div className="flex items-center justify-center space-x-1">
                       {monthOverMonthChange ? (
                         <>
@@ -533,9 +533,9 @@ export default function InsightsPage() {
               </div>
 
               {/* Credit Card and Bank Account Spending Breakdown */}
-              <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="grid grid-cols-2 gap-3 mb-3">
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <div className="flex items-center justify-center mb-2">
                       <CreditCard className="h-4 w-4 text-blue-500 mr-1" />
                     </div>
@@ -546,7 +546,7 @@ export default function InsightsPage() {
                   </CardContent>
                 </Card>
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <div className="flex items-center justify-center mb-2">
                       <Building2 className="h-4 w-4 text-green-500 mr-1" />
                     </div>
@@ -606,12 +606,12 @@ export default function InsightsPage() {
                     View all
                   </Button>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-2">
                   {recentExpenses.length > 0 ? (
                     recentExpenses.map((expense) => (
                       <div
                         key={expense.id}
-                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                        className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                       >
                         <div className="flex items-center space-x-3">
                           <div className="p-2 bg-background rounded-lg shadow-sm">
