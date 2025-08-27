@@ -432,7 +432,7 @@ export function Chatbox({
 
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
+              <div className={`max-w-[90%] sm:max-w-[80%]`}>
                 <div
                   className={`rounded-2xl px-4 py-3 ${
                     msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
