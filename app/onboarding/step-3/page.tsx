@@ -294,7 +294,7 @@ export default function GmailIntegrationPage() {
       {/* Gmail Permission Guide Popup */}
       {showPopup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="relative w-full max-w-[364px] mx-auto max-h-[calc(80vh-100px)] flex flex-col">
+          <div className="relative w-full max-w-xs mx-auto max-h-[60vh] flex flex-col">
             {/* Floating title */}
             <div className="flex-shrink-0 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
               <div className="flex items-center justify-center">
