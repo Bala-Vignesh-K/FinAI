@@ -419,11 +419,11 @@ export default function DashboardPage() {
       <DashboardHeader />
 
       {/* FinAI Banner */}
-      <div className="px-2 sm:px-4 pt-2 sm:pt-4">
+      <div className="px-2 sm:px-4 pt-2 sm:pt-4 pb-2">
         <div className="notification-banner">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-blue-500/20 rounded-full">
+              <div className="p-3 bg-blue-500/20 rounded-full">
                 <Bot className="h-4 w-4 text-blue-400" />
               </div>
               <div>
@@ -442,7 +442,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="container mx-auto p-2 sm:p-4 space-y-8">
+      <div className="container mx-auto p-2 sm:p-4 space-y-4">
         {/* Onboarding Banner */}
         {userId && pastEmailsRead && <OnboardingBanner userId={userId} />}
 
