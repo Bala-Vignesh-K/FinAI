@@ -170,6 +170,7 @@ export default function FinAIPage() {
       .from("user_message_pairs")
       .select("message_pair, created_at")
       .eq("user_id", currentUserId)
+      .eq("agent", "FinAdvisorAgent")
       .order("created_at", { ascending: false })
       .range(pagination.offset, pagination.offset + limit - 1)
 
