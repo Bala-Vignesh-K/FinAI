@@ -9,14 +9,28 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { CalendarIcon } from 'lucide-react'
-import { format } from "date-fns"
+import { CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const VALID_CATEGORIES = [
-  "Food & Dining", "Groceries", "Shopping", "Transport", "Entertainment", "Utilities",
-  "Health & Medical", "Education", "Kids & Baby", "Subscriptions", "Bills & Dues",
-  "Investments", "Gifts & Donations", "Income", "Transfer", "Pets", "Supplies", "Others"
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Transfer",
+  "Pets",
+  "Supplies",
+  "Others",
 ]
 
 interface AddTransactionDialogProps {
@@ -43,15 +57,15 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
       await onSave({
         category,
         spend_category: spendCategory,
-        amount: parseFloat(amount),
+        amount: Number.parseFloat(amount),
         direction,
-        date: date.toISOString().split('T')[0],
+        date: date.toISOString().split("T")[0],
         account_last4: accountLast4 || null,
         card_last4: null,
         is_manual_entry: true,
-        user_id: userId
+        user_id: userId,
       })
-      
+
       // Reset form
       setCategory("")
       setSpendCategory("")
@@ -83,7 +97,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
               placeholder="e.g., Grocery shopping at Walmart"
             />
           </div>
-          
+
           <div className="grid gap-2">
             <Label htmlFor="spend-category">Category</Label>
             <Select value={spendCategory} onValueChange={setSpendCategory}>
@@ -132,22 +146,14 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
               <PopoverTrigger asChild>
                 <Button
                   variant={"outline"}
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !date && "text-muted-foreground"
-                  )}
+                  className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date ? format(date, "PPP") : <span>Pick a date</span>}
+                  {date ? date.toLocaleDateString() : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0">
-                <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={(date) => date && setDate(date)}
-                  initialFocus
-                />
+                <Calendar mode="single" selected={date} onSelect={(date) => date && setDate(date)} initialFocus />
               </PopoverContent>
             </Popover>
           </div>
