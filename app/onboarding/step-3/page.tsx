@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { Mail, Shield, CheckCircle, Loader2 } from "lucide-react"
+import { Mail, CheckCircle, Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { isMobileApp } from "@/lib/platform-config"
@@ -269,17 +269,6 @@ export default function GmailIntegrationPage() {
               )}
             </div>
           )}
-
-          <div className="flex items-center justify-center space-x-4 text-xs text-muted-foreground">
-            <div className="flex items-center space-x-1">
-              <Shield className="h-3 w-3" />
-              <span>Bank-level Security</span>
-            </div>
-            <div className="flex items-center space-x-1">
-              <Mail className="h-3 w-3" />
-              <span>Read-only Access</span>
-            </div>
-          </div>
 
           <OnboardingStepper currentStep={3} totalSteps={4} />
 
