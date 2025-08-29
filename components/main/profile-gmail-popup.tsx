@@ -84,8 +84,6 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
         throw new Error("Failed to extract emails")
       }
 
-      // Close popup and redirect to dashboard
-      onClose()
       router.push("/dashboard")
     } catch (error) {
       console.error("Error extracting emails:", error)
@@ -94,7 +92,7 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={() => {}}>
+    <Dialog open={isOpen} onOpenChange={isConnected ? () => {} : onClose}>
       <DialogContent className="sm:max-w-md" hideCloseButton={isConnected}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
