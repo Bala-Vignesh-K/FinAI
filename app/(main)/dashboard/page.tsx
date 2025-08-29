@@ -290,6 +290,19 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const setupPage = async () => {
+      const urlParams = new URLSearchParams(window.location.search)
+      const oauthSuccess = urlParams.get("success") === "connected"
+
+      if (oauthSuccess) {
+        // Show popup in success state
+        setGmailIntegrationComplete(true)
+        setShowGmailPopup(true)
+
+        // Clean up URL parameter
+        const newUrl = window.location.pathname
+        window.history.replaceState({}, "", newUrl)
+      }
+
       const {
         data: { user },
       } = await supabase.auth.getUser()
@@ -303,7 +316,9 @@ export default function DashboardPage() {
         fetchBankAccounts(user.id) // Fetch initial data
         fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
 
-        await checkGmailIntegration(user.id)
+        if (!oauthSuccess) {
+          await checkGmailIntegration(user.id)
+        }
 
         const channel = supabase
           .channel(`bank_accounts_changes_for_${user.id}`)
