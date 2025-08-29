@@ -1,0 +1,208 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Mail, Shield, CheckCircle, Loader2, X } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import { isMobileApp } from "@/lib/platform-config"
+import { MobileOAuthHandler } from "@/components/main/mobile-oauth-handler"
+
+interface GmailIntegrationPopupProps {
+  isOpen: boolean
+  onClose: () => void
+  userId: string
+}
+
+export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrationPopupProps) {
+  const [isConnected, setIsConnected] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [isNavigating, setIsNavigating] = useState(false)
+  const supabase = createClient()
+
+  const handleConnectGmail = async () => {
+    if (isMobileApp()) {
+      return
+    }
+
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+
+      if (userError || !user) {
+        setError("You must be logged in to connect Gmail. Please try again.")
+        return
+      }
+
+      const url = `/api/auth/google?platform=web&userId=${user.id}`
+      window.location.href = url
+    } catch (error: any) {
+      console.error("Failed to get user for OAuth:", error)
+      setError("Failed to start Gmail connection. Please try again.")
+    }
+  }
+
+  const handleOAuthSuccess = (email: string) => {
+    console.log("OAuth successful for email:", email)
+    setIsConnected(true)
+    setLoading(false)
+  }
+
+  const handleOAuthError = (errorMessage: string) => {
+    console.error("OAuth error:", errorMessage)
+    setError(errorMessage)
+    setLoading(false)
+  }
+
+  const handleContinueToDashboard = async () => {
+    setIsNavigating(true)
+
+    try {
+      const supabase = createClient()
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (user) {
+        fetch("/api/extract-emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            user_id: user.id,
+            days: 30,
+          }),
+        }).catch((error) => {
+          console.error("Error making extract emails request:", error)
+        })
+      }
+    } catch (error) {
+      console.error("Error getting user:", error)
+    }
+
+    // Close popup and refresh page to update dashboard
+    onClose()
+    window.location.reload()
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center relative">
+          <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-8 w-8" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+          <div className="flex justify-center mb-4">
+            <div className="p-3 bg-money-green-100 dark:bg-money-green-900/30 rounded-full">
+              <Mail className="h-8 w-8 text-money-green-600" />
+            </div>
+          </div>
+          <CardTitle className="text-xl font-bold text-money-green-600 dark:text-money-green-400">
+            {isConnected ? "Gmail Connected!" : "Complete Gmail Integration"}
+          </CardTitle>
+          <CardDescription>
+            {isConnected
+              ? "Your Gmail account is successfully connected to MoneyPal."
+              : "Your Gmail integration is incomplete. Please connect your Gmail account to access all features."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {isConnected ? (
+            <Alert className="border-green-200 bg-green-50 dark:bg-green-900/30">
+              <CheckCircle className="h-4 w-4 text-green-600" />
+              <AlertDescription className="text-green-700 dark:text-green-300">
+                Gmail successfully connected! You can now continue to your dashboard.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid gap-3 text-sm">
+                <div className="flex items-start space-x-3">
+                  <div className="w-2 h-2 bg-money-green-500 rounded-full mt-2 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium">Automatic Expense Detection</p>
+                    <p className="text-muted-foreground text-xs">
+                      Scan emails for purchase receipts and automatically track expenses.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start space-x-3">
+                  <div className="w-2 h-2 bg-money-green-500 rounded-full mt-2 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium">Smart Categorization</p>
+                    <p className="text-muted-foreground text-xs">AI automatically categorizes your expenses.</p>
+                  </div>
+                </div>
+              </div>
+
+              {isMobileApp() ? (
+                <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
+              ) : (
+                <Button
+                  onClick={handleConnectGmail}
+                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Connecting...
+                    </>
+                  ) : (
+                    <>
+                      <Mail className="mr-2 h-4 w-4" />
+                      Connect Gmail Account
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-center space-x-4 text-xs text-muted-foreground">
+            <div className="flex items-center space-x-1">
+              <Shield className="h-3 w-3" />
+              <span>Bank-level Security</span>
+            </div>
+            <div className="flex items-center space-x-1">
+              <Mail className="h-3 w-3" />
+              <span>Read-only Access</span>
+            </div>
+          </div>
+
+          {isConnected && (
+            <Button
+              onClick={handleContinueToDashboard}
+              disabled={isNavigating}
+              className="w-full bg-money-green-500 hover:bg-money-green-600 text-white disabled:opacity-50"
+            >
+              {isNavigating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                "Continue to Dashboard"
+              )}
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

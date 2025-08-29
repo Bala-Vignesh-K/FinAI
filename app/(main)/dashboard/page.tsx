@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
 import type React from "react"
+import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup"
 
 interface RecentExpense {
   id: string
@@ -56,6 +57,8 @@ export default function DashboardPage() {
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(true)
   const [totalDebit, setTotalDebit] = useState(0)
   const [totalCredit, setTotalCredit] = useState(0)
+  const [showGmailPopup, setShowGmailPopup] = useState(false)
+  const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(true)
   const supabase = createClient()
   const router = useRouter()
 
@@ -194,6 +197,44 @@ export default function DashboardPage() {
     }
   }
 
+  const checkGmailIntegration = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("user_credentials")
+        .select("scope, access_token, refresh_token")
+        .eq("user_id", currentUserId)
+        .eq("provider", "gmail")
+        .single()
+
+      if (error || !data) {
+        // No Gmail credentials found
+        setGmailIntegrationComplete(false)
+        setShowGmailPopup(true)
+        return
+      }
+
+      const requiredScope =
+        "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email openid"
+      const hasValidScope = data.scope === requiredScope
+      const hasValidTokens =
+        data.access_token && data.access_token !== "" && data.refresh_token && data.refresh_token !== ""
+
+      if (!hasValidScope || !hasValidTokens) {
+        // Gmail integration is incomplete
+        setGmailIntegrationComplete(false)
+        setShowGmailPopup(true)
+      } else {
+        // Gmail integration is complete
+        setGmailIntegrationComplete(true)
+      }
+    } catch (error) {
+      console.error("Error checking Gmail integration:", error)
+      // On error, assume integration is incomplete
+      setGmailIntegrationComplete(false)
+      setShowGmailPopup(true)
+    }
+  }
+
   // Auto-advance cards every 5 seconds
   useEffect(() => {
     if (!isAutoAdvancing || bankAccounts.length <= 1) return
@@ -254,6 +295,8 @@ export default function DashboardPage() {
         fetchGoals(user.id)
         fetchBankAccounts(user.id) // Fetch initial data
         fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
+
+        await checkGmailIntegration(user.id)
 
         const channel = supabase
           .channel(`bank_accounts_changes_for_${user.id}`)
@@ -730,6 +773,11 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Gmail Integration Popup */}
+      {userId && (
+        <GmailIntegrationPopup isOpen={showGmailPopup} onClose={() => setShowGmailPopup(false)} userId={userId} />
+      )}
     </div>
   )
 }
