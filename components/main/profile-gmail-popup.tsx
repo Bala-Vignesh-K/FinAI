@@ -69,13 +69,15 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
     try {
       setIsProcessing(true)
 
-      // Execute extract emails API call
       const response = await fetch("/api/extract-emails", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({
+          user_id: userId,
+          days: 30,
+        }),
       })
 
       if (!response.ok) {
@@ -114,7 +116,7 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
           {isConnected ? (
             <>
               <p className="text-sm text-muted-foreground text-center">
-                Your Gmail account has been successfully connected. Click below to continue to your dashboard.
+                Your Gmail account is successfully connected to MoneyPal.
               </p>
               <Button onClick={handleGoToDashboard} className="w-full" disabled={isProcessing}>
                 {isProcessing ? (
