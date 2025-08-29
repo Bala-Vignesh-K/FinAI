@@ -213,13 +213,20 @@ export default function DashboardPage() {
         return
       }
 
-      const requiredScope =
-        "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email openid"
-      const hasValidScope = data.scope === requiredScope
+      const requiredScopes = [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "openid",
+      ]
+
+      // Split the stored scope by spaces and check if all required scopes are present
+      const grantedScopes = data.scope ? data.scope.split(" ").filter((scope) => scope.trim() !== "") : []
+      const hasAllRequiredScopes = requiredScopes.every((requiredScope) => grantedScopes.includes(requiredScope))
+
       const hasValidTokens =
         data.access_token && data.access_token !== "" && data.refresh_token && data.refresh_token !== ""
 
-      if (!hasValidScope || !hasValidTokens) {
+      if (!hasAllRequiredScopes || !hasValidTokens) {
         // Gmail integration is incomplete
         setGmailIntegrationComplete(false)
         setShowGmailPopup(true)
