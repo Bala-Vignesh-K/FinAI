@@ -19,14 +19,6 @@ export async function GET(request: NextRequest) {
     customRedirectUri = stateParams.get("customRedirectUri")
   }
 
-  console.log("Gmail OAuth callback received:", {
-    code: !!code,
-    error,
-    platform,
-    userId: !!userId,
-    customRedirectUri: !!customRedirectUri,
-  })
-
   if (error) {
     console.error("OAuth error:", error)
     const errorRedirect = customRedirectUri || "/onboarding/step-3?error=access_denied"
@@ -75,8 +67,6 @@ export async function GET(request: NextRequest) {
       throw new Error(tokens.error_description || "Failed to exchange code for tokens")
     }
 
-    console.log("Tokens received, encrypting...")
-
     // IMPORTANT: Check if we received a refresh token
     if (!tokens.refresh_token) {
       console.warn("No refresh token received. User may need to re-authorize.")
@@ -101,11 +91,9 @@ export async function GET(request: NextRequest) {
     // Get user - use userId from state parameter for both web and mobile
     let user
     if (userId) {
-      console.log("Using userId from state parameter:", userId)
       user = { id: userId }
     } else {
       // Fallback to session-based user lookup (legacy support)
-      console.log("Getting user from Supabase session")
       const {
         data: { user: sessionUser },
         error: userError,
@@ -126,14 +114,11 @@ export async function GET(request: NextRequest) {
     let encryptedRefreshToken: string | null = null
 
     try {
-      console.log("Encrypting access token...")
       encryptedAccessToken = encryptToken(tokens.access_token)
 
       if (tokens.refresh_token) {
-        console.log("Encrypting refresh token...")
         encryptedRefreshToken = encryptToken(tokens.refresh_token)
       }
-      console.log("Token encryption successful")
     } catch (encryptionError: any) {
       console.error("Token encryption failed:", encryptionError)
       throw new Error(`Token encryption failed: ${encryptionError.message}`)
@@ -161,8 +146,6 @@ export async function GET(request: NextRequest) {
       is_offline_access: !!tokens.refresh_token, // Track if we have offline access
     }
 
-    console.log("Storing credentials in database...")
-
     if (existingCredentials) {
       const { error: updateError } = await supabase
         .from("user_credentials")
@@ -181,10 +164,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    console.log("Gmail credentials stored successfully for user:", user.id)
-    console.log("Offline access granted:", !!tokens.refresh_token)
-    console.log("Existing credentials updated:", !!existingCredentials)
-
     // Now handle platform-specific redirects
     if (platform === "android" || platform === "ios") {
       // Mobile platform - redirect to mobile app via deep link
@@ -194,7 +173,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(mobileRedirectUrl)
     } else {
       const successRedirect = customRedirectUri || "/onboarding/step-3?success=connected"
-      console.log("Redirecting to:", successRedirect) // Added debug log
       return NextResponse.redirect(new URL(successRedirect, request.url))
     }
   } catch (error: any) {

@@ -38,18 +38,27 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
     try {
       setIsConnecting(true)
 
-      // Construct redirect URI to return to profile page with success parameter
-      const redirectUri = window.location.origin + window.location.pathname + "?success=connected"
+      const supabase = createClient()
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
 
-      // Create state parameter with user ID and redirect URI
-      const state = JSON.stringify({
-        userId: userId,
-        redirectUri: redirectUri,
+      if (userError || !user) {
+        console.error("User not authenticated for OAuth")
+        setIsConnecting(false)
+        return
+      }
+
+      const currentUrl = window.location.origin + window.location.pathname + "?success=connected"
+      const state = new URLSearchParams({
         platform: "web",
-      })
+        userId: user.id,
+        customRedirectUri: currentUrl,
+      }).toString()
 
-      // Redirect to OAuth with custom redirect URI
-      window.location.href = `/api/auth/google?platform=web&userId=${userId}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`
+      const url = `/api/auth/google?state=${encodeURIComponent(state)}`
+      window.location.href = url
     } catch (error) {
       console.error("Error connecting Gmail:", error)
       setIsConnecting(false)
