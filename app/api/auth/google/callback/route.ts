@@ -154,9 +154,7 @@ export async function GET(request: NextRequest) {
       refresh_token: encryptedRefreshToken,
       token_type: tokens.token_type || "Bearer",
       expires_at: expiresAt.toISOString(),
-      scope:
-        tokens.scope ||
-        "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email openid",
+      scope: "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.readonly",
       email: userInfo.email,
       // Add metadata for better tracking
       last_refreshed: new Date().toISOString(),
