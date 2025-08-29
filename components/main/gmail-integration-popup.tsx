@@ -278,16 +278,7 @@ export function GmailIntegrationPopup({
             </div>
           )}
 
-          <div className="flex items-center justify-center space-x-4 text-xs text-muted-foreground">
-            <div className="flex items-center space-x-1">
-              <Shield className="h-3 w-3" />
-              <span>Bank-level Security</span>
-            </div>
-            <div className="flex items-center space-x-1">
-              <Mail className="h-3 w-3" />
-              <span>Read-only Access</span>
-            </div>
-          </div>
+       
 
           {isConnected && (
             <Button
