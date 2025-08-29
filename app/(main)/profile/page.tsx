@@ -74,9 +74,11 @@ export default function ProfilePage() {
   const checkOAuthSuccess = () => {
     const urlParams = new URLSearchParams(window.location.search)
     if (urlParams.get("success") === "connected") {
-      setGmailPopupSuccessState(true)
+      setGmailIntegrationComplete(true)
       setShowGmailPopup(true)
-      // Clean up URL
+      setGmailPopupSuccessState(true)
+
+      // Clean up URL parameter
       const newUrl = window.location.pathname
       window.history.replaceState({}, "", newUrl)
     }
@@ -182,8 +184,14 @@ export default function ProfilePage() {
           })
 
           await fetchUserPreferences(user.id)
-          await checkGmailIntegration(user.id)
+
           checkOAuthSuccess()
+
+          // Only check Gmail integration if not returning from OAuth
+          const urlParams = new URLSearchParams(window.location.search)
+          if (urlParams.get("success") !== "connected") {
+            await checkGmailIntegration(user.id)
+          }
         }
       } catch (error) {
         console.error("Error fetching profile:", error)
