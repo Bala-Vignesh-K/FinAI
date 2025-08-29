@@ -139,7 +139,7 @@ export function GmailIntegrationPopup({
 
       if (fetchError && fetchError.code !== "PGRST116") {
         console.error("Error fetching user preferences:", fetchError)
-        setIsHiding(false)
+        onClose()
         return
       }
 
@@ -149,21 +149,29 @@ export function GmailIntegrationPopup({
         hideGmailIntegrationPopup: true,
       }
 
-      const { error: upsertError } = await supabase.from("user_state").upsert({
-        user_id: userId,
-        user_preferences: updatedPreferences,
-        updated_at: new Date().toISOString(),
-      })
+      const { error: upsertError } = await supabase.from("user_state").upsert(
+        {
+          user_id: userId,
+          user_preferences: updatedPreferences,
+          updated_at: new Date().toISOString(),
+        },
+        {
+          onConflict: "user_id",
+        },
+      )
 
       if (upsertError) {
         console.error("Error saving user preference:", upsertError)
-        setIsHiding(false)
+        onClose()
         return
       }
 
+      console.log("Successfully saved hideGmailIntegrationPopup preference")
       onClose()
     } catch (error) {
       console.error("Error in handleDoNotShowAgain:", error)
+      onClose()
+    } finally {
       setIsHiding(false)
     }
   }
