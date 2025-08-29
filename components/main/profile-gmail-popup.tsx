@@ -69,7 +69,7 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
     try {
       setIsProcessing(true)
 
-      const response = await fetch("/api/extract-emails", {
+      fetch("/api/extract-emails", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -78,15 +78,13 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
           user_id: userId,
           days: 30,
         }),
+      }).catch((error) => {
+        console.error("Error making extract emails request:", error)
       })
-
-      if (!response.ok) {
-        throw new Error("Failed to extract emails")
-      }
 
       router.push("/dashboard")
     } catch (error) {
-      console.error("Error extracting emails:", error)
+      console.error("Error getting user:", error)
       setIsProcessing(false)
     }
   }
