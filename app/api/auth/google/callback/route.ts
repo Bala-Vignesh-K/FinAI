@@ -98,14 +98,13 @@ export async function GET(request: NextRequest) {
       throw new Error("Failed to get user information from Google")
     }
 
-    // Get user - either from state parameter (mobile) or from Supabase session (web)
+    // Get user - use userId from state parameter for both web and mobile
     let user
-    if (userId && (platform === "android" || platform === "ios")) {
-      // Mobile app - use userId from state parameter
+    if (userId) {
       console.log("Using userId from state parameter:", userId)
       user = { id: userId }
     } else {
-      // Web platform - get user from Supabase session
+      // Fallback to session-based user lookup (legacy support)
       console.log("Getting user from Supabase session")
       const {
         data: { user: sessionUser },

@@ -6,6 +6,7 @@ export async function GET(request: NextRequest) {
     const platform = params.get("platform") // "android", "ios", or null
     const userId = params.get("userId") // User ID from mobile app
     const customRedirectUri = params.get("redirect_uri") // Custom redirect URI for dashboard flow
+    const state = params.get("state") // Pre-constructed state parameter
 
     let detectedPlatform = platform
     if (!detectedPlatform) {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const redirectUri = customRedirectUri || `${request.nextUrl.origin}/api/auth/google/callback`
+    const redirectUri = `${request.nextUrl.origin}/api/auth/google/callback`
 
     // 2) Use single Google client ID
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
     const scope = [
       "https://www.googleapis.com/auth/gmail.readonly",
       "https://www.googleapis.com/auth/userinfo.email",
+      "openid",
     ].join(" ")
 
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth")
@@ -43,8 +45,10 @@ export async function GET(request: NextRequest) {
     url.searchParams.set("prompt", "consent")
     url.searchParams.set("include_granted_scopes", "true")
 
-    const state = `platform=${detectedPlatform}&timestamp=${Date.now()}${userId ? `&userId=${userId}` : ""}${customRedirectUri ? `&customRedirectUri=${encodeURIComponent(customRedirectUri)}` : ""}`
-    url.searchParams.set("state", state)
+    const finalState =
+      state ||
+      `platform=${detectedPlatform}&timestamp=${Date.now()}${userId ? `&userId=${userId}` : ""}${customRedirectUri ? `&customRedirectUri=${encodeURIComponent(customRedirectUri)}` : ""}`
+    url.searchParams.set("state", finalState)
 
     console.log(`Google OAuth redirect for platform: ${detectedPlatform}`)
     console.log(`Redirect URI: ${redirectUri}`)

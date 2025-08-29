@@ -58,7 +58,13 @@ export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrat
       }
 
       const currentUrl = window.location.origin + window.location.pathname + "?success=connected"
-      const url = `/api/auth/google?platform=web&userId=${user.id}&redirect_uri=${encodeURIComponent(currentUrl)}`
+      const state = new URLSearchParams({
+        platform: "web",
+        userId: user.id,
+        customRedirectUri: currentUrl,
+      }).toString()
+
+      const url = `/api/auth/google?state=${encodeURIComponent(state)}`
       window.location.href = url
     } catch (error: any) {
       console.error("Failed to get user for OAuth:", error)
