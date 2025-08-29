@@ -93,9 +93,30 @@ export default function ProfilePage() {
     }
   }
 
-  const handleConnectGmail = () => {
-    setGmailPopupSuccessState(false)
-    setShowGmailPopup(true)
+  const handleConnectGmail = async () => {
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+
+      if (userError || !user) {
+        console.error("User not authenticated for OAuth")
+        return
+      }
+
+      const currentUrl = window.location.origin + window.location.pathname + "?success=connected"
+      const state = new URLSearchParams({
+        platform: "web",
+        userId: user.id,
+        customRedirectUri: currentUrl,
+      }).toString()
+
+      const url = `/api/auth/google?state=${encodeURIComponent(state)}`
+      window.location.href = url
+    } catch (error) {
+      console.error("Error connecting Gmail:", error)
+    }
   }
 
   const fetchUserPreferences = async (currentUserId: string) => {
@@ -403,7 +424,8 @@ export default function ProfilePage() {
         userEmail={profile?.email || ""}
       />
 
-      {userId && (
+      {/* Profile Gmail Popup */}
+      {showGmailPopup && (
         <ProfileGmailPopup
           isOpen={showGmailPopup}
           onClose={() => {
