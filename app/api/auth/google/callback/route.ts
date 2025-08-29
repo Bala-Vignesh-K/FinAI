@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
 
     console.log("Exchanging code for tokens...")
 
-    const redirectUri = customRedirectUri || `${new URL(request.url).origin}/api/auth/google/callback`
+    const redirectUri = `${new URL(request.url).origin}/api/auth/google/callback`
 
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -166,13 +166,22 @@ export async function GET(request: NextRequest) {
 
     console.log("Storing credentials in database...")
 
-    const { error: insertError } = await supabase.from("user_credentials").upsert(credentialData, {
-      onConflict: "user_id,provider",
-    })
-
-    if (insertError) {
-      console.error("Failed to store credentials:", insertError)
-      throw new Error("Failed to store Gmail credentials")
+    if (existingCredentials) {
+      const { error: updateError } = await supabase
+        .from("user_credentials")
+        .update(credentialData)
+        .eq("user_id", user.id)
+        .eq("provider", "gmail")
+      if (updateError) {
+        console.error("Failed to update credentials:", updateError)
+        throw new Error("Failed to update Gmail credentials")
+      }
+    } else {
+      const { error: insertError } = await supabase.from("user_credentials").insert(credentialData)
+      if (insertError) {
+        console.error("Failed to store credentials:", insertError)
+        throw new Error("Failed to store Gmail credentials")
+      }
     }
 
     console.log("Gmail credentials stored successfully for user:", user.id)
