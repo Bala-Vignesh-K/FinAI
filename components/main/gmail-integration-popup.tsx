@@ -26,6 +26,7 @@ export function GmailIntegrationPopup({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [isNavigating, setIsNavigating] = useState(false)
+  const [isHiding, setIsHiding] = useState(false)
   const supabase = createClient()
 
   useEffect(() => {
@@ -127,6 +128,46 @@ export function GmailIntegrationPopup({
     setIsNavigating(false)
   }
 
+  const handleDoNotShowAgain = async () => {
+    setIsHiding(true)
+    try {
+      const { data: existingState, error: fetchError } = await supabase
+        .from("user_state")
+        .select("user_preferences")
+        .eq("user_id", userId)
+        .single()
+
+      if (fetchError && fetchError.code !== "PGRST116") {
+        console.error("Error fetching user preferences:", fetchError)
+        setIsHiding(false)
+        return
+      }
+
+      const currentPreferences = existingState?.user_preferences || {}
+      const updatedPreferences = {
+        ...currentPreferences,
+        hideGmailIntegrationPopup: true,
+      }
+
+      const { error: upsertError } = await supabase.from("user_state").upsert({
+        user_id: userId,
+        user_preferences: updatedPreferences,
+        updated_at: new Date().toISOString(),
+      })
+
+      if (upsertError) {
+        console.error("Error saving user preference:", upsertError)
+        setIsHiding(false)
+        return
+      }
+
+      onClose()
+    } catch (error) {
+      console.error("Error in handleDoNotShowAgain:", error)
+      setIsHiding(false)
+    }
+  }
+
   if (!isOpen) return null
 
   return (
@@ -190,23 +231,41 @@ export function GmailIntegrationPopup({
               {isMobileApp() ? (
                 <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
               ) : (
-                <Button
-                  onClick={handleConnectGmail}
-                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Connecting...
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="mr-2 h-4 w-4" />
-                      Connect Gmail Account
-                    </>
-                  )}
-                </Button>
+                <div className="space-y-2">
+                  <Button
+                    onClick={handleConnectGmail}
+                    className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Connecting...
+                      </>
+                    ) : (
+                      <>
+                        <Mail className="mr-2 h-4 w-4" />
+                        Connect Gmail Account
+                      </>
+                    )}
+                  </Button>
+
+                  <Button
+                    onClick={handleDoNotShowAgain}
+                    variant="ghost"
+                    className="w-full text-muted-foreground hover:text-foreground"
+                    disabled={isHiding}
+                  >
+                    {isHiding ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving preference...
+                      </>
+                    ) : (
+                      "Do not show again"
+                    )}
+                  </Button>
+                </div>
               )}
             </div>
           )}

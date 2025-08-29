@@ -200,6 +200,18 @@ export default function DashboardPage() {
 
   const checkGmailIntegration = async (currentUserId: string) => {
     try {
+      const { data: userState, error: userStateError } = await supabase
+        .from("user_state")
+        .select("user_preferences")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (!userStateError && userState?.user_preferences?.hideGmailIntegrationPopup) {
+        // User has chosen to hide the popup
+        setGmailIntegrationComplete(true)
+        return
+      }
+
       const { data, error } = await supabase
         .from("user_credentials")
         .select("scope, access_token, refresh_token")
