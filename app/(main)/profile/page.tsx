@@ -29,6 +29,7 @@ export default function ProfilePage() {
   const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(false)
   const [showGmailPopup, setShowGmailPopup] = useState(false)
   const [gmailPopupSuccessState, setGmailPopupSuccessState] = useState(false)
+  const [isConnecting, setIsConnecting] = useState(false)
   const supabase = createClient()
 
   const router = useRouter()
@@ -95,6 +96,8 @@ export default function ProfilePage() {
 
   const handleConnectGmail = async () => {
     try {
+      setIsConnecting(true)
+
       const {
         data: { user },
         error: userError,
@@ -102,6 +105,7 @@ export default function ProfilePage() {
 
       if (userError || !user) {
         console.error("User not authenticated for OAuth")
+        setIsConnecting(false)
         return
       }
 
@@ -116,6 +120,7 @@ export default function ProfilePage() {
       window.location.href = url
     } catch (error) {
       console.error("Error connecting Gmail:", error)
+      setIsConnecting(false)
     }
   }
 
@@ -361,10 +366,11 @@ export default function ProfilePage() {
                 variant="outline"
                 size="sm"
                 onClick={handleConnectGmail}
+                disabled={isConnecting}
                 className="bg-green-600 hover:bg-green-700 text-white border-green-600"
               >
                 <Mail className="h-4 w-4 mr-2" />
-                Connect Gmail
+                {isConnecting ? "Connecting..." : "Connect Gmail"}
               </Button>
             )}
           </div>
