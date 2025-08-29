@@ -13,10 +13,16 @@ interface GmailIntegrationPopupProps {
   isOpen: boolean
   onClose: () => void
   userId: string
+  initialSuccessState?: boolean
 }
 
-export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrationPopupProps) {
-  const [isConnected, setIsConnected] = useState(false)
+export function GmailIntegrationPopup({
+  isOpen,
+  onClose,
+  userId,
+  initialSuccessState = false,
+}: GmailIntegrationPopupProps) {
+  const [isConnected, setIsConnected] = useState(initialSuccessState)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [isNavigating, setIsNavigating] = useState(false)
@@ -34,9 +40,13 @@ export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrat
     }
 
     if (isOpen) {
-      checkOAuthSuccess()
+      if (initialSuccessState) {
+        setIsConnected(true)
+      } else {
+        checkOAuthSuccess()
+      }
     }
-  }, [isOpen])
+  }, [isOpen, initialSuccessState])
 
   const handleConnectGmail = async () => {
     if (isMobileApp()) {

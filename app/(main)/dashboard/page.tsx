@@ -59,6 +59,7 @@ export default function DashboardPage() {
   const [totalCredit, setTotalCredit] = useState(0)
   const [showGmailPopup, setShowGmailPopup] = useState(false)
   const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(true)
+  const [oauthSuccessState, setOauthSuccessState] = useState(false)
   const supabase = createClient()
   const router = useRouter()
 
@@ -294,9 +295,9 @@ export default function DashboardPage() {
       const oauthSuccess = urlParams.get("success") === "connected"
 
       if (oauthSuccess) {
-        // Show popup in success state
         setGmailIntegrationComplete(true)
         setShowGmailPopup(true)
+        setOauthSuccessState(true)
 
         // Clean up URL parameter
         const newUrl = window.location.pathname
@@ -798,7 +799,15 @@ export default function DashboardPage() {
 
       {/* Gmail Integration Popup */}
       {userId && (
-        <GmailIntegrationPopup isOpen={showGmailPopup} onClose={() => setShowGmailPopup(false)} userId={userId} />
+        <GmailIntegrationPopup
+          isOpen={showGmailPopup}
+          onClose={() => {
+            setShowGmailPopup(false)
+            setOauthSuccessState(false)
+          }}
+          userId={userId}
+          initialSuccessState={oauthSuccessState}
+        />
       )}
     </div>
   )
