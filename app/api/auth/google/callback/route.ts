@@ -7,26 +7,36 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const state = searchParams.get("state")
-  
-  let platform = "web";
-  let userId: string | null = null;
-  
+
+  let platform = "web"
+  let userId: string | null = null
+  let customRedirectUri: string | null = null
+
   if (state) {
-    const stateParams = new URLSearchParams(state);
-    platform = stateParams.get("platform") || "web";
-    userId = stateParams.get("userId");
+    const stateParams = new URLSearchParams(state)
+    platform = stateParams.get("platform") || "web"
+    userId = stateParams.get("userId")
+    customRedirectUri = stateParams.get("customRedirectUri")
   }
 
-  console.log("Gmail OAuth callback received:", { code: !!code, error, platform, userId: !!userId })
+  console.log("Gmail OAuth callback received:", {
+    code: !!code,
+    error,
+    platform,
+    userId: !!userId,
+    customRedirectUri: !!customRedirectUri,
+  })
 
   if (error) {
     console.error("OAuth error:", error)
-    return NextResponse.redirect(new URL("/onboarding/step-3?error=access_denied", request.url))
+    const errorRedirect = customRedirectUri || "/onboarding/step-3?error=access_denied"
+    return NextResponse.redirect(new URL(errorRedirect, request.url))
   }
 
   if (!code) {
     console.error("No authorization code received")
-    return NextResponse.redirect(new URL("/onboarding/step-3?error=no_code", request.url))
+    const errorRedirect = customRedirectUri || "/onboarding/step-3?error=no_code"
+    return NextResponse.redirect(new URL(errorRedirect, request.url))
   }
 
   const supabase = createClient()
@@ -42,8 +52,7 @@ export async function GET(request: NextRequest) {
 
     console.log("Exchanging code for tokens...")
 
-    // Use the same redirect_uri that was used in the initial OAuth request
-    const redirectUri = `${new URL(request.url).origin}/api/auth/google/callback`
+    const redirectUri = customRedirectUri || `${new URL(request.url).origin}/api/auth/google/callback`
 
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -90,7 +99,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Get user - either from state parameter (mobile) or from Supabase session (web)
-    let user;
+    let user
     if (userId && (platform === "android" || platform === "ios")) {
       // Mobile app - use userId from state parameter
       console.log("Using userId from state parameter:", userId)
@@ -105,7 +114,8 @@ export async function GET(request: NextRequest) {
 
       if (userError || !sessionUser) {
         console.error("Failed to get current user:", userError)
-        return NextResponse.redirect(new URL("/onboarding/step-3?error=not_authenticated", request.url))
+        const errorRedirect = customRedirectUri || "/onboarding/step-3?error=not_authenticated"
+        return NextResponse.redirect(new URL(errorRedirect, request.url))
       }
       user = sessionUser
     }
@@ -130,6 +140,13 @@ export async function GET(request: NextRequest) {
       throw new Error(`Token encryption failed: ${encryptionError.message}`)
     }
 
+    const { data: existingCredentials } = await supabase
+      .from("user_credentials")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("provider", "gmail")
+      .single()
+
     // Store credentials in Supabase with enhanced data
     const credentialData = {
       user_id: user.id,
@@ -139,7 +156,8 @@ export async function GET(request: NextRequest) {
       token_type: tokens.token_type || "Bearer",
       expires_at: expiresAt.toISOString(),
       scope:
-        tokens.scope || "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email",
+        tokens.scope ||
+        "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email openid",
       email: userInfo.email,
       // Add metadata for better tracking
       last_refreshed: new Date().toISOString(),
@@ -159,6 +177,7 @@ export async function GET(request: NextRequest) {
 
     console.log("Gmail credentials stored successfully for user:", user.id)
     console.log("Offline access granted:", !!tokens.refresh_token)
+    console.log("Existing credentials updated:", !!existingCredentials)
 
     // Now handle platform-specific redirects
     if (platform === "android" || platform === "ios") {
@@ -168,21 +187,21 @@ export async function GET(request: NextRequest) {
       const mobileRedirectUrl = `com.moneypal.app://oauth-success?success=connected&email=${encodeURIComponent(userInfo.email)}`
       return NextResponse.redirect(mobileRedirectUrl)
     } else {
-      // Web platform - continue with normal flow
-      return NextResponse.redirect(new URL("/onboarding/step-3?success=connected", request.url))
+      const successRedirect = customRedirectUri || "/onboarding/step-3?success=connected"
+      return NextResponse.redirect(new URL(successRedirect, request.url))
     }
   } catch (error: any) {
     console.error("OAuth callback error:", error)
     const errorMessage = error.message || "Unknown error occurred"
-    
+
     // Handle errors based on platform
     if (platform === "android" || platform === "ios") {
       const mobileErrorUrl = `com.moneypal.app://oauth-error?error=${encodeURIComponent(errorMessage)}`
       return NextResponse.redirect(mobileErrorUrl)
     } else {
-      return NextResponse.redirect(
-        new URL(`/onboarding/step-3?error=connection_failed&message=${encodeURIComponent(errorMessage)}`, request.url),
-      )
+      const errorRedirect =
+        customRedirectUri || `/onboarding/step-3?error=connection_failed&message=${encodeURIComponent(errorMessage)}`
+      return NextResponse.redirect(new URL(errorRedirect, request.url))
     }
   }
 }

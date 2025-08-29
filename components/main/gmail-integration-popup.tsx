@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -22,12 +22,29 @@ export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrat
   const [isNavigating, setIsNavigating] = useState(false)
   const supabase = createClient()
 
+  useEffect(() => {
+    const checkOAuthSuccess = () => {
+      const urlParams = new URLSearchParams(window.location.search)
+      if (urlParams.get("success") === "connected") {
+        setIsConnected(true)
+        // Clean up URL without page reload
+        const newUrl = window.location.pathname
+        window.history.replaceState({}, "", newUrl)
+      }
+    }
+
+    if (isOpen) {
+      checkOAuthSuccess()
+    }
+  }, [isOpen])
+
   const handleConnectGmail = async () => {
     if (isMobileApp()) {
       return
     }
 
     try {
+      setLoading(true)
       const supabase = createClient()
       const {
         data: { user },
@@ -36,14 +53,17 @@ export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrat
 
       if (userError || !user) {
         setError("You must be logged in to connect Gmail. Please try again.")
+        setLoading(false)
         return
       }
 
-      const url = `/api/auth/google?platform=web&userId=${user.id}`
+      const currentUrl = window.location.origin + window.location.pathname + "?success=connected"
+      const url = `/api/auth/google?platform=web&userId=${user.id}&redirect_uri=${encodeURIComponent(currentUrl)}`
       window.location.href = url
     } catch (error: any) {
       console.error("Failed to get user for OAuth:", error)
       setError("Failed to start Gmail connection. Please try again.")
+      setLoading(false)
     }
   }
 
@@ -87,9 +107,8 @@ export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrat
       console.error("Error getting user:", error)
     }
 
-    // Close popup and refresh page to update dashboard
     onClose()
-    window.location.reload()
+    setIsNavigating(false)
   }
 
   if (!isOpen) return null
@@ -194,7 +213,7 @@ export function GmailIntegrationPopup({ isOpen, onClose, userId }: GmailIntegrat
               {isNavigating ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Loading...
+                  Processing...
                 </>
               ) : (
                 "Continue to Dashboard"

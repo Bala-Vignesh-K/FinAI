@@ -5,21 +5,21 @@ export async function GET(request: NextRequest) {
     const params = request.nextUrl.searchParams
     const platform = params.get("platform") // "android", "ios", or null
     const userId = params.get("userId") // User ID from mobile app
-    
-    let detectedPlatform = platform;
+    const customRedirectUri = params.get("redirect_uri") // Custom redirect URI for dashboard flow
+
+    let detectedPlatform = platform
     if (!detectedPlatform) {
-      const userAgent = request.headers.get("user-agent") || "";
+      const userAgent = request.headers.get("user-agent") || ""
       if (userAgent.includes("Android")) {
-        detectedPlatform = "android";
+        detectedPlatform = "android"
       } else if (userAgent.includes("iPhone") || userAgent.includes("iPad")) {
-        detectedPlatform = "ios";
+        detectedPlatform = "ios"
       } else {
-        detectedPlatform = "web";
+        detectedPlatform = "web"
       }
     }
 
-    // 1) Choose redirect URI - now always redirect to our callback endpoint
-    const redirectUri = `${request.nextUrl.origin}/api/auth/google/callback`
+    const redirectUri = customRedirectUri || `${request.nextUrl.origin}/api/auth/google/callback`
 
     // 2) Use single Google client ID
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
@@ -42,15 +42,14 @@ export async function GET(request: NextRequest) {
     url.searchParams.set("access_type", "offline")
     url.searchParams.set("prompt", "consent")
     url.searchParams.set("include_granted_scopes", "true")
-    
-    // Include platform and userId in state parameter
-    const state = `platform=${detectedPlatform}&timestamp=${Date.now()}${userId ? `&userId=${userId}` : ''}`;
-    url.searchParams.set("state", state);
 
-    console.log(`Google OAuth redirect for platform: ${detectedPlatform}`);
-    console.log(`Redirect URI: ${redirectUri}`);
+    const state = `platform=${detectedPlatform}&timestamp=${Date.now()}${userId ? `&userId=${userId}` : ""}${customRedirectUri ? `&customRedirectUri=${encodeURIComponent(customRedirectUri)}` : ""}`
+    url.searchParams.set("state", state)
+
+    console.log(`Google OAuth redirect for platform: ${detectedPlatform}`)
+    console.log(`Redirect URI: ${redirectUri}`)
     if (userId) {
-      console.log(`User ID included in state: ${userId}`);
+      console.log(`User ID included in state: ${userId}`)
     }
 
     return NextResponse.redirect(url.toString())
