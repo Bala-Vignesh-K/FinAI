@@ -194,6 +194,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(mobileRedirectUrl)
     } else {
       const successRedirect = customRedirectUri || "/onboarding/step-3?success=connected"
+      console.log("Redirecting to:", successRedirect) // Added debug log
       return NextResponse.redirect(new URL(successRedirect, request.url))
     }
   } catch (error: any) {
