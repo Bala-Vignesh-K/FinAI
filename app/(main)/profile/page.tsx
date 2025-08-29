@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
 import { DeleteAccountDialog } from "@/components/main/delete-account-dialog"
+import { ProfileGmailPopup } from "@/components/main/profile-gmail-popup"
 
 interface UserProfile {
   full_name: string | null
@@ -25,9 +26,61 @@ export default function ProfilePage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [roastMode, setRoastMode] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
+  const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(false)
+  const [showGmailPopup, setShowGmailPopup] = useState(false)
+  const [gmailPopupSuccessState, setGmailPopupSuccessState] = useState(false)
   const supabase = createClient()
 
   const router = useRouter()
+
+  const checkGmailIntegration = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("user_credentials")
+        .select("scope, access_token, refresh_token")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error || !data) {
+        setGmailIntegrationComplete(false)
+        return
+      }
+
+      // Check if all required scopes are present
+      const requiredScopes = [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "openid",
+      ]
+
+      const userScopes = data.scope ? data.scope.split(" ").filter((scope) => scope.trim() !== "") : []
+      const hasAllScopes = requiredScopes.every((scope) => userScopes.includes(scope))
+
+      // Check if tokens are valid
+      const hasValidTokens =
+        data.access_token && data.refresh_token && data.access_token.trim() !== "" && data.refresh_token.trim() !== ""
+
+      if (hasAllScopes && hasValidTokens) {
+        setGmailIntegrationComplete(true)
+      } else {
+        setGmailIntegrationComplete(false)
+      }
+    } catch (error) {
+      console.error("Error checking Gmail integration:", error)
+      setGmailIntegrationComplete(false)
+    }
+  }
+
+  const checkOAuthSuccess = () => {
+    const urlParams = new URLSearchParams(window.location.search)
+    if (urlParams.get("success") === "connected") {
+      setGmailPopupSuccessState(true)
+      setShowGmailPopup(true)
+      // Clean up URL
+      const newUrl = window.location.pathname
+      window.history.replaceState({}, "", newUrl)
+    }
+  }
 
   const handleSignOut = async () => {
     try {
@@ -36,6 +89,11 @@ export default function ProfilePage() {
     } catch (error) {
       console.error("Error signing out:", error)
     }
+  }
+
+  const handleConnectGmail = () => {
+    setGmailPopupSuccessState(false)
+    setShowGmailPopup(true)
   }
 
   const fetchUserPreferences = async (currentUserId: string) => {
@@ -124,6 +182,8 @@ export default function ProfilePage() {
           })
 
           await fetchUserPreferences(user.id)
+          await checkGmailIntegration(user.id)
+          checkOAuthSuccess()
         }
       } catch (error) {
         console.error("Error fetching profile:", error)
@@ -258,12 +318,26 @@ export default function ProfilePage() {
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium">Gmail Integration</p>
-                <p className="text-sm text-muted-foreground">Connected for expense tracking</p>
+                <p className="text-sm text-muted-foreground">
+                  {gmailIntegrationComplete ? "Connected for expense tracking" : "Connect to enable expense tracking"}
+                </p>
               </div>
             </div>
-            <Badge variant="secondary" className="bg-green-100 text-green-800">
-              Connected
-            </Badge>
+            {gmailIntegrationComplete ? (
+              <Badge variant="secondary" className="bg-green-100 text-green-800">
+                Connected
+              </Badge>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleConnectGmail}
+                className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+              >
+                <Mail className="h-4 w-4 mr-2" />
+                Connect Gmail
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -320,6 +394,18 @@ export default function ProfilePage() {
         onOpenChange={setDeleteDialogOpen}
         userEmail={profile?.email || ""}
       />
+
+      {userId && (
+        <ProfileGmailPopup
+          isOpen={showGmailPopup}
+          onClose={() => {
+            setShowGmailPopup(false)
+            setGmailPopupSuccessState(false)
+          }}
+          userId={userId}
+          initialSuccessState={gmailPopupSuccessState}
+        />
+      )}
     </div>
   )
 }
