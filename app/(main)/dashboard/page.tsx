@@ -489,7 +489,7 @@ export default function DashboardPage() {
                 <p className="font-semibold">Processing Your Account Details</p>
                 <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
                   We're analyzing your emails to extract your account details. This process may take 1 - 2 mins to
-                  complete. In the meanwhile, please click on 'Review your financial details' to finish your onboarding. 
+                  complete. In the meanwhile, talk to your Pal by clicking on 'Review your financial details'.
                 </p>
                 <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
                   <Mail className="h-4 w-4" />
