@@ -92,6 +92,30 @@ export default function EmailOTPPage() {
     try {
       const supabase = createClient()
 
+      const { data: existingUser, error: checkError } = await supabase
+        .from("user_profiles")
+        .select("email")
+        .eq("email", email)
+        .single()
+
+      if (checkError && checkError.code !== "PGRST116") {
+        // PGRST116 is "not found" error, which is what we want for new users
+        console.error("Error checking existing user:", checkError)
+        setError("Failed to validate email. Please try again.")
+        setLoading(false)
+        return
+      }
+
+      if (existingUser) {
+        // User already exists, redirect to login
+        setError("Email already exists. Redirecting to login...")
+        setTimeout(() => {
+          router.push("/login")
+        }, 2000)
+        setLoading(false)
+        return
+      }
+
       console.log("Attempting to send OTP to:", email)
 
       const { data, error } = await supabase.auth.signInWithOtp({
