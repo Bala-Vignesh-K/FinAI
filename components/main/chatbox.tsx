@@ -119,6 +119,11 @@ const parseMarkdown = (text: string) => {
     '<span class="font-mono text-blue-600 dark:text-blue-400">($1 ÷ $2)</span>',
   )
 
+  processedText = processedText.replace(
+    /```(?:\w+)?\s*\n\s*(__TABLE_PLACEHOLDER_[a-z0-9]+__<div data-table-b64='[^']+'><\/div>__TABLE_PLACEHOLDER_[a-z0-9]+__)\s*\n?```/g,
+    "$1",
+  )
+
   // Convert LaTeX symbols to Unicode
   const latexSymbols = {
     "\\\\approx": "≈",
@@ -196,11 +201,14 @@ const parseMarkdown = (text: string) => {
     '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
   )
 
-  // Handle code blocks with syntax highlighting and better spacing
-  processedText = processedText.replace(
-    /```([\s\S]*?)```/g,
-    '<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto"><pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">$1</pre></div>',
-  )
+  processedText = processedText.replace(/```(\w+)?\s*\n([\s\S]*?)```/g, (match, _lang, body) => {
+    // We already stripped table-only blocks above; render remaining code normally.
+    return `<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto">
+                <pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">${
+                  body
+                }</pre>
+              </div>`
+  })
 
   // Handle inline code
   processedText = processedText.replace(

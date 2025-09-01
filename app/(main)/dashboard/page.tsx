@@ -13,6 +13,8 @@ import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
 import type React from "react"
 import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup"
+import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
+import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
 
 interface RecentExpense {
   id: string
@@ -62,6 +64,9 @@ export default function DashboardPage() {
   const [oauthSuccessState, setOauthSuccessState] = useState(false)
   const supabase = createClient()
   const router = useRouter()
+
+  useEmailProcessingMonitor(userId)
+  useNudgeMonitor(userId)
 
   const fetchRecentExpenses = async (currentUserId: string) => {
     const { data, error } = await supabase

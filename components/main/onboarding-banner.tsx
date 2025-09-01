@@ -168,46 +168,48 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
           </div>
 
           <div className="grid gap-2">
-            {cards.map((card) => (
-              <div
-                key={card.id}
-                className={`p-3 rounded-lg border-2 cursor-pointer transition-all duration-300 ${
-                  card.completed
-                    ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
-                    : "bg-muted/30 border-muted-foreground/20 hover:bg-muted/50 hover:border-muted-foreground/40"
-                }`}
-                onClick={() => handleCardClick(card)}
-              >
-                <div className="flex items-center space-x-3">
-                  <div
-                    className={`p-2.5 rounded-lg ${
-                      card.completed
-                        ? "bg-green-100 dark:bg-green-800/30 text-green-600 dark:text-green-400"
-                        : "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
-                    }`}
-                  >
-                    {card.icon}
-                  </div>
-                  <div className="flex-1">
-                    <h4 className={`font-semibold ${card.completed ? "text-green-700 dark:text-green-300" : ""}`}>
-                      {card.title}
-                    </h4>
-                    <p
-                      className={`text-sm ${card.completed ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}
+            {cards
+              .filter((card, index) => index === 0)
+              .map((card) => (
+                <div
+                  key={card.id}
+                  className={`p-3 rounded-lg border-2 cursor-pointer transition-all duration-300 ${
+                    card.completed
+                      ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
+                      : "bg-muted/30 border-muted-foreground/20 hover:bg-muted/50 hover:border-muted-foreground/40"
+                  }`}
+                  onClick={() => handleCardClick(card)}
+                >
+                  <div className="flex items-center space-x-3">
+                    <div
+                      className={`p-2.5 rounded-lg ${
+                        card.completed
+                          ? "bg-green-100 dark:bg-green-800/30 text-green-600 dark:text-green-400"
+                          : "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
+                      }`}
                     >
-                      {card.completed ? "Completed" : "Click to get started"}
-                    </p>
-                  </div>
-                  {card.completed && (
-                    <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
-                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
+                      {card.icon}
                     </div>
-                  )}
+                    <div className="flex-1">
+                      <h4 className={`font-semibold ${card.completed ? "text-green-700 dark:text-green-300" : ""}`}>
+                        {card.title}
+                      </h4>
+                      <p
+                        className={`text-sm ${card.completed ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}
+                      >
+                        {card.completed ? "Completed" : "Click to get started"}
+                      </p>
+                    </div>
+                    {card.completed && (
+                      <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
+                        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        </svg>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       </CardContent>

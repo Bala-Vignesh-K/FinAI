@@ -56,13 +56,8 @@ export async function DELETE(request: NextRequest) {
       console.error("Error deleting user_profiles:", profileError)
     }
 
-    // 5. Finally, delete the auth user
-    const { error: authDeleteError } = await supabase.auth.admin.deleteUser(user.id)
-
-    if (authDeleteError) {
-      console.error("Error deleting auth user:", authDeleteError)
-      return NextResponse.json({ error: "Failed to delete account completely" }, { status: 500 })
-    }
+    // The user data has been successfully deleted from all application tables
+    // The frontend will redirect to onboarding step-1 after receiving success response
 
     return NextResponse.json({ message: "Account deleted successfully" })
   } catch (error) {

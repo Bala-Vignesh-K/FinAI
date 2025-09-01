@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft } from "lucide-react"
+import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft, RotateCcw } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -39,6 +39,50 @@ const initialMessage: ChatMessage = {
   id: "initial",
   text: "Hello! I'm your Goals AI. Tell me about a new financial goal you'd like to set up, or ask about your existing ones. For example: 'I want to save ₹50,000 for a vacation in 6 months' or 'Help me plan an emergency fund'.",
   sender: "ai",
+}
+
+const checkAndResetMonthlyGoals = async (supabase: any, currentUserId: string) => {
+  try {
+    const now = new Date()
+    const currentMonth = now.getMonth()
+    const currentYear = now.getFullYear()
+
+    // Get all recurring monthly goals
+    const { data: recurringGoals, error } = await supabase
+      .from("goals")
+      .select("*")
+      .eq("user_id", currentUserId)
+      .eq("recurring", true)
+      .eq("recurrence_interval", "monthly")
+
+    if (error) {
+      console.error("Error fetching recurring goals:", error)
+      return
+    }
+
+    if (!recurringGoals || recurringGoals.length === 0) return
+
+    // Check each goal to see if it needs to be reset
+    for (const goal of recurringGoals) {
+      const goalDate = new Date(goal.updated_at || goal.created_at)
+      const goalMonth = goalDate.getMonth()
+      const goalYear = goalDate.getFullYear()
+
+      // If the goal was last updated in a previous month, reset it
+      if (goalYear < currentYear || (goalYear === currentYear && goalMonth < currentMonth)) {
+        await supabase
+          .from("goals")
+          .update({
+            current_amount: 0,
+            progress: 0,
+            updated_at: now.toISOString(),
+          })
+          .eq("id", goal.id)
+      }
+    }
+  } catch (error) {
+    console.error("Error in checkAndResetMonthlyGoals:", error)
+  }
 }
 
 export default function GoalsPage() {
@@ -168,6 +212,8 @@ export default function GoalsPage() {
   const fetchGoals = useCallback(
     async (currentUserId: string) => {
       try {
+        await checkAndResetMonthlyGoals(supabase, currentUserId)
+
         const { data, error } = await supabase
           .from("goals")
           .select("*")
@@ -434,6 +480,16 @@ export default function GoalsPage() {
                             ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
                             {goal.target_amount.toLocaleString("en-IN")}
                           </p>
+                          <div className="flex items-center space-x-1 mt-1">
+                            {goal.recurring && goal.recurrence_interval === "monthly" ? (
+                              <>
+                                <RotateCcw className="h-3 w-3 text-white/60" />
+                                <span className="text-xs text-white/60">Monthly recurring</span>
+                              </>
+                            ) : (
+                              <span className="text-xs text-white/60">One-time goal</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
