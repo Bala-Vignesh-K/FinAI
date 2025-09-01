@@ -8,7 +8,57 @@ export function useEmailProcessingMonitor(userId: string | null) {
   const supabase = createClient()
   const lastEmailStatusRef = useRef<boolean | null>(null)
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
-  const hasShownInitialNotificationRef = useRef(false)
+
+  const hasShownNotification = async (userId: string): Promise<boolean> => {
+    try {
+      const { data, error } = await supabase
+        .from("user_state")
+        .select("user_preferences")
+        .eq("user_id", userId)
+        .single()
+
+      if (error || !data) return false
+
+      const preferences = data.user_preferences || {}
+      return preferences.emailProcessingNotificationShown === true
+    } catch (error) {
+      console.error("[v0] Error checking notification preference:", error)
+      return false
+    }
+  }
+
+  const markNotificationShown = async (userId: string): Promise<void> => {
+    try {
+      // Get existing preferences
+      const { data: existingData } = await supabase
+        .from("user_state")
+        .select("user_preferences")
+        .eq("user_id", userId)
+        .single()
+
+      const existingPreferences = existingData?.user_preferences || {}
+
+      // Update with new preference
+      const { error } = await supabase.from("user_state").upsert(
+        {
+          user_id: userId,
+          user_preferences: {
+            ...existingPreferences,
+            emailProcessingNotificationShown: true,
+          },
+        },
+        {
+          onConflict: "user_id",
+        },
+      )
+
+      if (error) {
+        console.error("[v0] Error saving notification preference:", error)
+      }
+    } catch (error) {
+      console.error("[v0] Error in markNotificationShown:", error)
+    }
+  }
 
   useEffect(() => {
     if (!userId) return
@@ -33,10 +83,10 @@ export function useEmailProcessingMonitor(userId: string | null) {
           lastEmailStatusRef.current = currentStatus
           console.log("[v0] Initial email status:", currentStatus)
 
-          if (currentStatus && !hasShownInitialNotificationRef.current) {
+          if (currentStatus && !(await hasShownNotification(userId))) {
             console.log("[v0] Emails already processed, showing welcome notification")
             notificationService.showEmailProcessedNotification()
-            hasShownInitialNotificationRef.current = true
+            await markNotificationShown(userId)
           }
           return
         }
@@ -45,6 +95,7 @@ export function useEmailProcessingMonitor(userId: string | null) {
         if (!lastEmailStatusRef.current && currentStatus) {
           console.log("[v0] Email processing completed, showing notification")
           notificationService.showEmailProcessedNotification()
+          await markNotificationShown(userId)
         }
 
         lastEmailStatusRef.current = currentStatus
