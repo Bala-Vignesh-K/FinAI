@@ -15,6 +15,7 @@ import type React from "react"
 import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup"
 import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
 import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
+import { notificationService } from "@/lib/notifications"
 
 interface RecentExpense {
   id: string
@@ -62,6 +63,7 @@ export default function DashboardPage() {
   const [showGmailPopup, setShowGmailPopup] = useState(false)
   const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(true)
   const [oauthSuccessState, setOauthSuccessState] = useState(false)
+  const [hasRequestedPermission, setHasRequestedPermission] = useState(false)
   const supabase = createClient()
   const router = useRouter()
 
@@ -334,6 +336,16 @@ export default function DashboardPage() {
         fetchBankAccounts(user.id) // Fetch initial data
         fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
 
+        if (!hasRequestedPermission) {
+          try {
+            await notificationService.requestPermission()
+            setHasRequestedPermission(true)
+          } catch (error) {
+            console.error("Failed to request notification permission:", error)
+            setHasRequestedPermission(true) // Mark as requested even if failed
+          }
+        }
+
         if (!oauthSuccess) {
           await checkGmailIntegration(user.id)
         }
@@ -363,7 +375,7 @@ export default function DashboardPage() {
       }
     }
     setupPage()
-  }, [supabase, fetchBankAccounts])
+  }, [supabase, fetchBankAccounts, hasRequestedPermission])
 
   const formatTransactionDate = (dateString: string) => {
     const transactionDate = new Date(dateString)
