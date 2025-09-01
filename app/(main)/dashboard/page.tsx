@@ -447,7 +447,7 @@ export default function DashboardPage() {
           </div>
           <h3 className="text-lg font-semibold mb-2">Processing Your Transactions</h3>
           <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-            We're analyzing your emails to extract transaction data. This process may take a couple of hours to
+            We're analyzing your emails to extract transaction data. This process may take 1 - 2 mins to
             complete.
           </p>
           <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
@@ -469,7 +469,7 @@ export default function DashboardPage() {
             Your transactions will appear here once we process your email data.
           </p>
           <p className="text-xs text-muted-foreground">
-            It may take a couple of hours to process your transactions from email.
+            It may take 1 - 2 mins to process your transactions from email.
           </p>
         </div>
       )
@@ -488,8 +488,8 @@ export default function DashboardPage() {
               <div>
                 <p className="font-semibold">Processing Your Account Details</p>
                 <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-                  We're analyzing your emails to extract your account details. This process may take 30 - 40 mins to
-                  complete.
+                  We're analyzing your emails to extract your account details. This process may take 1 - 2 mins to
+                  complete. In the meanwhile, please click on 'Review your financial details' to finish your onboarding. 
                 </p>
                 <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
                   <Mail className="h-4 w-4" />

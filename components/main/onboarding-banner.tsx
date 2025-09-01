@@ -3,7 +3,7 @@
 import type React from "react"
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
-import { FileText, Target, Calendar } from "lucide-react"
+import { FileText } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 
@@ -30,22 +30,6 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
       message: "Set up my finances",
       redirectTo: "/finai",
     },
-    {
-      id: "emergency_fund",
-      title: "Set an emergency fund",
-      completed: false,
-      icon: <Target className="h-5 w-5" />,
-      message: "I want to set up my emergency fund goal",
-      redirectTo: "/goals",
-    },
-    {
-      id: "budgets",
-      title: "Set your weekly and monthly budgets",
-      completed: false,
-      icon: <Calendar className="h-5 w-5" />,
-      message: "I want to create my budgets",
-      redirectTo: "/finai",
-    },
   ])
   const [completionPercentage, setCompletionPercentage] = useState(0)
   const [isVisible, setIsVisible] = useState(true)
@@ -60,29 +44,16 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
     try {
       const { data: userState, error: stateError } = await supabase
         .from("user_state")
-        .select("financial_baselines, user_budgets")
+        .select("financial_baselines")
         .eq("user_id", userId)
         .single()
-
-      const { data: goals, error: goalsError } = await supabase
-        .from("goals")
-        .select("id")
-        .eq("user_id", userId)
-        .limit(1)
 
       if (stateError && stateError.code !== "PGRST116") {
         console.error("Error fetching user state:", stateError)
         return
       }
 
-      if (goalsError) {
-        console.error("Error fetching goals:", goalsError)
-        return
-      }
-
       const financialBaselines = userState?.financial_baselines || {}
-      const userBudgets = userState?.user_budgets || {}
-      const hasGoals = goals && goals.length > 0
 
       const updatedCards = cards.map((card) => {
         switch (card.id) {
@@ -91,13 +62,6 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
               ...card,
               completed: !!(userState?.financial_baselines && Object.keys(financialBaselines).length > 0),
             }
-          case "emergency_fund":
-            return { ...card, completed: hasGoals }
-          case "budgets":
-            return {
-              ...card,
-              completed: !!(userState?.user_budgets && Object.keys(userBudgets).length > 0),
-            }
           default:
             return card
         }
@@ -105,8 +69,20 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
 
       setCards(updatedCards)
 
-      const completedCount = updatedCards.filter((card) => card.completed).length
-      const percentage = Math.round((completedCount / updatedCards.length) * 100)
+      const requiredFields = [
+        "cash_bank_total",
+        "pay_cycle_day",
+        "monthly_income_total",
+        "fixed_commitments_total",
+        "monthly_sip_total",
+      ]
+
+      const completedFieldsCount = requiredFields.filter((field) => {
+        const value = financialBaselines[field]
+        return value !== null && value !== undefined && value !== ""
+      }).length
+
+      const percentage = Math.round((completedFieldsCount / requiredFields.length) * 100)
       setCompletionPercentage(percentage)
 
       if (percentage === 100) {
@@ -168,48 +144,46 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
           </div>
 
           <div className="grid gap-2">
-            {cards
-              .filter((card, index) => index === 0)
-              .map((card) => (
-                <div
-                  key={card.id}
-                  className={`p-3 rounded-lg border-2 cursor-pointer transition-all duration-300 ${
-                    card.completed
-                      ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
-                      : "bg-muted/30 border-muted-foreground/20 hover:bg-muted/50 hover:border-muted-foreground/40"
-                  }`}
-                  onClick={() => handleCardClick(card)}
-                >
-                  <div className="flex items-center space-x-3">
-                    <div
-                      className={`p-2.5 rounded-lg ${
-                        card.completed
-                          ? "bg-green-100 dark:bg-green-800/30 text-green-600 dark:text-green-400"
-                          : "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
-                      }`}
-                    >
-                      {card.icon}
-                    </div>
-                    <div className="flex-1">
-                      <h4 className={`font-semibold ${card.completed ? "text-green-700 dark:text-green-300" : ""}`}>
-                        {card.title}
-                      </h4>
-                      <p
-                        className={`text-sm ${card.completed ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}
-                      >
-                        {card.completed ? "Completed" : "Click to get started"}
-                      </p>
-                    </div>
-                    {card.completed && (
-                      <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                    )}
+            {cards.map((card) => (
+              <div
+                key={card.id}
+                className={`p-3 rounded-lg border-2 cursor-pointer transition-all duration-300 ${
+                  card.completed
+                    ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
+                    : "bg-muted/30 border-muted-foreground/20 hover:bg-muted/50 hover:border-muted-foreground/40"
+                }`}
+                onClick={() => handleCardClick(card)}
+              >
+                <div className="flex items-center space-x-3">
+                  <div
+                    className={`p-2.5 rounded-lg ${
+                      card.completed
+                        ? "bg-green-100 dark:bg-green-800/30 text-green-600 dark:text-green-400"
+                        : "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
+                    }`}
+                  >
+                    {card.icon}
                   </div>
+                  <div className="flex-1">
+                    <h4 className={`font-semibold ${card.completed ? "text-green-700 dark:text-green-300" : ""}`}>
+                      {card.title}
+                    </h4>
+                    <p
+                      className={`text-sm ${card.completed ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}
+                    >
+                      {card.completed ? "Completed" : "Click to get started"}
+                    </p>
+                  </div>
+                  {card.completed && (
+                    <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
+                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                  )}
                 </div>
-              ))}
+              </div>
+            ))}
           </div>
         </div>
       </CardContent>

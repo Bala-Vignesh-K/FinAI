@@ -71,20 +71,6 @@ export function NotificationPopup({
 
   const unreadCount = notifications.filter((n) => !n.is_read).length
 
-  useEffect(() => {
-    if (isOpen && !hasRequestedPermission) {
-      const requestPermission = async () => {
-        console.log("[v0] Requesting notification permission")
-        const granted = await notificationService.requestPermission()
-        if (granted) {
-          console.log("[v0] Notification permission granted")
-        }
-        setHasRequestedPermission(true)
-      }
-      requestPermission()
-    }
-  }, [isOpen, hasRequestedPermission])
-
   const fetchNotifications = useCallback(async () => {
     setIsLoading(true)
     const {
@@ -116,6 +102,26 @@ export function NotificationPopup({
     }
     setIsLoading(false)
   }, [supabase, hasRequestedPermission])
+
+  useEffect(() => {
+    if (isOpen && !hasRequestedPermission) {
+      const requestPermission = async () => {
+        console.log("[v0] Requesting notification permission")
+        const granted = await notificationService.requestPermission()
+        if (granted) {
+          console.log("[v0] Notification permission granted")
+        }
+        setHasRequestedPermission(true)
+      }
+      requestPermission()
+    }
+  }, [isOpen, hasRequestedPermission])
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchNotifications()
+    }
+  }, [isOpen])
 
   const markAsRead = async (id: string) => {
     // Optimistically update UI
