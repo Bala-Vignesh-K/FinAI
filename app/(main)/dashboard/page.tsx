@@ -447,8 +447,7 @@ export default function DashboardPage() {
           </div>
           <h3 className="text-lg font-semibold mb-2">Processing Your Transactions</h3>
           <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-            We're analyzing your emails to extract transaction data. This process may take 1 - 2 mins to
-            complete.
+            We're analyzing your emails to extract transaction data. This process may take 1 - 2 mins to complete.
           </p>
           <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
             <Mail className="h-4 w-4" />
@@ -539,7 +538,7 @@ export default function DashboardPage() {
 
       <div className="container mx-auto p-2 sm:p-4 space-y-4">
         {/* Onboarding Banner */}
-        {userId && pastEmailsRead && <OnboardingBanner userId={userId} />}
+        {userId && <OnboardingBanner userId={userId} />}
 
         {/* Spending Summary Section */}
         {userId && (

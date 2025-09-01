@@ -8,6 +8,7 @@ export function useEmailProcessingMonitor(userId: string | null) {
   const supabase = createClient()
   const lastEmailStatusRef = useRef<boolean | null>(null)
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const hasShownInitialNotificationRef = useRef(false)
 
   useEffect(() => {
     if (!userId) return
@@ -27,10 +28,16 @@ export function useEmailProcessingMonitor(userId: string | null) {
 
         const currentStatus = data?.past_emails_read || false
 
-        // If this is the first check, just store the status
+        // If this is the first check, store the status
         if (lastEmailStatusRef.current === null) {
           lastEmailStatusRef.current = currentStatus
           console.log("[v0] Initial email status:", currentStatus)
+
+          if (currentStatus && !hasShownInitialNotificationRef.current) {
+            console.log("[v0] Emails already processed, showing welcome notification")
+            notificationService.showEmailProcessedNotification()
+            hasShownInitialNotificationRef.current = true
+          }
           return
         }
 
