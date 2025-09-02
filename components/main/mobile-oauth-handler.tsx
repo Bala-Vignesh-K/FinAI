@@ -6,6 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Mail, ExternalLink, CheckCircle, XCircle } from 'lucide-react'
 import { isMobileApp, getPlatform } from '@/lib/platform-config'
 import { createClient } from '@/lib/supabase/client'
+import { Capacitor } from '@capacitor/core'
+import { startAuthSession } from '@/lib/ios-auth-session'
+import { handleOAuthDeepLink } from '@/lib/deep-link-handler'
 
 interface MobileOAuthHandlerProps {
   onSuccess?: (email: string) => void
@@ -36,40 +39,54 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
         throw new Error('You must be logged in to connect Gmail. Please complete the previous steps first.')
       }
 
-      // Import Capacitor Browser dynamically
-      const { Browser } = await import('@capacitor/browser')
-      
       // Get the current origin for the OAuth URL
       const currentOrigin = window.location.origin
       const platform = getPlatform()
       
       // Build OAuth URL with platform and user ID parameters
       const oauthUrl = `${currentOrigin}/api/auth/google?platform=${platform}&userId=${user.id}`
-      
-      console.log('Opening OAuth in system browser:', oauthUrl)
-      
-      // Open OAuth in system browser
-      await Browser.open({
-        url: oauthUrl,
-        windowName: '_self'
-      })
 
-      // Listen for deep link events when the browser closes
-      Browser.addListener('browserFinished', () => {
-        console.log('Browser closed, deep link should be handled by global handler')
-        // The deep link should have been handled by the global handler
-        // No need to do anything here - the global deep link handler will process it
-      })
+      // Prefer native iOS auth session when the plugin exists (handles simulator misreports too)
+      // @ts-ignore - plugin access via Capacitor bridge
+      const hasIOSAuthPlugin = !!(window as any)?.Capacitor?.Plugins?.AuthSessionPlugin
+      const isIOS = Capacitor.getPlatform() === 'ios' || hasIOSAuthPlugin
 
-      // Also listen for browser page loaded to detect OAuth completion
-      Browser.addListener('browserPageLoaded', (event) => {
-        console.log('Browser page loaded:', event.url)
-        // If we detect the OAuth callback page, close the browser to trigger deep link
-        if (event.url.includes('/api/auth/google/callback')) {
-          console.log('OAuth callback detected, closing browser to trigger deep link')
-          Browser.close()
-        }
-      })
+      if (isIOS) {
+        console.log('Opening OAuth with ASWebAuthenticationSession:', oauthUrl)
+        const result = await startAuthSession({
+          url: oauthUrl,
+          callbackScheme: 'com.moneypal.app',
+          preferEphemeral: false
+        })
+        console.log('Auth session finished with URL:', result.url)
+        // Feed the returned URL into the existing deep-link pipeline
+        handleOAuthDeepLink(result.url)
+      } else {
+        // Android (unchanged): open in system browser and listen for callback
+        const { Browser } = await import('@capacitor/browser')
+        
+        console.log('Opening OAuth in system browser:', oauthUrl)
+        
+        // Open OAuth in system browser
+        await Browser.open({
+          url: oauthUrl,
+          windowName: '_self'
+        })
+
+        // Listen for deep link events when the browser closes
+        Browser.addListener('browserFinished', () => {
+          console.log('Browser closed, deep link should be handled by global handler')
+        })
+
+        // Also listen for browser page loaded to detect OAuth completion
+        ;(Browser as any).addListener('browserPageLoaded', (event: { url: string }) => {
+          console.log('Browser page loaded:', event.url)
+          if (event.url.includes('/api/auth/google/callback')) {
+            console.log('OAuth callback detected, closing browser to trigger deep link')
+            Browser.close()
+          }
+        })
+      }
 
     } catch (error: any) {
       console.error('Failed to open OAuth:', error)
