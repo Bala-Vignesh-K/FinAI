@@ -7,7 +7,6 @@ import { Mail, ExternalLink, CheckCircle, XCircle } from 'lucide-react'
 import { isMobileApp, getPlatform } from '@/lib/platform-config'
 import { createClient } from '@/lib/supabase/client'
 import { Capacitor } from '@capacitor/core'
-import { startAuthSession } from '@/lib/ios-auth-session'
 import { handleOAuthDeepLink } from '@/lib/deep-link-handler'
 
 interface MobileOAuthHandlerProps {
@@ -46,21 +45,18 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
       // Build OAuth URL with platform and user ID parameters
       const oauthUrl = `${currentOrigin}/api/auth/google?platform=${platform}&userId=${user.id}`
 
-      // Prefer native iOS auth session when the plugin exists (handles simulator misreports too)
-      // @ts-ignore - plugin access via Capacitor bridge
-      const hasIOSAuthPlugin = !!(window as any)?.Capacitor?.Plugins?.AuthSessionPlugin
-      const isIOS = Capacitor.getPlatform() === 'ios' || hasIOSAuthPlugin
+      // Determine iOS at runtime; for iOS, open in full Safari to avoid SFSafariViewController
+      const isIOS = Capacitor.getPlatform() === 'ios'
 
       if (isIOS) {
-        console.log('Opening OAuth with ASWebAuthenticationSession:', oauthUrl)
-        const result = await startAuthSession({
-          url: oauthUrl,
-          callbackScheme: 'com.moneypal.app',
-          preferEphemeral: false
-        })
-        console.log('Auth session finished with URL:', result.url)
-        // Feed the returned URL into the existing deep-link pipeline
-        handleOAuthDeepLink(result.url)
+        console.log('Opening OAuth in Safari via native openExternal:', oauthUrl)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const nativePlugin: any = (window as any)?.Capacitor?.Plugins?.AuthSessionPlugin
+        if (!nativePlugin || typeof nativePlugin.openExternal !== 'function') {
+          throw new Error('AuthSessionPlugin.openExternal not available')
+        }
+        await nativePlugin.openExternal({ url: oauthUrl })
+        // The deep link back to the app is handled by global listeners in deep-link-handler
       } else {
         // Android (unchanged): open in system browser and listen for callback
         const { Browser } = await import('@capacitor/browser')
