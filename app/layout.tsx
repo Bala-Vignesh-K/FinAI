@@ -27,8 +27,9 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <base target="_self" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </head>
-      <body className={inter.className}>
+      <body className={`safe-page ${inter.className}`}>
         <Suspense fallback={null}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <GmailAuthProvider>

@@ -31,8 +31,8 @@ export function BottomNavbar() {
   const pathname = usePathname()
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border/50 backdrop-blur-xl z-50">
-      <div className="flex items-center justify-around h-16 px-2">
+    <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border/50 backdrop-blur-xl z-50 pb-safe">
+      <div className="flex items-center justify-around h-16 px-2" style={{ minHeight: "calc(4rem + var(--safe-bottom))" }}>
         {navItems.map((item) => {
           const isActive = pathname === item.href
           const Icon = item.icon
