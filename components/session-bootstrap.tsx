@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 /**
  * SessionBootstrap ensures users with an active Supabase session are redirected
  * to the dashboard on cold start/app refresh when onboarding is complete.
- * It never redirects into onboarding automatically.
+ * It never redirects during OAuth redirect handling.
  */
 export function SessionBootstrap() {
   const router = useRouter()
@@ -19,8 +19,8 @@ export function SessionBootstrap() {
     ranRef.current = true
 
     const shouldIgnorePath = (path: string): boolean => {
-      // Never auto-redirect inside onboarding or OAuth redirect screens
-      return path.startsWith('/onboarding') || path.startsWith('/oauth-redirect')
+      // Only ignore OAuth redirect handler pages; allow onboarding so we can move users to dashboard
+      return path.startsWith('/oauth-redirect')
     }
 
     const hasSuppressFlag = (): boolean => {
