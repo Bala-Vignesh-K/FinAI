@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/client'
 
 /**
  * SessionBootstrap ensures users with an active Supabase session are redirected
- * to the right screen on cold start/app refresh, without skipping onboarding/OAuth.
+ * to the dashboard on cold start/app refresh when onboarding is complete.
+ * It never redirects into onboarding automatically.
  */
 export function SessionBootstrap() {
   const router = useRouter()
@@ -30,50 +31,55 @@ export function SessionBootstrap() {
       }
     }
 
-    const setOnboardingCompleteLocal = () => {
-      try {
-        localStorage.setItem('gmailConnected', '1')
-      } catch {}
-    }
-
     const isOnboardingComplete = async (userId: string): Promise<boolean> => {
-      // Quick local hint first
       try {
-        if (localStorage.getItem('gmailConnected') === '1') return true
+        if (localStorage.getItem('gmailConnected') === '1') {
+          console.log('[SessionBootstrap] gmailConnected flag present -> complete')
+          return true
+        }
       } catch {}
 
-      // Fallback to server check
       try {
         const supabase = createClient()
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('user_credentials')
           .select('id')
           .eq('user_id', userId)
           .eq('provider', 'gmail')
           .maybeSingle()
+        if (error) {
+          console.warn('[SessionBootstrap] user_credentials check error:', error)
+        } else {
+          console.log('[SessionBootstrap] user_credentials check data:', data)
+        }
         return !!data
-      } catch {
+      } catch (e) {
+        console.warn('[SessionBootstrap] user_credentials check threw:', e)
         return false
       }
     }
 
     const bootstrap = async () => {
-      if (shouldIgnorePath(pathname)) return
-      if (hasSuppressFlag()) return
+      console.log('[SessionBootstrap] start', { pathname })
+      if (shouldIgnorePath(pathname)) {
+        console.log('[SessionBootstrap] ignore path, skipping')
+        return
+      }
+      if (hasSuppressFlag()) {
+        console.log('[SessionBootstrap] suppressAutoRedirect=1, skipping')
+        return
+      }
 
       const supabase = createClient()
       const { data: { session } } = await supabase.auth.getSession()
+      console.log('[SessionBootstrap] session?', !!session)
       if (!session) return
 
       const complete = await isOnboardingComplete(session.user.id)
-      if (complete) {
-        if (pathname !== '/dashboard') {
-          router.replace('/dashboard')
-        }
-      } else {
-        if (!pathname.startsWith('/onboarding')) {
-          router.replace('/onboarding/step-3')
-        }
+      console.log('[SessionBootstrap] complete?', complete)
+      if (complete && pathname !== '/dashboard') {
+        console.log('[SessionBootstrap] redirect -> /dashboard')
+        router.replace('/dashboard')
       }
     }
 
@@ -82,14 +88,21 @@ export function SessionBootstrap() {
     // Keep in sync with auth changes
     const supabase = createClient()
     const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      console.log('[SessionBootstrap] auth change event, session?', !!session)
       if (!session) return
-      if (hasSuppressFlag()) return
-      if (shouldIgnorePath(window.location.pathname)) return
+      if (hasSuppressFlag()) {
+        console.log('[SessionBootstrap] suppressAutoRedirect=1 on auth change, skipping')
+        return
+      }
+      if (shouldIgnorePath(window.location.pathname)) {
+        console.log('[SessionBootstrap] ignore current path on auth change, skipping')
+        return
+      }
       const complete = await isOnboardingComplete(session.user.id)
-      if (complete) {
-        if (window.location.pathname !== '/dashboard') router.replace('/dashboard')
-      } else {
-        if (!window.location.pathname.startsWith('/onboarding')) router.replace('/onboarding/step-3')
+      console.log('[SessionBootstrap] auth change complete?', complete)
+      if (complete && window.location.pathname !== '/dashboard') {
+        console.log('[SessionBootstrap] auth change redirect -> /dashboard')
+        router.replace('/dashboard')
       }
     })
 
