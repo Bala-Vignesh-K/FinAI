@@ -49,6 +49,9 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
       // Determine iOS at runtime; for iOS, open in full Safari to avoid SFSafariViewController
       const isIOS = Capacitor.getPlatform() === 'ios'
 
+      // Prevent bootstrap auto-redirect while the user is in OAuth flow
+      try { sessionStorage.setItem('suppressAutoRedirect', '1') } catch {}
+
       if (isIOS) {
         console.log('Opening OAuth in Safari via AppLauncher:', oauthUrl)
         // Prefer AppLauncher to ensure full Safari is used

@@ -8,6 +8,7 @@ import { GmailAuthProvider } from "@/contexts/gmail-auth-context"
 import { Analytics } from "@vercel/analytics/react"
 import { Suspense } from "react"
 import { DeepLinkInitializer } from "@/components/deep-link-initializer"
+import { SessionBootstrap } from "@/components/session-bootstrap"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -32,6 +33,7 @@ export default function RootLayout({
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <GmailAuthProvider>
               <DeepLinkInitializer />
+              <SessionBootstrap />
               {children}
               <Toaster />
             </GmailAuthProvider>

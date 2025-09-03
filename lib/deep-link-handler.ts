@@ -50,12 +50,17 @@ export const handleOAuthDeepLink = (url: string) => {
   
   if (url.includes('oauth-success')) {
     console.log('✅ OAuth success detected')
+    try {
+      sessionStorage.removeItem('suppressAutoRedirect')
+      localStorage.setItem('gmailConnected', '1')
+    } catch {}
     // Dispatch custom event for OAuth success
     window.dispatchEvent(new CustomEvent('oauth-success', { 
       detail: { url } 
     }))
   } else if (url.includes('oauth-error')) {
     console.log('❌ OAuth error detected')
+    try { sessionStorage.removeItem('suppressAutoRedirect') } catch {}
     // Dispatch custom event for OAuth error
     window.dispatchEvent(new CustomEvent('oauth-error', { 
       detail: { url } 
