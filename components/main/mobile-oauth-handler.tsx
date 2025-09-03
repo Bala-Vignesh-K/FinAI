@@ -7,6 +7,7 @@ import { Mail, ExternalLink, CheckCircle, XCircle } from 'lucide-react'
 import { isMobileApp, getPlatform } from '@/lib/platform-config'
 import { createClient } from '@/lib/supabase/client'
 import { Capacitor } from '@capacitor/core'
+import { AppLauncher } from '@capacitor/app-launcher'
 import { handleOAuthDeepLink } from '@/lib/deep-link-handler'
 
 interface MobileOAuthHandlerProps {
@@ -49,13 +50,9 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
       const isIOS = Capacitor.getPlatform() === 'ios'
 
       if (isIOS) {
-        console.log('Opening OAuth in Safari via native openExternal:', oauthUrl)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const nativePlugin: any = (window as any)?.Capacitor?.Plugins?.AuthSessionPlugin
-        if (!nativePlugin || typeof nativePlugin.openExternal !== 'function') {
-          throw new Error('AuthSessionPlugin.openExternal not available')
-        }
-        await nativePlugin.openExternal({ url: oauthUrl })
+        console.log('Opening OAuth in Safari via AppLauncher:', oauthUrl)
+        // Prefer AppLauncher to ensure full Safari is used
+        await AppLauncher.openUrl({ url: oauthUrl })
         // The deep link back to the app is handled by global listeners in deep-link-handler
       } else {
         // Android (unchanged): open in system browser and listen for callback
