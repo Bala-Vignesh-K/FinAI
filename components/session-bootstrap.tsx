@@ -5,9 +5,9 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
 /**
- * SessionBootstrap ensures users with an active Supabase session are redirected
- * to the dashboard on cold start/app refresh when onboarding is complete.
- * It never redirects during OAuth redirect handling.
+ * Minimal bootstrap: On specific entry pages only, if a Supabase session exists
+ * and the user has Gmail credentials, redirect to /dashboard. Otherwise do nothing.
+ * Whitelisted pages: /onboarding/step-1, /onboarding/step-2, /login
  */
 export function SessionBootstrap() {
   const router = useRouter()
@@ -18,97 +18,35 @@ export function SessionBootstrap() {
     if (ranRef.current) return
     ranRef.current = true
 
-    const shouldIgnorePath = (path: string): boolean => {
-      // Only ignore OAuth redirect handler pages; allow onboarding so we can move users to dashboard
-      return path.startsWith('/oauth-redirect')
+    const whitelist = new Set(['/onboarding/step-1', '/onboarding/step-2', '/login'])
+    if (!whitelist.has(pathname)) {
+      // Do nothing on all other routes to avoid unintended navigation
+      return
     }
 
-    const hasSuppressFlag = (): boolean => {
-      try {
-        return sessionStorage.getItem('suppressAutoRedirect') === '1'
-      } catch {
-        return false
-      }
-    }
-
-    const isOnboardingComplete = async (userId: string): Promise<boolean> => {
-      try {
-        if (localStorage.getItem('gmailConnected') === '1') {
-          console.log('[SessionBootstrap] gmailConnected flag present -> complete')
-          return true
-        }
-      } catch {}
-
+    const checkAndRedirect = async () => {
       try {
         const supabase = createClient()
-        const { data, error } = await supabase
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session) return
+
+        const { data } = await supabase
           .from('user_credentials')
           .select('id')
-          .eq('user_id', userId)
+          .eq('user_id', session.user.id)
           .eq('provider', 'gmail')
           .maybeSingle()
-        if (error) {
-          console.warn('[SessionBootstrap] user_credentials check error:', error)
-        } else {
-          console.log('[SessionBootstrap] user_credentials check data:', data)
+
+        if (data) {
+          router.replace('/dashboard')
         }
-        return !!data
-      } catch (e) {
-        console.warn('[SessionBootstrap] user_credentials check threw:', e)
-        return false
+      } catch (err) {
+        // Fail silently; do not block page load
+        console.error('[SessionBootstrap] redirect check failed:', err)
       }
     }
 
-    const bootstrap = async () => {
-      console.log('[SessionBootstrap] start', { pathname })
-      if (shouldIgnorePath(pathname)) {
-        console.log('[SessionBootstrap] ignore path, skipping')
-        return
-      }
-      if (hasSuppressFlag()) {
-        console.log('[SessionBootstrap] suppressAutoRedirect=1, skipping')
-        return
-      }
-
-      const supabase = createClient()
-      const { data: { session } } = await supabase.auth.getSession()
-      console.log('[SessionBootstrap] session?', !!session)
-      if (!session) return
-
-      const complete = await isOnboardingComplete(session.user.id)
-      console.log('[SessionBootstrap] complete?', complete)
-      if (complete && pathname !== '/dashboard') {
-        console.log('[SessionBootstrap] redirect -> /dashboard')
-        router.replace('/dashboard')
-      }
-    }
-
-    bootstrap()
-
-    // Keep in sync with auth changes
-    const supabase = createClient()
-    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      console.log('[SessionBootstrap] auth change event, session?', !!session)
-      if (!session) return
-      if (hasSuppressFlag()) {
-        console.log('[SessionBootstrap] suppressAutoRedirect=1 on auth change, skipping')
-        return
-      }
-      if (shouldIgnorePath(window.location.pathname)) {
-        console.log('[SessionBootstrap] ignore current path on auth change, skipping')
-        return
-      }
-      const complete = await isOnboardingComplete(session.user.id)
-      console.log('[SessionBootstrap] auth change complete?', complete)
-      if (complete && window.location.pathname !== '/dashboard') {
-        console.log('[SessionBootstrap] auth change redirect -> /dashboard')
-        router.replace('/dashboard')
-      }
-    })
-
-    return () => {
-      sub.subscription?.unsubscribe()
-    }
+    checkAndRedirect()
   }, [pathname, router])
 
   return null
