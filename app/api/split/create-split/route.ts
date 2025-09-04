@@ -1,0 +1,116 @@
+import { type NextRequest, NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const { group_id, description, amount, paid_by, date, participants, original_expense_id } = body
+
+    // Validate required fields
+    if (!group_id || !description || !amount || !paid_by || !date || !participants || participants.length === 0) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    }
+
+    const supabase = createClient()
+
+    // Get current user
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
+
+    if (userError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Get user profile for paid_by_name
+    const { data: paidByProfile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("full_name")
+      .eq("user_id", paid_by)
+      .single()
+
+    if (profileError) {
+      return NextResponse.json({ error: "Failed to get user profile" }, { status: 400 })
+    }
+
+    // Create split expense
+    const { data: splitExpense, error: expenseError } = await supabase
+      .from("split_expenses")
+      .insert({
+        group_id,
+        description,
+        total_amount: Number.parseFloat(amount),
+        paid_by,
+        paid_by_name: paidByProfile.full_name,
+        expense_date: date,
+        original_expense_id,
+        created_by: user.id,
+      })
+      .select()
+      .single()
+
+    if (expenseError) {
+      console.error("Error creating split expense:", expenseError)
+      return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
+    }
+
+    // Update the original_expense_id only if it wasn't provided (i.e., not from an expense)
+    // If original_expense_id was provided, it means user selected an existing expense from insights page
+    // If not provided, set it to the split expense's own ID
+    if (!original_expense_id) {
+      const { error: updateError } = await supabase
+        .from("split_expenses")
+        .update({ original_expense_id: splitExpense.id })
+        .eq("id", splitExpense.id)
+
+      if (updateError) {
+        console.error("Error updating original_expense_id:", updateError)
+        // Don't fail the entire operation for this
+      }
+    }
+
+    // Get user profiles for all participants to get their full names
+    const participantUserIds = participants.map((p: any) => p.user_id)
+    const { data: userProfiles, error: userProfilesError } = await supabase
+      .from("user_profiles")
+      .select("user_id, full_name")
+      .in("user_id", participantUserIds)
+
+    if (userProfilesError) {
+      console.error("Error getting user profiles:", userProfilesError)
+      // Clean up the expense if user profiles fetch fails
+      await supabase.from("split_expenses").delete().eq("id", splitExpense.id)
+      return NextResponse.json({ error: "Failed to get participant profiles" }, { status: 500 })
+    }
+
+    // Create a map of user_id to full_name for quick lookup
+    const userIdToNameMap =
+      userProfiles?.reduce((acc: any, profile: any) => {
+        acc[profile.user_id] = profile.full_name
+        return acc
+      }, {}) || {}
+
+    // Create participant records with user_name populated
+    const participantRecords = participants.map((participant: any) => ({
+      split_expense_id: splitExpense.id,
+      user_id: participant.user_id,
+      user_name: userIdToNameMap[participant.user_id] || "", // Get full_name from user_profiles
+      amount_owed: Number.parseFloat(participant.amount),
+    }))
+
+    const { error: participantsError } = await supabase.from("split_expense_participants").insert(participantRecords)
+
+    if (participantsError) {
+      console.error("Error creating participants:", participantsError)
+      // Clean up the expense if participant creation fails
+      await supabase.from("split_expenses").delete().eq("id", splitExpense.id)
+      return NextResponse.json({ error: "Failed to create participants" }, { status: 500 })
+    }
+
+    return NextResponse.json({ success: true, splitExpense })
+  } catch (error) {
+    console.error("Error in create-split API:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}

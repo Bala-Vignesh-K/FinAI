@@ -2,29 +2,14 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Target, BarChart3, Bot } from "lucide-react"
+import { Home, Target, BarChart3, Bot, Users } from 'lucide-react'
 
 const navItems = [
-  {
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: Home,
-  },
-  {
-    name: "Goals",
-    href: "/goals",
-    icon: Target,
-  },
-  {
-    name: "Insights",
-    href: "/insights",
-    icon: BarChart3,
-  },
-  {
-    name: "MoneyPal",
-    href: "/finai",
-    icon: Bot,
-  },
+  { href: "/dashboard", icon: Home, label: "Home" },
+  { href: "/goals", icon: Target, label: "Goals" },
+  { href: "/insights", icon: BarChart3, label: "Insights" },
+  { href: "/split", icon: Users, label: "Split" },
+  { href: "/finai", icon: Bot, label: "FinAI" },
 ]
 
 export function BottomNavbar() {
@@ -36,23 +21,23 @@ export function BottomNavbar() {
         {navItems.map((item) => {
           const isActive = pathname === item.href
           const Icon = item.icon
-
+          
           return (
             <Link
-              key={item.name}
+              key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center space-y-0.5 px-3 py-2 rounded-lg transition-colors ${
-                isActive
-                  ? "text-green-500 bg-green-500/10"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              className={`flex flex-col items-center justify-center py-2 px-3 rounded-lg transition-colors ${
+                isActive 
+                  ? "text-money-green-500 bg-money-green-500/10" 
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="text-xs font-medium">{item.name}</span>
+              <Icon className="h-5 w-5 mb-1" />
+              <span className="text-xs font-medium">{item.label}</span>
             </Link>
           )
         })}
       </div>
-    </div>
+    </nav>
   )
 }
