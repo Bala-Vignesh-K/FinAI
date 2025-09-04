@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -45,6 +45,8 @@ interface AllTransactionsPopupProps {
     updatedTransaction: Pick<Expense, "id" | "spend_category" | "category" | "account_last4" | "card_last4">,
   ) => Promise<void>
   onDeleteTransaction: (transactionId: string) => Promise<void>
+  initialCategory?: string
+  categoryTotal?: number
 }
 
 export function AllTransactionsPopup({
@@ -56,10 +58,15 @@ export function AllTransactionsPopup({
   onAddTransaction,
   onEditTransaction,
   onDeleteTransaction,
+  initialCategory,
+  categoryTotal,
 }: AllTransactionsPopupProps) {
   const [accountFilter, setAccountFilter] = useState<string>("all")
   const [typeFilter, setTypeFilter] = useState<string>("all")
-  const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const [categoryFilter, setCategoryFilter] = useState<string>(initialCategory || "all")
+  useEffect(() => {
+    setCategoryFilter(initialCategory || "all")
+  }, [initialCategory])
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
 
@@ -108,6 +115,11 @@ export function AllTransactionsPopup({
             <SheetDescription className="text-sm">
               A complete list of your activity. Swipe left on an item to edit or delete.
             </SheetDescription>
+            {initialCategory && (
+              <div className="mt-1 text-sm font-medium">
+                Total for {initialCategory}: ₹{(categoryTotal || 0).toLocaleString("en-IN")}
+              </div>
+            )}
           </SheetHeader>
 
           <div className="flex flex-col gap-2 mb-3">

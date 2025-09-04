@@ -80,29 +80,37 @@ function InlineGroupSelection({ onSelect }: { onSelect: (groupId: string) => voi
         return
       }
 
-      const { data: groups, error: groupsError } = await supabase
-        .from("split_groups")
+      // Find groups where the current user is a member
+      const { data: membershipData, error: membershipError } = await supabase
+        .from("split_group_members")
         .select(`
-          id,
-          name,
-          split_group_members!inner(count)
+          group_id,
+          split_groups!inner(
+            id,
+            name
+          )
         `)
-        .eq("split_group_members.user_id", user.id)
+        .eq("user_id", user.id)
 
-      if (groupsError) {
-        console.error("Error loading groups:", groupsError)
+      if (membershipError) {
+        console.error("Error loading groups:", membershipError)
         toast.error("Failed to load groups")
         return
       }
 
-      const formattedGroups =
-        groups?.map((group) => ({
-          id: group.id,
-          name: group.name,
-          member_count: group.split_group_members?.length || 0,
-        })) || []
+      const formatted: Group[] = []
+      for (const membership of membershipData || []) {
+        const group = membership.split_groups
+        if (!group) continue
+        const { count: memberCount } = await supabase
+          .from("split_group_members")
+          .select("*", { count: "exact", head: true })
+          .eq("group_id", group.id)
 
-      setGroups(formattedGroups)
+        formatted.push({ id: group.id, name: group.name, member_count: memberCount || 0 })
+      }
+
+      setGroups(formatted)
     } catch (error) {
       console.error("Error loading groups:", error)
       toast.error("Failed to load groups")
@@ -167,7 +175,7 @@ export function SplitExpenseDialog({
   const [date, setDate] = useState("")
   const [selectedGroup, setSelectedGroup] = useState<string>("")
   const [paidBy, setPaidBy] = useState<string>("")
-  const [splitMethod, setSplitMethod] = useState<"equal" | "amount" | "percent" | "shares">("amount")
+  const [splitMethod, setSplitMethod] = useState<"equal" | "amount" | "percent" | "shares">("equal")
   const [participants, setParticipants] = useState<Participant[]>([])
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([])
   const [loading, setLoading] = useState(false)
@@ -207,13 +215,13 @@ export function SplitExpenseDialog({
       setDescription(transactionDataRef.current.description)
       setAmount(transactionDataRef.current.amount)
       setDate(transactionDataRef.current.date)
-      setSplitMethod("amount")
+      setSplitMethod("equal")
     } else {
       transactionDataRef.current = null
       setDescription("")
       setAmount("")
       setDate(new Date().toISOString().split("T")[0])
-      setSplitMethod("amount")
+      setSplitMethod("equal")
     }
 
     if (selectedGroupId) setSelectedGroup(selectedGroupId)
@@ -260,13 +268,13 @@ export function SplitExpenseDialog({
   }
 
   const loadEditingExpenseData = async () => {
-    if (!editingExpense?.original_expense_id) return
+    if (!editingExpense?.id) return
 
     try {
       const { data: participantData, error: participantError } = await supabase
         .from("split_expense_participants")
         .select("user_id, user_name, amount_owed")
-        .eq("split_expense_id", editingExpense.original_expense_id)
+        .eq("split_expense_id", editingExpense.id)
 
       if (participantError) {
         console.error("Error loading participants:", participantError)
@@ -340,16 +348,18 @@ export function SplitExpenseDialog({
       }
 
       if (!editingExpense) {
-        setParticipants(
-          combinedMembers.map((member) => ({
-            userId: member.user_id,
-            userName: member.user_name,
-            amount: 0,
-            percentage: 0,
-            shares: 1,
-            isSelected: false,
-          })),
-        )
+        // Pre-select everyone and, if equal split with amount present, distribute equally now
+        const preSelected = combinedMembers.map((member) => ({
+          userId: member.user_id,
+          userName: member.user_name,
+          amount: 0,
+          percentage: 0,
+          shares: 1,
+          isSelected: true,
+        }))
+        const total = Number.parseFloat((transactionDataRef.current?.amount || amount || "0").toString()) || 0
+        const per = preSelected.length > 0 ? total / preSelected.length : 0
+        setParticipants(preSelected.map((p) => ({ ...p, amount: splitMethod === "equal" ? per : 0 })))
       }
     } catch (error) {
       console.error("Error loading group members:", error)
@@ -442,16 +452,12 @@ export function SplitExpenseDialog({
     setSplitMethod(method)
 
     if (method === "equal") {
-      const selectedParticipants = participants.filter((p) => p.isSelected)
-      const amountPerPerson =
-        selectedParticipants.length > 0 ? Number.parseFloat(amount || "0") / selectedParticipants.length : 0
-
-      setParticipants((prev) =>
-        prev.map((p) => ({
-          ...p,
-          amount: p.isSelected ? amountPerPerson : 0,
-        })),
-      )
+      // Distribute equally among all currently selected participants
+      setParticipants((prev) => {
+        const selected = prev.filter((p) => p.isSelected)
+        const per = selected.length > 0 ? Number.parseFloat(amount || "0") / selected.length : 0
+        return prev.map((p) => ({ ...p, amount: p.isSelected ? per : 0 }))
+      })
     } else if (method === "amount") {
       setParticipants((prev) =>
         prev.map((p) => ({
@@ -531,32 +537,36 @@ export function SplitExpenseDialog({
     try {
       const paidByMember = groupMembers.find((m) => m.user_id === paidBy)
 
-      const requestBody = {
-        group_id: selectedGroup,
-        description: description.trim(),
-        amount: Number.parseFloat(amount),
-        paid_by: paidBy,
-        date: date,
-        participants: selectedParticipants.map((p) => ({
-          user_id: p.userId,
-          amount: p.amount,
-        })),
-        original_expense_id: transaction?.id || null,
-      }
-
-      const endpoint = editingExpense ? "/api/split/update-split" : "/api/split/create-split"
-      const method = "POST"
+      let endpoint = "/api/split/create-split"
+      let body: any
 
       if (editingExpense) {
-        requestBody.expenseId = editingExpense.id
+        endpoint = "/api/split/update-split"
+        body = {
+          expenseId: editingExpense.id,
+          description: description.trim(),
+          totalAmount: Number.parseFloat(amount),
+          paidBy: paidBy,
+          paidByName: paidByMember?.user_name || editingExpense.paid_by_name,
+          expenseDate: date,
+          participants: selectedParticipants.map((p) => ({ user_id: p.userId, amount: p.amount })),
+        }
+      } else {
+        body = {
+          group_id: selectedGroup,
+          description: description.trim(),
+          amount: Number.parseFloat(amount),
+          paid_by: paidBy,
+          date: date,
+          participants: selectedParticipants.map((p) => ({ user_id: p.userId, amount: p.amount })),
+          original_expense_id: transaction?.id || null,
+        }
       }
 
       const response = await fetch(endpoint, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(requestBody),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
       })
 
       const result = await response.json()

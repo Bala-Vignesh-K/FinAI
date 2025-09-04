@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { Users, Plus, Loader2, ArrowRight } from "lucide-react"
 import { CreateGroupDialog } from "@/components/main/create-group-dialog"
+import { SelectExpenseDialog, type SelectedTransaction } from "@/components/main/select-expense-dialog"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
 import { useRouter } from "next/navigation"
 
@@ -26,6 +27,8 @@ export default function SplitPage() {
   const [showAddSplit, setShowAddSplit] = useState(false)
   const [overallBalance, setOverallBalance] = useState<number>(0)
   const [balanceLoading, setBalanceLoading] = useState(true)
+  const [showExpenseSelector, setShowExpenseSelector] = useState(false)
+  const [expenseForSplit, setExpenseForSplit] = useState<SelectedTransaction | null>(null)
 
   const supabase = createClient()
   const router = useRouter()
@@ -277,7 +280,7 @@ export default function SplitPage() {
           <Button
             variant="outline"
             className="flex flex-col items-center gap-1 h-16 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
-            onClick={() => setShowAddSplit(true)}
+            onClick={() => setShowExpenseSelector(true)}
           >
             <Plus className="h-4 w-4" />
             <span className="text-xs">Add Split</span>
@@ -346,11 +349,24 @@ export default function SplitPage() {
           onGroupCreated={handleGroupCreated}
         />
 
+        <SelectExpenseDialog
+          isOpen={showExpenseSelector}
+          onClose={() => setShowExpenseSelector(false)}
+          onSelected={(tx) => {
+            setShowExpenseSelector(false)
+            setExpenseForSplit(tx)
+            setShowAddSplit(true)
+          }}
+        />
+
         <SplitExpenseDialog
           isOpen={showAddSplit}
-          onClose={() => setShowAddSplit(false)}
+          onClose={() => {
+            setShowAddSplit(false)
+            setExpenseForSplit(null)
+          }}
           onCreated={handleSplitCreated}
-          transaction={null}
+          transaction={expenseForSplit ? { id: expenseForSplit.id, description: expenseForSplit.description, amount: expenseForSplit.amount, date: expenseForSplit.date } : null}
           selectedGroupId={null}
         />
       </div>

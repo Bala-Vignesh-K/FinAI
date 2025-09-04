@@ -11,6 +11,7 @@ import { SwipeableExpenseCard } from "@/components/main/swipeable-expense-card"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
 import { BalanceDialog } from "@/components/main/balance-dialog"
 import { ExpenseDetailDialog } from "@/components/main/expense-detail-dialog"
+import { SelectExpenseDialog, type SelectedTransaction } from "@/components/main/select-expense-dialog"
 
 interface GroupMember {
   user_id: string
@@ -59,6 +60,8 @@ export default function GroupDetailPage() {
   const [groupData, setGroupData] = useState<GroupData | null>(null)
   const [loading, setLoading] = useState(true)
   const [showSplitDialog, setShowSplitDialog] = useState(false)
+  const [showExpenseSelector, setShowExpenseSelector] = useState(false)
+  const [expenseForSplit, setExpenseForSplit] = useState<SelectedTransaction | null>(null)
   const [showBalanceDialog, setShowBalanceDialog] = useState(false)
   const [editingExpense, setEditingExpense] = useState<GroupExpense | null>(null)
   const [showExpenseDetail, setShowExpenseDetail] = useState(false)
@@ -399,7 +402,7 @@ export default function GroupDetailPage() {
           </Button>
           <Button
             className="flex flex-col items-center gap-1 h-14 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
-            onClick={() => setShowSplitDialog(true)}
+            onClick={() => setShowExpenseSelector(true)}
           >
             <Plus className="h-4 w-4" />
             <span className="text-xs">Add Split</span>
@@ -447,11 +450,24 @@ export default function GroupDetailPage() {
         </Card>
 
         {/* Dialogs */}
+        <SelectExpenseDialog
+          isOpen={showExpenseSelector}
+          onClose={() => setShowExpenseSelector(false)}
+          onSelected={(tx) => {
+            setShowExpenseSelector(false)
+            setExpenseForSplit(tx)
+            setShowSplitDialog(true)
+          }}
+        />
+
         <SplitExpenseDialog
           isOpen={showSplitDialog}
-          onClose={handleCloseSplitDialog}
+          onClose={() => {
+            handleCloseSplitDialog()
+            setExpenseForSplit(null)
+          }}
           onCreated={handleSplitCreated}
-          transaction={null}
+          transaction={expenseForSplit ? { id: expenseForSplit.id, description: expenseForSplit.description, amount: expenseForSplit.amount, date: expenseForSplit.date } : null}
           selectedGroupId={groupId}
           editingExpense={editingExpense}
         />
@@ -469,6 +485,15 @@ export default function GroupDetailPage() {
           onClose={() => setShowExpenseDetail(false)}
           expense={selectedExpense}
           groupId={groupId}
+          onEdit={(expense) => {
+            setShowExpenseDetail(false)
+            setEditingExpense(expense)
+            setShowSplitDialog(true)
+          }}
+          onDelete={(expenseId) => {
+            setShowExpenseDetail(false)
+            handleDeleteExpense(expenseId)
+          }}
         />
       </div>
     </div>

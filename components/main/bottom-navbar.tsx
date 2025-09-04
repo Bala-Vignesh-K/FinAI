@@ -39,6 +39,6 @@ export function BottomNavbar() {
           )
         })}
       </div>
-    </nav>
+    </div>
   )
 }
