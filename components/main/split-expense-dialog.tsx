@@ -268,13 +268,13 @@ export function SplitExpenseDialog({
   }
 
   const loadEditingExpenseData = async () => {
-    if (!editingExpense?.original_expense_id) return
+    if (!editingExpense?.id) return
 
     try {
       const { data: participantData, error: participantError } = await supabase
         .from("split_expense_participants")
         .select("user_id, user_name, amount_owed")
-        .eq("split_expense_id", editingExpense.original_expense_id)
+        .eq("split_expense_id", editingExpense.id)
 
       if (participantError) {
         console.error("Error loading participants:", participantError)
@@ -537,32 +537,36 @@ export function SplitExpenseDialog({
     try {
       const paidByMember = groupMembers.find((m) => m.user_id === paidBy)
 
-      const requestBody = {
-        group_id: selectedGroup,
-        description: description.trim(),
-        amount: Number.parseFloat(amount),
-        paid_by: paidBy,
-        date: date,
-        participants: selectedParticipants.map((p) => ({
-          user_id: p.userId,
-          amount: p.amount,
-        })),
-        original_expense_id: transaction?.id || null,
-      }
-
-      const endpoint = editingExpense ? "/api/split/update-split" : "/api/split/create-split"
-      const method = "POST"
+      let endpoint = "/api/split/create-split"
+      let body: any
 
       if (editingExpense) {
-        requestBody.expenseId = editingExpense.id
+        endpoint = "/api/split/update-split"
+        body = {
+          expenseId: editingExpense.id,
+          description: description.trim(),
+          totalAmount: Number.parseFloat(amount),
+          paidBy: paidBy,
+          paidByName: paidByMember?.user_name || editingExpense.paid_by_name,
+          expenseDate: date,
+          participants: selectedParticipants.map((p) => ({ user_id: p.userId, amount: p.amount })),
+        }
+      } else {
+        body = {
+          group_id: selectedGroup,
+          description: description.trim(),
+          amount: Number.parseFloat(amount),
+          paid_by: paidBy,
+          date: date,
+          participants: selectedParticipants.map((p) => ({ user_id: p.userId, amount: p.amount })),
+          original_expense_id: transaction?.id || null,
+        }
       }
 
       const response = await fetch(endpoint, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(requestBody),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
       })
 
       const result = await response.json()

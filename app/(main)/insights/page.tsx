@@ -110,6 +110,7 @@ export default function InsightsPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [isPopupOpen, setIsPopupOpen] = useState(false)
+  const [chartSelectedCategory, setChartSelectedCategory] = useState<string | null>(null)
 
   const [chartData, setChartData] = useState<ChartData[]>([])
   const [totalSpent, setTotalSpent] = useState(0)
@@ -567,7 +568,13 @@ export default function InsightsPage() {
                 <CardContent>
                   {chartData.length > 0 ? (
                     <>
-                      <DoughnutChart data={chartData} />
+                      <DoughnutChart
+                        data={chartData}
+                        onSegmentClick={(name) => {
+                          setChartSelectedCategory(name)
+                          setIsPopupOpen(true)
+                        }}
+                      />
                       <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {chartData.map((item) => (
                           <div
@@ -697,6 +704,16 @@ export default function InsightsPage() {
         onAddTransaction={handleAddTransaction}
         onEditTransaction={handleEditTransaction}
         onDeleteTransaction={handleDeleteTransaction}
+        initialCategory={chartSelectedCategory || undefined}
+        categoryTotal={
+          chartSelectedCategory
+            ? allExpenses
+                .filter(
+                  (e) => e.spend_category === chartSelectedCategory && e.direction.toLowerCase() === "debit",
+                )
+                .reduce((sum, e) => sum + (e.amount || 0), 0)
+            : undefined
+        }
       />
     </>
   )

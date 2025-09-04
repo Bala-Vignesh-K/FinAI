@@ -11,9 +11,10 @@ interface ChartData {
 
 interface DoughnutChartProps {
   data: ChartData[]
+  onSegmentClick?: (name: string, value: number, percentage: number) => void
 }
 
-export function DoughnutChart({ data }: DoughnutChartProps) {
+export function DoughnutChart({ data, onSegmentClick }: DoughnutChartProps) {
   const [hoveredSegment, setHoveredSegment] = useState<number | null>(null)
   const [clickedSegment, setClickedSegment] = useState<number | null>(null)
 
@@ -110,7 +111,12 @@ export function DoughnutChart({ data }: DoughnutChartProps) {
               }`}
               onMouseEnter={() => setHoveredSegment(segment.index)}
               onMouseLeave={() => setHoveredSegment(null)}
-              onClick={() => setClickedSegment(clickedSegment === segment.index ? null : segment.index)}
+              onClick={() => {
+                setClickedSegment(clickedSegment === segment.index ? null : segment.index)
+                if (onSegmentClick) {
+                  onSegmentClick(segment.name, segment.value, segment.percentage)
+                }
+              }}
             />
           ))}
         </svg>
@@ -160,7 +166,12 @@ export function DoughnutChart({ data }: DoughnutChartProps) {
             }`}
             onMouseEnter={() => setHoveredSegment(index)}
             onMouseLeave={() => setHoveredSegment(null)}
-            onClick={() => setClickedSegment(clickedSegment === index ? null : index)}
+            onClick={() => {
+              setClickedSegment(clickedSegment === index ? null : index)
+              if (onSegmentClick) {
+                onSegmentClick(item.name, item.value, item.percentage)
+              }
+            }}
           >
             <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
             <span className="text-xs font-medium text-foreground">{item.name}</span>

@@ -34,9 +34,11 @@ interface ExpenseDetailDialogProps {
   onClose: () => void
   expense: GroupExpense | null
   groupId: string
+  onEdit?: (expense: GroupExpense) => void
+  onDelete?: (expenseId: string) => void
 }
 
-export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: ExpenseDetailDialogProps) {
+export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId, onEdit, onDelete }: ExpenseDetailDialogProps) {
   const [participants, setParticipants] = useState<ExpenseParticipant[]>([])
   const [loading, setLoading] = useState(false)
   const supabase = createClient()
@@ -125,6 +127,23 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId }: Expen
               <div className="flex justify-between items-center">
                 <span className="font-medium text-sm">Total Amount:</span>
                 <span className="text-base font-bold text-money-green-500">{formatCurrency(expense.total_amount)}</span>
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button
+                  className="flex-1 h-8 rounded-md bg-money-green-500 hover:bg-money-green-600 text-white text-xs"
+                  onClick={() => {
+                    onClose()
+                    onEdit && onEdit(expense)
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  className="flex-1 h-8 rounded-md border border-red-500 text-red-600 hover:bg-red-50 text-xs"
+                  onClick={() => onDelete && onDelete(expense.id)}
+                >
+                  Delete
+                </button>
               </div>
             </CardContent>
           </Card>
