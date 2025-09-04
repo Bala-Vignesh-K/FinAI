@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@capacitor/app": "latest",
-    "@capacitor/app-launcher": "^7.0.2",
+    "@capacitor/app-launcher": "latest",
     "@capacitor/browser": "latest",
     "@capacitor/core": "latest",
     "@emotion/is-prop-valid": "latest",
@@ -51,8 +51,8 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "latest",
-    "date-fns": "4.1.0",
     "crypto": "latest",
+    "date-fns": "latest",
     "embla-carousel-react": "latest",
     "framer-motion": "latest",
     "input-otp": "latest",

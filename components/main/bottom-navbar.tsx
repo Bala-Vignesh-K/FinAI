@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Target, BarChart3, Bot, Users } from 'lucide-react'
+import { Home, Target, BarChart3, Bot, Users } from "lucide-react"
 
 const navItems = [
   { href: "/dashboard", icon: Home, label: "Home" },
@@ -16,20 +16,21 @@ export function BottomNavbar() {
   const pathname = usePathname()
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border/50 backdrop-blur-xl z-50 pb-safe">
-      <div className="flex items-center justify-around h-16 px-2" style={{ minHeight: "calc(4rem + var(--safe-bottom))" }}>
+    <nav className="fixed bottom-0 left-0 right-0 bg-background border-t border-border/50 backdrop-blur-xl z-50 pb-safe">
+      <div
+        className="flex items-center justify-around h-16 px-2"
+        style={{ minHeight: "calc(4rem + var(--safe-bottom))" }}
+      >
         {navItems.map((item) => {
           const isActive = pathname === item.href
           const Icon = item.icon
-          
+
           return (
             <Link
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center justify-center py-2 px-3 rounded-lg transition-colors ${
-                isActive 
-                  ? "text-money-green-500 bg-money-green-500/10" 
-                  : "text-muted-foreground hover:text-foreground"
+                isActive ? "text-money-green-500 bg-money-green-500/10" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Icon className="h-5 w-5 mb-1" />
