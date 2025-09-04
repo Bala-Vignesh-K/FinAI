@@ -1,40 +1,51 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { encryptToken } from "@/lib/crypto"
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const state = searchParams.get("state")
-  const platform = searchParams.get("platform")
+
+  let platform = "web"
+  let userId: string | null = null
+  let customRedirectUri: string | null = null
+
+  if (state) {
+    const stateParams = new URLSearchParams(state)
+    platform = stateParams.get("platform") || "web"
+    userId = stateParams.get("userId")
+    customRedirectUri = stateParams.get("customRedirectUri")
+  }
 
   if (error) {
     console.error("OAuth error:", error)
-    return NextResponse.redirect(new URL("/onboarding/step-3?error=access_denied", request.url))
+    const errorRedirect = customRedirectUri || "/onboarding/step-3?error=access_denied"
+    return NextResponse.redirect(new URL(errorRedirect, request.url))
   }
 
   if (!code) {
     console.error("No authorization code received")
-    return NextResponse.redirect(new URL("/onboarding/step-3?error=no_code", request.url))
+    const errorRedirect = customRedirectUri || "/onboarding/step-3?error=no_code"
+    return NextResponse.redirect(new URL(errorRedirect, request.url))
   }
 
   const supabase = createClient()
 
   try {
-    // Get Google OAuth credentials
-    const clientId = platform === "android"
-      ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_ANDROID
-      : platform === "ios"
-        ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_IOS
-        : process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
-
+    // Get Google OAuth credentials - use single client ID
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET
 
     if (!clientId || !clientSecret) {
       throw new Error("Google OAuth credentials not configured")
     }
 
-    // Exchange authorization code for tokens
+    console.log("Exchanging code for tokens...")
+
+    const redirectUri = `${new URL(request.url).origin}/api/auth/google/callback`
+
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: {
@@ -45,9 +56,7 @@ export async function GET(request: NextRequest) {
         client_secret: clientSecret,
         code,
         grant_type: "authorization_code",
-        redirect_uri: platform === "android" || platform === "ios" 
-          ? "com.unmay.moneypal://oauth"
-          : `${new URL(request.url).origin}/api/auth/google/callback`,
+        redirect_uri: redirectUri,
       }),
     })
 
@@ -79,57 +88,105 @@ export async function GET(request: NextRequest) {
       throw new Error("Failed to get user information from Google")
     }
 
-    // Get current user from Supabase
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
+    // Get user - use userId from state parameter for both web and mobile
+    let user
+    if (userId) {
+      user = { id: userId }
+    } else {
+      // Fallback to session-based user lookup (legacy support)
+      const {
+        data: { user: sessionUser },
+        error: userError,
+      } = await supabase.auth.getUser()
 
-    if (userError || !user) {
-      console.error("Failed to get current user:", userError)
-      return NextResponse.redirect(new URL("/onboarding/step-2?error=not_authenticated", request.url))
+      if (userError || !sessionUser) {
+        console.error("Failed to get current user:", userError)
+        const errorRedirect = customRedirectUri || "/onboarding/step-3?error=not_authenticated"
+        return NextResponse.redirect(new URL(errorRedirect, request.url))
+      }
+      user = sessionUser
     }
 
     // Calculate token expiration time (usually 1 hour from now)
     const expiresAt = new Date(Date.now() + (tokens.expires_in || 3600) * 1000)
 
+    let encryptedAccessToken: string
+    let encryptedRefreshToken: string | null = null
+
+    try {
+      encryptedAccessToken = encryptToken(tokens.access_token)
+
+      if (tokens.refresh_token) {
+        encryptedRefreshToken = encryptToken(tokens.refresh_token)
+      }
+    } catch (encryptionError: any) {
+      console.error("Token encryption failed:", encryptionError)
+      throw new Error(`Token encryption failed: ${encryptionError.message}`)
+    }
+
+    const { data: existingCredentials } = await supabase
+      .from("user_credentials")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("provider", "gmail")
+      .single()
+
     // Store credentials in Supabase with enhanced data
     const credentialData = {
       user_id: user.id,
       provider: "gmail",
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token || null,
+      access_token: encryptedAccessToken,
+      refresh_token: encryptedRefreshToken,
       token_type: tokens.token_type || "Bearer",
       expires_at: expiresAt.toISOString(),
-      scope:
-        tokens.scope || "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email",
+      scope: tokens.scope || null,
       email: userInfo.email,
       // Add metadata for better tracking
       last_refreshed: new Date().toISOString(),
       is_offline_access: !!tokens.refresh_token, // Track if we have offline access
     }
 
-    const { error: insertError } = await supabase.from("user_credentials").upsert(credentialData, {
-      onConflict: "user_id,provider",
-    })
-
-    if (insertError) {
-      console.error("Failed to store credentials:", insertError)
-      throw new Error("Failed to store Gmail credentials")
+    if (existingCredentials) {
+      const { error: updateError } = await supabase
+        .from("user_credentials")
+        .update(credentialData)
+        .eq("user_id", user.id)
+        .eq("provider", "gmail")
+      if (updateError) {
+        console.error("Failed to update credentials:", updateError)
+        throw new Error("Failed to update Gmail credentials")
+      }
+    } else {
+      const { error: insertError } = await supabase.from("user_credentials").insert(credentialData)
+      if (insertError) {
+        console.error("Failed to store credentials:", insertError)
+        throw new Error("Failed to store Gmail credentials")
+      }
     }
 
-    console.log("Gmail credentials stored successfully for user:", user.id)
-    console.log("Offline access granted:", !!tokens.refresh_token)
-
-    // Redirect with success
-    return NextResponse.redirect(new URL("/onboarding/step-3?success=connected", request.url))
+    // Now handle platform-specific redirects
+    if (platform === "android" || platform === "ios") {
+      // Mobile platform - redirect to mobile app via deep link
+      // Note: The @capacitor/browser should be closed before this redirect
+      // to ensure the browser doesn't cover the app
+      const mobileRedirectUrl = `com.moneypal.app://oauth-success?success=connected&email=${encodeURIComponent(userInfo.email)}`
+      return NextResponse.redirect(mobileRedirectUrl)
+    } else {
+      const successRedirect = customRedirectUri || "/onboarding/step-3?success=connected"
+      return NextResponse.redirect(new URL(successRedirect, request.url))
+    }
   } catch (error: any) {
     console.error("OAuth callback error:", error)
-    return NextResponse.redirect(
-      new URL(
-        `/onboarding/step-3?error=token_exchange_failed&message=${encodeURIComponent(error.message)}`,
-        request.url,
-      ),
-    )
+    const errorMessage = error.message || "Unknown error occurred"
+
+    // Handle errors based on platform
+    if (platform === "android" || platform === "ios") {
+      const mobileErrorUrl = `com.moneypal.app://oauth-error?error=${encodeURIComponent(errorMessage)}`
+      return NextResponse.redirect(mobileErrorUrl)
+    } else {
+      const errorRedirect =
+        customRedirectUri || `/onboarding/step-3?error=connection_failed&message=${encodeURIComponent(errorMessage)}`
+      return NextResponse.redirect(new URL(errorRedirect, request.url))
+    }
   }
 }

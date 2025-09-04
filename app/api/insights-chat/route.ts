@@ -44,16 +44,6 @@ export async function POST(request: NextRequest) {
 
       const data = await response.json()
 
-      // Store the message pair in the database
-      await supabase.from("user_message_pairs").insert({
-        user_id: user.id,
-        agent: "InsightsAgent",
-        message_pair: {
-          user: message,
-          assistant: data.reply || "No response received",
-        },
-      })
-
       return NextResponse.json({ reply: data.reply })
     } catch (error: any) {
       clearTimeout(timeoutId)

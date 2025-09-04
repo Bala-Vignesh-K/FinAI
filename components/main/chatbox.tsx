@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -7,6 +9,31 @@ import { Card } from "@/components/ui/card"
 import { Paperclip, Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ChatTable } from "@/components/ui/chat-table"
+
+// External link handler for Capacitor
+const handleExternalLink = async (event: Event, url: string) => {
+  event.preventDefault()
+
+  // Check if we're in a Capacitor environment
+  if (typeof window !== "undefined" && "Capacitor" in window) {
+    try {
+      const { Browser } = await import("@capacitor/browser")
+      await Browser.open({ url })
+    } catch (error) {
+      console.error("Failed to open external link:", error)
+      // Fallback to regular navigation
+      window.open(url, "_blank")
+    }
+  } else {
+    // Fallback for web environment
+    window.open(url, "_blank")
+  }
+}
+
+// Make the function globally available for onclick handlers
+if (typeof window !== "undefined") {
+  ;(window as any).handleExternalLink = handleExternalLink
+}
 
 interface ChatMessage {
   id: string
@@ -19,6 +46,9 @@ interface ChatboxProps {
   onSendMessage: (message: string) => Promise<void>
   isLoading: boolean
   placeholder?: string
+  onLoadMore?: () => void
+  hasMore?: boolean
+  isLoadingMore?: boolean
 }
 
 // Unicode-safe base64 helper functions
@@ -87,6 +117,11 @@ const parseMarkdown = (text: string) => {
   processedText = processedText.replace(
     /\\frac\{([^}]+)\}\{([^}]+)\}/g,
     '<span class="font-mono text-blue-600 dark:text-blue-400">($1 ÷ $2)</span>',
+  )
+
+  processedText = processedText.replace(
+    /```(?:\w+)?\s*\n\s*(__TABLE_PLACEHOLDER_[a-z0-9]+__<div data-table-b64='[^']+'><\/div>__TABLE_PLACEHOLDER_[a-z0-9]+__)\s*\n?```/g,
+    "$1",
   )
 
   // Convert LaTeX symbols to Unicode
@@ -166,11 +201,14 @@ const parseMarkdown = (text: string) => {
     '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
   )
 
-  // Handle code blocks with syntax highlighting and better spacing
-  processedText = processedText.replace(
-    /```([\s\S]*?)```/g,
-    '<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto"><pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">$1</pre></div>',
-  )
+  processedText = processedText.replace(/```(\w+)?\s*\n([\s\S]*?)```/g, (match, _lang, body) => {
+    // We already stripped table-only blocks above; render remaining code normally.
+    return `<div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg my-4 border border-gray-200 dark:border-gray-700 overflow-x-auto">
+                <pre class="font-mono text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap leading-relaxed">${
+                  body
+                }</pre>
+              </div>`
+  })
 
   // Handle inline code
   processedText = processedText.replace(
@@ -211,7 +249,7 @@ const parseMarkdown = (text: string) => {
   // IMPORTANT: Handle URLs BEFORE other formatting to prevent interference
   processedText = processedText.replace(
     /(https?:\/\/[^\s<>()]+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline break-all">$1</a>',
+    '<a href="$1" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline break-all" onclick="handleExternalLink(event, \'$1\')">$1</a>',
   )
 
   // Handle email addresses
@@ -278,12 +316,26 @@ const ParsedContent = ({ content }: { content: string }) => {
     }
   }
 
-  return <>{elements}</>
+  return (
+    <div className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_*]:break-words [&_a]:break-all [&_table]:table-fixed [&_table]:w-full [&_td]:align-top prose-p:my-2 prose-ul:my-2 prose-ol:my-2">
+      {elements}
+    </div>
+  )
 }
 
-export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask FinAI anything..." }: ChatboxProps) {
+export function Chatbox({
+  messages,
+  onSendMessage,
+  isLoading,
+  placeholder = "Ask FinAI anything...",
+  onLoadMore,
+  hasMore = false,
+  isLoadingMore = false,
+}: ChatboxProps) {
   const [inputValue, setInputValue] = useState("")
   const scrollAreaRef = useRef<HTMLDivElement>(null)
+  const sendingRef = useRef(false)
+  const lastSendTimeRef = useRef(0)
 
   useEffect(() => {
     // Scroll to bottom when new messages are added
@@ -309,33 +361,100 @@ export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask
     return () => clearTimeout(timer)
   }, [])
 
-  const handleSend = async () => {
-    if (inputValue.trim() === "" || isLoading) return
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    if (!onLoadMore || !hasMore || isLoadingMore) return
 
+    const scrollElement = event.currentTarget
+    const scrollTop = scrollElement.scrollTop
+
+    // Load more when scrolled to top (within 100px)
+    if (scrollTop <= 100) {
+      onLoadMore()
+    }
+  }
+
+  const handleSend = async () => {
+    console.log("[v0] handleSend called")
+    const now = Date.now()
+
+    console.log(
+      "[v0] Checks - inputValue:",
+      inputValue.trim(),
+      "isLoading:",
+      isLoading,
+      "sendingRef:",
+      sendingRef.current,
+      "timeDiff:",
+      now - lastSendTimeRef.current,
+    )
+
+    if (inputValue.trim() === "" || isLoading || sendingRef.current || now - lastSendTimeRef.current < 1000) {
+      console.log("[v0] handleSend blocked by guards")
+      return
+    }
+
+    console.log("[v0] handleSend proceeding with message:", inputValue)
+    sendingRef.current = true
+    lastSendTimeRef.current = now
     const messageToSend = inputValue
     setInputValue("")
 
-    await onSendMessage(messageToSend)
+    try {
+      console.log("[v0] Calling onSendMessage with:", messageToSend)
+      await onSendMessage(messageToSend)
+      console.log("[v0] onSendMessage completed")
+    } finally {
+      console.log("[v0] Setting sendingRef to false")
+      sendingRef.current = false
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const isComposing = (e.nativeEvent as any).isComposing
+    if (e.key === "Enter" && !e.shiftKey && !isComposing) {
+      e.preventDefault()
+      if (!sendingRef.current) handleSend()
+    }
   }
 
   return (
     <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
-      <ScrollArea className="flex-1 p-2 lg:pb-32" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 p-2 lg:pb-32" ref={scrollAreaRef} onScrollCapture={handleScroll}>
         <div className="space-y-4">
+          {hasMore && (
+            <div className="flex justify-center py-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onLoadMore}
+                disabled={isLoadingMore}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                {isLoadingMore ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    Loading more messages...
+                  </>
+                ) : (
+                  "Load more messages"
+                )}
+              </Button>
+            </div>
+          )}
+
           {messages.map((msg) => (
-            <div key={msg.id} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] sm:max-w-[80%] ${msg.sender === "user" ? "ml-auto" : "mr-auto"}`}>
-                <div
-                  className={`rounded-2xl px-4 py-3 ${
-                    msg.sender === "user" ? "bg-zinc-800 text-gray-200" : "bg-transparent text-foreground"
-                  }`}
-                >
-                  {msg.sender === "ai" ? (
-                    <ParsedContent content={parseMarkdown(msg.text)} />
-                  ) : (
-                    <div className="leading-relaxed text-base">{msg.text}</div>
-                  )}
-                </div>
+            <div key={msg.id} className="flex w-full">
+              <div
+                className={
+                  `min-w-0 w-fit max-w-[88%] md:max-w-[70%] rounded-2xl px-4 py-3 shadow-sm text-left break-words [&_*]:break-words [&_a]:break-all [&_table]:table-fixed [&_table]:w-full [&_td]:align-top ` +
+                  (msg.sender === "user" ? "ml-auto bg-zinc-800 text-gray-100" : "mr-auto bg-muted/40 text-foreground")
+                }
+              >
+                {msg.sender === "user" ? (
+                  <div className="leading-relaxed text-base whitespace-pre-wrap">{msg.text}</div>
+                ) : (
+                  <ParsedContent content={parseMarkdown(msg.text)} />
+                )}
               </div>
             </div>
           ))}
@@ -360,13 +479,17 @@ export function Chatbox({ messages, onSendMessage, isLoading, placeholder = "Ask
         <Input
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
-          onKeyPress={(e) => e.key === "Enter" && handleSend()}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={isLoading}
           className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8 lg:h-12 lg:bg-background lg:border lg:border-input"
         />
         <Button
-          onClick={handleSend}
+          onClick={() => {
+            console.log("[v0] Send button clicked")
+            handleSend()
+          }}
+          type="button"
           size="icon"
           disabled={isLoading || !inputValue.trim()}
           className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 lg:h-12 lg:w-12"

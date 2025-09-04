@@ -4,22 +4,18 @@ import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Banknote,
-  Target,
-  ArrowDownCircle,
-  ArrowUpCircle,
-  Bot,
-  Clock,
-  Mail,
-  TrendingUp,
-  TrendingDown,
-} from "lucide-react"
+import { Banknote, Target, ArrowDownCircle, Bot, Clock, Mail, TrendingUp, TrendingDown } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
+import OnboardingBanner from "@/components/main/onboarding-banner"
+import { SpendingSummary } from "@/components/main/spending-summary"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { useRouter } from "next/navigation"
 import type React from "react"
+import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup"
+import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
+import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
+import { notificationService } from "@/lib/notifications"
 
 interface RecentExpense {
   id: string
@@ -56,6 +52,7 @@ export default function DashboardPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [userCreatedAt, setUserCreatedAt] = useState<string | null>(null)
   const [isNewUser, setIsNewUser] = useState(false)
+  const [pastEmailsRead, setPastEmailsRead] = useState(false)
   const [goals, setGoals] = useState<Goal[]>([])
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([])
   const [loadingAccounts, setLoadingAccounts] = useState(true)
@@ -63,8 +60,15 @@ export default function DashboardPage() {
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(true)
   const [totalDebit, setTotalDebit] = useState(0)
   const [totalCredit, setTotalCredit] = useState(0)
+  const [showGmailPopup, setShowGmailPopup] = useState(false)
+  const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(true)
+  const [oauthSuccessState, setOauthSuccessState] = useState(false)
+  const [hasRequestedPermission, setHasRequestedPermission] = useState(false)
   const supabase = createClient()
   const router = useRouter()
+
+  useEmailProcessingMonitor(userId)
+  useNudgeMonitor(userId)
 
   const fetchRecentExpenses = async (currentUserId: string) => {
     const { data, error } = await supabase
@@ -136,8 +140,7 @@ export default function DashboardPage() {
         .limit(2)
 
       if (error) {
-        console.error("Error fetching goals:", error)
-        return
+        throw error
       }
 
       const mappedGoals: Goal[] = data.map((goal, index) => {
@@ -180,6 +183,84 @@ export default function DashboardPage() {
     },
     [supabase],
   )
+
+  const fetchPastEmailsReadStatus = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("user_profiles")
+        .select("past_emails_read")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error) {
+        console.error("Error fetching past_emails_read status:", error)
+        return
+      }
+
+      if (data) {
+        setPastEmailsRead(data.past_emails_read || false)
+      }
+    } catch (error) {
+      console.error("Error in fetchPastEmailsReadStatus:", error)
+    }
+  }
+
+  const checkGmailIntegration = async (currentUserId: string) => {
+    try {
+      const { data: userState, error: userStateError } = await supabase
+        .from("user_state")
+        .select("user_preferences")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (!userStateError && userState?.user_preferences?.hideGmailIntegrationPopup) {
+        // User has chosen to hide the popup
+        setGmailIntegrationComplete(true)
+        return
+      }
+
+      const { data, error } = await supabase
+        .from("user_credentials")
+        .select("scope, access_token, refresh_token")
+        .eq("user_id", currentUserId)
+        .eq("provider", "gmail")
+        .single()
+
+      if (error || !data) {
+        // No Gmail credentials found
+        setGmailIntegrationComplete(false)
+        setShowGmailPopup(true)
+        return
+      }
+
+      const requiredScopes = [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "openid",
+      ]
+
+      // Split the stored scope by spaces and check if all required scopes are present
+      const grantedScopes = data.scope ? data.scope.split(" ").filter((scope) => scope.trim() !== "") : []
+      const hasAllRequiredScopes = requiredScopes.every((requiredScope) => grantedScopes.includes(requiredScope))
+
+      const hasValidTokens =
+        data.access_token && data.access_token !== "" && data.refresh_token && data.refresh_token !== ""
+
+      if (!hasAllRequiredScopes || !hasValidTokens) {
+        // Gmail integration is incomplete
+        setGmailIntegrationComplete(false)
+        setShowGmailPopup(true)
+      } else {
+        // Gmail integration is complete
+        setGmailIntegrationComplete(true)
+      }
+    } catch (error) {
+      console.error("Error checking Gmail integration:", error)
+      // On error, assume integration is incomplete
+      setGmailIntegrationComplete(false)
+      setShowGmailPopup(true)
+    }
+  }
 
   // Auto-advance cards every 5 seconds
   useEffect(() => {
@@ -229,6 +310,19 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const setupPage = async () => {
+      const urlParams = new URLSearchParams(window.location.search)
+      const oauthSuccess = urlParams.get("success") === "connected"
+
+      if (oauthSuccess) {
+        setGmailIntegrationComplete(true)
+        setShowGmailPopup(true)
+        setOauthSuccessState(true)
+
+        // Clean up URL parameter
+        const newUrl = window.location.pathname
+        window.history.replaceState({}, "", newUrl)
+      }
+
       const {
         data: { user },
       } = await supabase.auth.getUser()
@@ -236,10 +330,25 @@ export default function DashboardPage() {
         setUserId(user.id)
         setUserCreatedAt(user.created_at)
         setIsNewUser(checkIfNewUser(user.created_at))
+        fetchPastEmailsReadStatus(user.id)
         fetchRecentExpenses(user.id)
         fetchGoals(user.id)
         fetchBankAccounts(user.id) // Fetch initial data
         fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
+
+        if (!hasRequestedPermission) {
+          try {
+            await notificationService.requestPermission()
+            setHasRequestedPermission(true)
+          } catch (error) {
+            console.error("Failed to request notification permission:", error)
+            setHasRequestedPermission(true) // Mark as requested even if failed
+          }
+        }
+
+        if (!oauthSuccess) {
+          await checkGmailIntegration(user.id)
+        }
 
         const channel = supabase
           .channel(`bank_accounts_changes_for_${user.id}`)
@@ -266,7 +375,7 @@ export default function DashboardPage() {
       }
     }
     setupPage()
-  }, [supabase, fetchBankAccounts])
+  }, [supabase, fetchBankAccounts, hasRequestedPermission])
 
   const formatTransactionDate = (dateString: string) => {
     const transactionDate = new Date(dateString)
@@ -299,7 +408,21 @@ export default function DashboardPage() {
 
   const formatBalance = (account: BankAccount) => {
     if (account.balance === null) {
-      return account.account_type === "credit_card" ? "Credit limit unavailable" : "Balance unavailable"
+      if (account.account_type === "credit_card") {
+        return (
+          <div className="text-center">
+            <div className="text-lg font-bold tracking-wide leading-tight">Credit limit feature</div>
+            <div className="text-xs opacity-70 font-normal">coming soon</div>
+          </div>
+        )
+      } else {
+        return (
+          <div className="text-center">
+            <div className="text-lg font-bold tracking-wide leading-tight">Balance feature</div>
+            <div className="text-xs opacity-70 font-normal">coming soon</div>
+          </div>
+        )
+      }
     }
 
     const formattedAmount = new Intl.NumberFormat("en-IN", {
@@ -324,8 +447,7 @@ export default function DashboardPage() {
           </div>
           <h3 className="text-lg font-semibold mb-2">Processing Your Transactions</h3>
           <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-            We're analyzing your emails to extract transaction data. This process may take a couple of hours to
-            complete.
+            We're analyzing your emails to extract transaction data. This process may take 1 - 2 mins to complete.
           </p>
           <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
             <Mail className="h-4 w-4" />
@@ -346,7 +468,7 @@ export default function DashboardPage() {
             Your transactions will appear here once we process your email data.
           </p>
           <p className="text-xs text-muted-foreground">
-            It may take a couple of hours to process your transactions from email.
+            It may take 1 - 2 mins to process your transactions from email.
           </p>
         </div>
       )
@@ -358,20 +480,20 @@ export default function DashboardPage() {
       return (
         <Card className="cred-card">
           <CardContent className="p-4">
-            <div className="text-center py-8">
-              <div className="flex justify-center mb-4">
-                <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-                  <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
-                </div>
+            <div className="flex flex-col items-center justify-center text-center space-y-4">
+              <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+                <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
               </div>
-              <h3 className="text-lg font-semibold mb-2">Processing Your Account Details</h3>
-              <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-                We're analyzing your emails to extract your account details. This process may take a couple of hours to
-                complete.
-              </p>
-              <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
-                <Mail className="h-4 w-4" />
-                <span>Email analysis in progress</span>
+              <div>
+                <p className="font-semibold">Processing Your Account Details</p>
+                <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                  We're analyzing your emails to extract your account details. This process may take 1 - 2 mins to
+                  complete. In the meanwhile, talk to your Pal by clicking on 'Review your financial details'.
+                </p>
+                <div className="flex items-center justify-center space-x-2 text-xs text-muted-foreground">
+                  <Mail className="h-4 w-4" />
+                  <span>Email analysis in progress</span>
+                </div>
               </div>
             </div>
           </CardContent>
@@ -391,21 +513,21 @@ export default function DashboardPage() {
       <DashboardHeader />
 
       {/* FinAI Banner */}
-      <div className="px-2 sm:px-4 pt-2 sm:pt-4">
+      <div className="px-2 sm:px-4 pt-1 sm:pt-2 pb-1">
         <div className="notification-banner">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-2">
               <div className="p-2 bg-blue-500/20 rounded-full">
                 <Bot className="h-4 w-4 text-blue-400" />
               </div>
               <div>
                 <p className="text-sm font-semibold">MoneyPal is here to help!</p>
-                <p className="text-xs text-muted-foreground">Your AI-powered financial assistant</p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">Click here to chat..</p>
               </div>
             </div>
             <Button
               size="sm"
-              className="cred-button bg-blue-500 hover:bg-blue-600 text-white"
+              className="cred-button bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5"
               onClick={() => router.push("/finai")}
             >
               Chat Now
@@ -414,46 +536,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="container mx-auto p-2 sm:p-4 space-y-8">
-        {/* Weekly Transaction Summary */}
-        <div className="space-y-3">
-          <h2 className="text-lg font-bold cred-heading">Last 7 Days</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <Card className="cred-card">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                      <Banknote className="h-4 w-4 text-red-600 dark:text-red-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-muted-foreground">Debit</p>
-                      <p className="text-lg font-bold text-red-500">₹{totalDebit.toLocaleString("en-IN")}</p>
-                    </div>
-                  </div>
-                  <TrendingUp className="h-4 w-4 text-red-500" />
-                </div>
-              </CardContent>
-            </Card>
+      <div className="container mx-auto p-2 sm:p-4 space-y-4">
+        {/* Onboarding Banner */}
+        {userId && <OnboardingBanner userId={userId} />}
 
-            <Card className="cred-card">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                      <Banknote className="h-4 w-4 text-green-600 dark:text-green-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-muted-foreground">Credit</p>
-                      <p className="text-lg font-bold text-green-500">₹{totalCredit.toLocaleString("en-IN")}</p>
-                    </div>
-                  </div>
-                  <TrendingDown className="h-4 w-4 text-green-500" />
-                </div>
-              </CardContent>
-            </Card>
+        {/* Spending Summary Section */}
+        {userId && (
+          <div className="space-y-3">
+            <SpendingSummary userId={userId} />
           </div>
-        </div>
+        )}
 
         {/* Your Accounts */}
         <div className="space-y-4">
@@ -476,7 +568,7 @@ export default function DashboardPage() {
               <div
                 className="relative cursor-pointer overflow-hidden"
                 onTouchStart={handleTouchStart}
-                style={{ height: "200px" }}
+                style={{ height: "180px" }} // Reduced height from 200px to 180px to bring indicators closer
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
@@ -561,7 +653,9 @@ export default function DashboardPage() {
 
                           {isActive && (
                             <div className="space-y-2">
-                              <p className="text-lg font-bold tracking-wide leading-tight">{formatBalance(account)}</p>
+                              <div className="text-lg font-bold tracking-wide leading-tight">
+                                {formatBalance(account)}
+                              </div>
                               <div className="flex justify-between items-center">
                                 <p className="text-xs font-mono tracking-widest opacity-90 font-semibold">
                                   ••••{" "}
@@ -596,7 +690,8 @@ export default function DashboardPage() {
 
               {/* Enhanced card indicators with proper spacing */}
               {bankAccounts.length > 1 && (
-                <div className="flex justify-center space-x-2 pt-2">
+                <div className="flex justify-center space-x-2 pt-0">
+                  {/* Reduced padding-top from pt-2 to pt-0 to minimize gap */}
                   {bankAccounts.map((_, idx) => (
                     <button
                       key={idx}
@@ -616,8 +711,58 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Goals Section */}
+        {/* Weekly Transaction Summary */}
         <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold cred-heading">Last 7 Days</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => router.push("/insights")}
+            >
+              view all transactions
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Card className="cred-card">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                      <Banknote className="h-4 w-4 text-red-600 dark:text-red-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Debit</p>
+                      <p className="text-lg font-bold text-red-500">₹{totalDebit.toLocaleString("en-IN")}</p>
+                    </div>
+                  </div>
+                  <TrendingUp className="h-4 w-4 text-red-500" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="cred-card">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                      <Banknote className="h-4 w-4 text-green-600 dark:text-green-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Credit</p>
+                      <p className="text-lg font-bold text-green-500">₹{totalCredit.toLocaleString("en-IN")}</p>
+                    </div>
+                  </div>
+                  <TrendingDown className="h-4 w-4 text-green-500" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Goals Section */}
+        <div className="space-y-3 pb-8">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
             <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
@@ -678,59 +823,20 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
-
-        {/* Recent Transactions */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold cred-heading">Recent Activity</h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              onClick={() => router.push("/insights")}
-            >
-              view all
-            </Button>
-          </div>
-
-          <Card className="cred-card">
-            <CardContent className="p-2 sm:p-4 space-y-2">
-              {recentExpenses.length > 0
-                ? recentExpenses.map((expense) => (
-                    <div
-                      key={expense.id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                    >
-                      <div className="flex items-center space-x-2">
-                        <div className="p-2 bg-background rounded-lg shadow-sm">
-                          {expense.direction.toUpperCase() === "CREDIT" ? (
-                            <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                          ) : (
-                            <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-sm">{expense.category}</p>
-                          <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p
-                          className={`font-bold amount-display ${
-                            expense.direction.toUpperCase() === "CREDIT" ? "text-green-500" : "text-red-500"
-                          }`}
-                        >
-                          ₹{expense.amount.toLocaleString("en-IN")}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                      </div>
-                    </div>
-                  ))
-                : renderEmptyState()}
-            </CardContent>
-          </Card>
-        </div>
       </div>
+
+      {/* Gmail Integration Popup */}
+      {userId && (
+        <GmailIntegrationPopup
+          isOpen={showGmailPopup}
+          onClose={() => {
+            setShowGmailPopup(false)
+            setOauthSuccessState(false)
+          }}
+          userId={userId}
+          initialSuccessState={oauthSuccessState}
+        />
+      )}
     </div>
   )
 }

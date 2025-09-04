@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
-import { Mail, Shield, CheckCircle, Loader2, X } from 'lucide-react'
+import { Mail, CheckCircle, Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { Browser } from "@capacitor/browser"
+import { isMobileApp } from "@/lib/platform-config"
+import { MobileOAuthHandler } from "@/components/main/mobile-oauth-handler"
 
 export default function GmailIntegrationPage() {
   const [isConnected, setIsConnected] = useState(false)
@@ -18,9 +19,37 @@ export default function GmailIntegrationPage() {
   const [countdown, setCountdown] = useState(3)
   const [videoCompleted, setVideoCompleted] = useState(false)
   const [canClose, setCanClose] = useState(false)
+  const [showGotItPopup, setShowGotItPopup] = useState(false)
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
+
+  useEffect(() => {
+    const checkAuthentication = async () => {
+      try {
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser()
+
+        if (userError || !user) {
+          console.error("User not authenticated, redirecting to step 2")
+          router.push("/onboarding/step-2")
+          return
+        }
+
+        setIsAuthenticated(true)
+        console.log("User authenticated:", user.id)
+      } catch (error) {
+        console.error("Failed to check authentication:", error)
+        router.push("/onboarding/step-2")
+        return
+      }
+    }
+
+    checkAuthentication()
+  }, [supabase, router])
 
   useEffect(() => {
     const checkGmailConnection = async () => {
@@ -48,20 +77,27 @@ export default function GmailIntegrationPage() {
       }
     }
 
-    // Check for OAuth callback parameters
-    const successParam = searchParams.get("success")
-    const errorParam = searchParams.get("error")
+    // Only check Gmail connection if user is authenticated
+    if (isAuthenticated) {
+      // Check for OAuth callback parameters
+      const successParam = searchParams.get("success")
+      const errorParam = searchParams.get("error")
+      const errorMessage = searchParams.get("message")
 
-    if (successParam === "connected") {
-      setIsConnected(true)
-      setLoading(false)
-    } else if (errorParam) {
-      setError("Failed to connect Gmail. Please try again.")
-      setLoading(false)
-    } else {
-      checkGmailConnection()
+      if (successParam === "connected") {
+        setIsConnected(true)
+        setLoading(false)
+      } else if (errorParam) {
+        const specificError = errorMessage
+          ? decodeURIComponent(errorMessage)
+          : "Failed to connect Gmail. Please try again."
+        setError(specificError)
+        setLoading(false)
+      } else {
+        checkGmailConnection()
+      }
     }
-  }, [searchParams, supabase])
+  }, [searchParams, supabase, isAuthenticated])
 
   // Show popup when page loads
   useEffect(() => {
@@ -86,21 +122,51 @@ export default function GmailIntegrationPage() {
       const videoTimer = setTimeout(() => {
         setVideoCompleted(true)
         setCanClose(true)
+        setShowGotItPopup(true)
       }, 3000) // 3 seconds for first play
       return () => clearTimeout(videoTimer)
     }
   }, [showPopup, countdown])
 
   const handleConnectGmail = async () => {
-    const isAndroid = /Android/i.test(navigator.userAgent) && window.location.protocol === 'capacitor:'
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && window.location.protocol === 'capacitor:'
+    // Use proper platform detection
+    if (isMobileApp()) {
+      // For mobile, the MobileOAuthHandler will handle this
+      return
+    }
 
-    let url = "/api/auth/google"
-    if (isAndroid) url += "?platform=android"
-    else if (isIOS) url += "?platform=ios"
+    // Web platform - get current user and redirect with userId
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
 
-    // opens OAuth in a Chrome Custom Tab / SFSafariViewController
-    await Browser.open({ url })
+      if (userError || !user) {
+        setError("You must be logged in to connect Gmail. Please complete the previous steps first.")
+        return
+      }
+
+      // Redirect with userId parameter for consistency
+      const url = `/api/auth/google?platform=web&userId=${user.id}`
+      window.location.href = url
+    } catch (error: any) {
+      console.error("Failed to get user for OAuth:", error)
+      setError("Failed to start Gmail connection. Please try again.")
+    }
+  }
+
+  const handleOAuthSuccess = (email: string) => {
+    console.log("OAuth successful for email:", email)
+    setIsConnected(true)
+    setLoading(false)
+  }
+
+  const handleOAuthError = (errorMessage: string) => {
+    console.error("OAuth error:", errorMessage)
+    setError(errorMessage)
+    setLoading(false)
   }
 
   const handleContinue = () => {
@@ -108,16 +174,18 @@ export default function GmailIntegrationPage() {
   }
 
   const handleClosePopup = () => {
-    if (canClose) {
-      setShowPopup(false)
-    }
+    setShowPopup(false)
+    setShowGotItPopup(false)
   }
 
-  if (loading) {
+  if (loading || !isAuthenticated) {
     return (
       <Card className="w-full">
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
+          <span className="ml-2 text-sm text-gray-600">
+            {!isAuthenticated ? "Checking authentication..." : "Loading..."}
+          </span>
         </CardContent>
       </Card>
     )
@@ -187,26 +255,20 @@ export default function GmailIntegrationPage() {
                 </div>
               </div>
 
-              <Button
-                onClick={handleConnectGmail}
-                className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
-              >
-                <Mail className="mr-2 h-4 w-4" />
-                Connect Gmail Account
-              </Button>
+              {/* Use MobileOAuthHandler for mobile, regular button for web */}
+              {isMobileApp() ? (
+                <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
+              ) : (
+                <Button
+                  onClick={handleConnectGmail}
+                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  Connect Gmail Account
+                </Button>
+              )}
             </div>
           )}
-
-          <div className="flex items-center justify-center space-x-4 text-xs text-muted-foreground">
-            <div className="flex items-center space-x-1">
-              <Shield className="h-3 w-3" />
-              <span>Bank-level Security</span>
-            </div>
-            <div className="flex items-center space-x-1">
-              <Mail className="h-3 w-3" />
-              <span>Read-only Access</span>
-            </div>
-          </div>
 
           <OnboardingStepper currentStep={3} totalSteps={4} />
 
@@ -222,41 +284,38 @@ export default function GmailIntegrationPage() {
       {showPopup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="relative w-full max-w-sm mx-auto max-h-[80vh] flex flex-col">
-            {/* Floating title and close button */}
+            {/* Floating title */}
             <div className="flex-shrink-0 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
-              <div className="flex items-center justify-between">
-                <h3 className="text-white text-sm font-semibold">
+              <div className="flex items-center justify-center">
+                <h3 className="text-white text-base font-bold text-center">
                   Please check these boxes for Gmail Connection
                 </h3>
-                <button
-                  onClick={handleClosePopup}
-                  disabled={!canClose}
-                  className={`flex items-center justify-center w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm ${
-                    canClose 
-                      ? 'hover:bg-white/30 cursor-pointer' 
-                      : 'cursor-not-allowed opacity-50'
-                  }`}
-                >
-                  {countdown > 0 ? (
-                    <span className="text-sm font-bold text-white">{countdown}</span>
-                  ) : canClose ? (
-                    <X className="h-4 w-4 text-white" />
-                  ) : (
-                    <span className="text-xs text-white/70">Wait</span>
-                  )}
-                </button>
               </div>
             </div>
-            
+
             {/* Video container */}
             <div className="flex-1 rounded-b-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl min-h-0">
               <img
                 src="/gmail-permission-guide.gif"
                 alt="Gmail Permission Guide"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-bottom"
               />
             </div>
           </div>
+
+          {/* "Got it!" popup that appears after 6 seconds */}
+          {showGotItPopup && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-xl border">
+                <Button
+                  onClick={handleClosePopup}
+                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white rounded-lg px-8 py-3"
+                >
+                  Got it!
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </>

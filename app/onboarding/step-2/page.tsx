@@ -69,7 +69,7 @@ export default function EmailOTPPage() {
   const [mobileNumber, setMobileNumber] = useState("")
 
   const handleSendOTP = async () => {
-    if (!email || !fullName) {
+    if (!email || !fullName || !mobileNumber) {
       setError("Please fill in all fields")
       return
     }
@@ -81,8 +81,7 @@ export default function EmailOTPPage() {
       return
     }
 
-    // Validate mobile number format if provided (optional field)
-    if (mobileNumber && !/^\d{10}$/.test(mobileNumber)) {
+    if (!/^\d{10}$/.test(mobileNumber)) {
       setError("Please enter a valid 10-digit mobile number")
       return
     }
@@ -93,6 +92,30 @@ export default function EmailOTPPage() {
     try {
       const supabase = createClient()
 
+      const { data: existingUser, error: checkError } = await supabase
+        .from("user_profiles")
+        .select("email")
+        .eq("email", email)
+        .single()
+
+      if (checkError && checkError.code !== "PGRST116") {
+        // PGRST116 is "not found" error, which is what we want for new users
+        console.error("Error checking existing user:", checkError)
+        setError("Failed to validate email. Please try again.")
+        setLoading(false)
+        return
+      }
+
+      if (existingUser) {
+        // User already exists, redirect to login
+        setError("Email already exists. Redirecting to login...")
+        setTimeout(() => {
+          router.push("/login")
+        }, 2000)
+        setLoading(false)
+        return
+      }
+
       console.log("Attempting to send OTP to:", email)
 
       const { data, error } = await supabase.auth.signInWithOtp({
@@ -100,11 +123,9 @@ export default function EmailOTPPage() {
         options: {
           shouldCreateUser: true,
           emailRedirectTo: undefined, // Ensure no redirect URL conflicts
-          data: mobileNumber
-            ? {
-                phone: `+91${mobileNumber}`,
-              }
-            : undefined,
+          data: {
+            phone: `+91${mobileNumber}`,
+          },
         },
       })
 
@@ -155,7 +176,7 @@ export default function EmailOTPPage() {
       }
 
       // Save user profile
-      const profileResult = await saveUserProfile(fullName, mobileNumber ? `+91${mobileNumber}` : null)
+      const profileResult = await saveUserProfile(fullName, mobileNumber ? `+91${mobileNumber}` : null, email)
       if (!profileResult.success) {
         console.error("Failed to save profile:", profileResult.error)
       }
@@ -235,10 +256,10 @@ export default function EmailOTPPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="mobileNumber">Mobile Number (Optional)</Label>
+              <Label htmlFor="mobileNumber">Mobile Number</Label>
               <div className="relative">
                 <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                <div className="absolute left-10 top-3 text-sm text-muted-foreground">+91</div>
+                <div className="absolute left-9 top-2.5 text-sm text-muted-foreground">+91</div>
                 <Input
                   id="mobileNumber"
                   type="tel"

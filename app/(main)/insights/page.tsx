@@ -8,7 +8,18 @@ import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { createClient } from "@/lib/supabase/client"
-import { PieChart, TrendingUp, TrendingDown, ChevronDown, Loader2, ArrowDownCircle, ArrowUpCircle, Bot, CreditCard, Building2 } from 'lucide-react'
+import {
+  PieChart,
+  TrendingUp,
+  TrendingDown,
+  ChevronDown,
+  Loader2,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Bot,
+  CreditCard,
+  Building2,
+} from "lucide-react"
 import { toast } from "sonner"
 
 // Valid category values from the database - EXACT MATCH
@@ -30,6 +41,8 @@ const VALID_CATEGORIES = [
   "Transfer",
   "Pets",
   "Supplies",
+  "Credit Repayment",
+  "Cash Withdrawal",
   "Others",
 ] as const
 
@@ -51,6 +64,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   Transfer: "#f59e0b",
   Pets: "#84cc16",
   Supplies: "#06b6d4",
+  "Credit Repayment": "#6b21a8",
+  "Cash Withdrawal": "#92400e",
   Others: "#78716c",
 }
 
@@ -81,6 +96,12 @@ interface ChatMessage {
   sender: "user" | "ai"
 }
 
+interface PaginationState {
+  hasMore: boolean
+  isLoading: boolean
+  offset: number
+}
+
 export default function InsightsPage() {
   const currentDate = new Date()
   const currentMonthFormatted = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`
@@ -102,14 +123,14 @@ export default function InsightsPage() {
   const [creditCardSpent, setCreditCardSpent] = useState(0)
   const [bankAccountSpent, setBankAccountSpent] = useState(0)
 
-  const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([
-    {
-      id: "initial-insights",
-      text: "Insights AI here. What would you like to analyze about your spending patterns?",
-      sender: "ai",
-    },
-  ])
+  const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([])
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
+
+  const [pagination, setPagination] = useState<PaginationState>({
+    hasMore: true,
+    isLoading: false,
+    offset: 0,
+  })
 
   const supabase = createClient()
 
@@ -134,27 +155,49 @@ export default function InsightsPage() {
     return chatHistory
   }
 
-  const fetchInsightsChatHistory = async (currentUserId: string) => {
+  const fetchInsightsChatHistory = async (currentUserId: string, isLoadMore = false) => {
+    if (pagination.isLoading) return
+
+    setPagination((prev) => ({ ...prev, isLoading: true }))
+
+    const limit = isLoadMore ? 10 : 5 // Load 5 initially, 10 for load more
     const { data, error } = await supabase
       .from("user_message_pairs")
       .select("message_pair, created_at")
       .eq("user_id", currentUserId)
       .eq("agent", "InsightsAgent")
       .order("created_at", { ascending: false })
-      .limit(20)
+      .range(pagination.offset, pagination.offset + limit - 1)
 
     if (error) {
       console.error("Error fetching insights chat history:", error)
+      setPagination((prev) => ({ ...prev, isLoading: false }))
       return
     }
 
-    const formattedMessages = formatChatHistory(data, {
+    const hasMore = data.length === limit
+    const initialMessage = {
       id: "initial-insights",
       text: "Insights AI here. What would you like to analyze about your spending patterns?",
-      sender: "ai",
-    })
+      sender: "ai" as const,
+    }
 
-    setInsightsMessages(formattedMessages)
+    const newMessages = formatChatHistory(data, initialMessage)
+
+    if (isLoadMore) {
+      // Prepend new messages (excluding initial message for load more)
+      const messagesToAdd = newMessages.slice(1) // Remove initial message
+      setInsightsMessages((prev) => [...messagesToAdd, ...prev])
+    } else {
+      // Initial load
+      setInsightsMessages(newMessages)
+    }
+
+    setPagination((prev) => ({
+      hasMore,
+      isLoading: false,
+      offset: prev.offset + data.length,
+    }))
   }
 
   const fetchInsightsData = useCallback(
@@ -226,9 +269,7 @@ export default function InsightsPage() {
       setTotalSpent(total)
 
       // Calculate credit card and bank account spending
-      const creditCardLast4Numbers = (bankAccounts || [])
-        .map(account => account.credit_card_last4)
-        .filter(Boolean)
+      const creditCardLast4Numbers = (bankAccounts || []).map((account) => account.credit_card_last4).filter(Boolean)
 
       let creditCardTotal = 0
       let bankAccountTotal = 0
@@ -296,6 +337,11 @@ export default function InsightsPage() {
     },
     [selectedMonth, supabase],
   )
+
+  const loadMoreMessages = () => {
+    if (!userId || !pagination.hasMore || pagination.isLoading) return
+    fetchInsightsChatHistory(userId, true)
+  }
 
   useEffect(() => {
     const setupPage = async () => {
@@ -432,8 +478,8 @@ export default function InsightsPage() {
 
   return (
     <>
-      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <div className="container mx-auto p-1 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div>
             <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
             <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
@@ -447,10 +493,10 @@ export default function InsightsPage() {
           </div>
         ) : (
           <>
-            <div className="space-y-6 overflow-y-auto flex-grow mb-4 pr-2">
-              <div className="grid grid-cols-2 gap-3 mb-6">
+            <div className="space-y-3 overflow-y-auto flex-grow mb-4 pr-2">
+              <div className="grid grid-cols-2 gap-3 mb-3">
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <p className="text-lg font-bold amount-display text-red-500">
                       ₹{totalSpent.toLocaleString("en-IN")}
                     </p>
@@ -458,7 +504,7 @@ export default function InsightsPage() {
                   </CardContent>
                 </Card>
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <div className="flex items-center justify-center space-x-1">
                       {monthOverMonthChange ? (
                         <>
@@ -487,27 +533,27 @@ export default function InsightsPage() {
               </div>
 
               {/* Credit Card and Bank Account Spending Breakdown */}
-              <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="grid grid-cols-2 gap-3 mb-3">
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <div className="flex items-center justify-center mb-2">
                       <CreditCard className="h-4 w-4 text-blue-500 mr-1" />
                     </div>
                     <p className="text-lg font-bold amount-display text-blue-500">
                       ₹{creditCardSpent.toLocaleString("en-IN")}
                     </p>
-                    <p className="text-xs text-muted-foreground">Credit Cards</p>
+                    <p className="text-xs text-muted-foreground">Spent via Credit Cards</p>
                   </CardContent>
                 </Card>
                 <Card className="cred-card">
-                  <CardContent className="p-3 text-center">
+                  <CardContent className="p-2 text-center">
                     <div className="flex items-center justify-center mb-2">
                       <Building2 className="h-4 w-4 text-green-500 mr-1" />
                     </div>
                     <p className="text-lg font-bold amount-display text-green-500">
                       ₹{bankAccountSpent.toLocaleString("en-IN")}
                     </p>
-                    <p className="text-xs text-muted-foreground">Bank Accounts</p>
+                    <p className="text-xs text-muted-foreground">Spent from Bank Accounts</p>
                   </CardContent>
                 </Card>
               </div>
@@ -552,20 +598,20 @@ export default function InsightsPage() {
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
                   <Button
-                    variant="link"
-                    size="sm"
-                    className="text-money-green-500"
+                    variant="default"
+                    size="default"
+                    className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
                     onClick={() => setIsPopupOpen(true)}
                   >
                     View all
                   </Button>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-2">
                   {recentExpenses.length > 0 ? (
                     recentExpenses.map((expense) => (
                       <div
                         key={expense.id}
-                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                        className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                       >
                         <div className="flex items-center space-x-3">
                           <div className="p-2 bg-background rounded-lg shadow-sm">
@@ -606,9 +652,10 @@ export default function InsightsPage() {
                   InsightsPal
                 </span>
                 <Button
+                  variant="ghost"
                   size="icon"
-                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
                   onClick={() => setIsChatOpen(true)}
+                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
                 >
                   <Bot className="h-7 w-7 text-white" />
                   <span className="sr-only">Open Insights AI</span>
@@ -631,6 +678,9 @@ export default function InsightsPage() {
                     onSendMessage={handleInsightsChatSubmit}
                     isLoading={isInsightsLoading}
                     placeholder="Ask about your spending habits..."
+                    onLoadMore={loadMoreMessages}
+                    hasMore={pagination.hasMore}
+                    isLoadingMore={pagination.isLoading}
                   />
                 </div>
               </div>

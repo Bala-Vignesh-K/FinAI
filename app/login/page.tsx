@@ -101,7 +101,15 @@ export default function LoginPage() {
 
       if (error) {
         console.error("Supabase OTP error:", error)
-        setError(`Failed to send verification code: ${error.message}`)
+        if (
+          error.message.toLowerCase().includes("signups not allowed") ||
+          error.message.toLowerCase().includes("signup") ||
+          error.message.toLowerCase().includes("not allowed")
+        ) {
+          setError("Email address not registered. Please sign up first.")
+        } else {
+          setError(`Failed to send verification code: ${error.message}`)
+        }
       } else {
         setOtpSent(true)
       }

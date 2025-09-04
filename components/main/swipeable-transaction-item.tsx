@@ -25,6 +25,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   Transfer: "#f59e0b",
   Pets: "#84cc16",
   Supplies: "#06b6d4",
+  "Credit Repayment": "#6b21a8",
+  "Cash Withdrawal": "#92400e",
   Others: "#78716c",
 }
 

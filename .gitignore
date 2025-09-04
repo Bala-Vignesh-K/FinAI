@@ -25,3 +25,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Capacitor platform folders and files (not needed for Vercel web deployment)
+/android/
+/ios/
+capacitor.config.ts
+capacitor.config.json
+
+# SSL certificates
+*.pem
+*.key
+
+# macOS
+.DS_Store

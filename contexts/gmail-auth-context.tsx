@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
+import { getOAuthPlatform } from "@/lib/platform-config"
 
 interface GmailAuthContextType {
   isTokenInvalid: boolean
@@ -48,8 +49,17 @@ export const GmailAuthProvider = ({ children }: { children: ReactNode }) => {
   }, [supabase])
 
   const reconnectGmail = () => {
-    // On successful reconnection, Google redirects back, and we can re-check the status.
-    window.location.href = "/api/auth/google"
+    // Get current user and redirect to OAuth with userId
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user }, error }) => {
+      if (error || !user) {
+        console.error('Failed to get user for OAuth:', error)
+        return
+      }
+      
+      // Redirect to OAuth with userId parameter
+      window.location.href = `/api/auth/google?platform=web&userId=${user.id}`
+    })
   }
 
   return (

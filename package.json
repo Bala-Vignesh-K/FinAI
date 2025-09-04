@@ -9,6 +9,8 @@
     "start": "next start"
   },
   "dependencies": {
+    "@capacitor/app": "latest",
+    "@capacitor/app-launcher": "^7.0.2",
     "@capacitor/browser": "latest",
     "@capacitor/core": "latest",
     "@emotion/is-prop-valid": "latest",
@@ -50,6 +52,7 @@
     "clsx": "^2.1.1",
     "cmdk": "latest",
     "date-fns": "4.1.0",
+    "crypto": "latest",
     "embla-carousel-react": "latest",
     "framer-motion": "latest",
     "input-otp": "latest",
@@ -72,6 +75,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@capacitor/ios": "^7.4.3",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -4,19 +4,26 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams
     const platform = params.get("platform") // "android", "ios", or null
-    const isMobileFlow = platform === "android" || platform === "ios"
+    const userId = params.get("userId") // User ID from mobile app
+    const customRedirectUri = params.get("redirect_uri") // Custom redirect URI for dashboard flow
+    const state = params.get("state") // Pre-constructed state parameter
 
-    // 1) Choose redirect URI
-    const redirectUri = isMobileFlow
-      ? "com.unmay.moneypal://oauth"
-      : `${request.nextUrl.origin}/api/auth/google/callback`
+    let detectedPlatform = platform
+    if (!detectedPlatform) {
+      const userAgent = request.headers.get("user-agent") || ""
+      if (userAgent.includes("Android")) {
+        detectedPlatform = "android"
+      } else if (userAgent.includes("iPhone") || userAgent.includes("iPad")) {
+        detectedPlatform = "ios"
+      } else {
+        detectedPlatform = "web"
+      }
+    }
 
-    // 2) Choose client ID
-    const clientId = isMobileFlow
-      ? platform === "android"
-        ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_ANDROID
-        : process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID_IOS
-      : process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+    const redirectUri = `${request.nextUrl.origin}/api/auth/google/callback`
+
+    // 2) Use single Google client ID
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
 
     if (!clientId) {
       return NextResponse.json({ error: "Google OAuth is not configured" }, { status: 500 })
@@ -26,6 +33,7 @@ export async function GET(request: NextRequest) {
     const scope = [
       "https://www.googleapis.com/auth/gmail.readonly",
       "https://www.googleapis.com/auth/userinfo.email",
+      "openid",
     ].join(" ")
 
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth")
@@ -36,6 +44,17 @@ export async function GET(request: NextRequest) {
     url.searchParams.set("access_type", "offline")
     url.searchParams.set("prompt", "consent")
     url.searchParams.set("include_granted_scopes", "true")
+
+    const finalState =
+      state ||
+      `platform=${detectedPlatform}&timestamp=${Date.now()}${userId ? `&userId=${userId}` : ""}${customRedirectUri ? `&customRedirectUri=${encodeURIComponent(customRedirectUri)}` : ""}`
+    url.searchParams.set("state", finalState)
+
+    console.log(`Google OAuth redirect for platform: ${detectedPlatform}`)
+    console.log(`Redirect URI: ${redirectUri}`)
+    if (userId) {
+      console.log(`User ID included in state: ${userId}`)
+    }
 
     return NextResponse.redirect(url.toString())
   } catch (error) {

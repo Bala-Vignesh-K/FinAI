@@ -183,6 +183,36 @@ export default function PrivacyPolicyPage() {
               usage, and technical data such as device information and IP address.
             </p>
 
+            <h3 className="text-xl font-semibold mb-3">Information We Collect</h3>
+            <p className="mb-3">
+              In addition to the details mentioned above, MoneyPal may collect the following categories of personal
+              information:
+            </p>
+            <ul className="list-disc pl-6 mb-4">
+              <li>
+                <strong>Identity Information:</strong> Name, email address, phone number, and account identifiers for
+                login and verification purposes.
+              </li>
+              <li>
+                <strong>Financial Data:</strong> Transaction details, merchant names, amounts, and other payment-related
+                data extracted from user-provided sources (such as Gmail access or uploaded documents).
+              </li>
+              <li>
+                <strong>Device and Technical Data:</strong> IP address, device type, operating system, and app usage
+                statistics to maintain and improve our services.
+              </li>
+              <li>
+                <strong>Location Data:</strong> If you enable location services, we may collect location coordinates for
+                fraud detection and personalized insights.
+              </li>
+            </ul>
+
+            <h4 className="text-lg font-semibold mb-3">Purpose of Collection:</h4>
+            <p className="mb-6">
+              We collect and process this information to provide you with financial tracking, insights, budgeting tools,
+              fraud detection, and customer support, and to comply with applicable laws and regulations.
+            </p>
+
             <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
               3. How We Use Your Information
             </h2>
@@ -249,6 +279,21 @@ export default function PrivacyPolicyPage() {
               </li>
             </ul>
 
+            <h3 className="text-xl font-semibold mb-3">Your Rights Under Applicable Indian Law</h3>
+            <p className="mb-3">
+              As per the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal
+              Data or Information) Rules, 2011, and the Digital Personal Data Protection Act, 2023, you have the right
+              to:
+            </p>
+            <ul className="list-disc pl-6 mb-4">
+              <li>Access the personal data we hold about you.</li>
+              <li>Request correction of any inaccurate or incomplete information.</li>
+              <li>Request erasure of your personal data where applicable.</li>
+              <li>Withdraw consent for processing your personal data at any time (this may limit some features).</li>
+              <li>Lodge a complaint with our Grievance Officer regarding any concerns with our data practices.</li>
+            </ul>
+            <p className="mb-6">To exercise these rights, please email us at contactbalavicky@gmail.com.</p>
+
             <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
               5. Data Security
             </h2>
@@ -276,6 +321,21 @@ export default function PrivacyPolicyPage() {
                 <strong>OAuth 2.0:</strong> We use industry-standard OAuth for email authentication
               </li>
             </ul>
+
+            <h3 className="text-xl font-semibold mb-3">Data Storage Location</h3>
+            <p className="mb-6">
+              All personal and financial data is stored securely on Supabase servers physically located in Mumbai,
+              India. We do not transfer your personal data outside India. This ensures compliance with Reserve Bank of
+              India (RBI) guidelines for fintechs handling financial data.
+            </p>
+
+            <h3 className="text-xl font-semibold mb-3">Security Measures</h3>
+            <p className="mb-6">
+              We implement industry-standard encryption, access controls, and monitoring tools to protect your data from
+              unauthorized access, alteration, or disclosure. All financial data is encrypted at rest and in transit.
+              Access to sensitive personal data is restricted to authorized personnel only and is subject to audit
+              logging.
+            </p>
 
             <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
               6. Team Access & Transparency
@@ -445,7 +505,26 @@ export default function PrivacyPolicyPage() {
             </ul>
 
             <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
-              16. Contact Us
+              16. Grievance Redressal
+            </h2>
+            <p className="mb-3">
+              In compliance with Indian IT Act SPDI Rules and DPDP Act requirements, we have appointed a Grievance
+              Officer to address any complaints or concerns you may have regarding the processing of your personal data.
+            </p>
+            <div className="bg-money-green-50 dark:bg-money-green-900/20 p-4 rounded-lg mb-6">
+              <p className="mb-2">
+                <strong>Grievance Officer:</strong> Bala Vignesh K
+              </p>
+              <p className="mb-2">
+                <strong>Email:</strong> bala.vignesh@unmay.in
+              </p>
+              <p>
+                <strong>Response Time:</strong> Within 15 business days from the date of receipt of your grievance.
+              </p>
+            </div>
+
+            <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
+              17. Contact Us
             </h2>
             <p className="mb-3">
               If you have any questions about this Privacy Policy or our data practices, please contact us:
@@ -455,7 +534,7 @@ export default function PrivacyPolicyPage() {
                 <strong>UnMay Global Private Limited - Privacy Team</strong>
               </p>
               <p className="mb-2">
-                <strong>Email:</strong> contactbalavicky@gmail.com
+                <strong>Email:</strong> bala.vignesh@unmay.in
               </p>
               <p className="mb-2">
                 <strong>Phone:</strong> +91 8973810362

@@ -1,11 +1,11 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft } from "lucide-react"
+import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft, RotateCcw } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -14,6 +14,8 @@ import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
 import { EditGoalDialog, type Goal as GoalType } from "@/components/main/edit-goal-dialog"
 import { toast } from "sonner"
 import { ViewGoalDialog } from "@/components/main/view-goal-dialog"
+import { useSearchParams, useRouter } from "next/navigation"
+import { GoalCelebration } from "@/components/main/goal-celebration"
 
 interface Goal extends GoalType {
   icon: React.ReactNode
@@ -27,13 +29,65 @@ interface ChatMessage {
   sender: "user" | "ai"
 }
 
+interface PaginationState {
+  hasMore: boolean
+  isLoading: boolean
+  offset: number
+}
+
 const initialMessage: ChatMessage = {
   id: "initial",
   text: "Hello! I'm your Goals AI. Tell me about a new financial goal you'd like to set up, or ask about your existing ones. For example: 'I want to save ₹50,000 for a vacation in 6 months' or 'Help me plan an emergency fund'.",
   sender: "ai",
 }
 
+const checkAndResetMonthlyGoals = async (supabase: any, currentUserId: string) => {
+  try {
+    const now = new Date()
+    const currentMonth = now.getMonth()
+    const currentYear = now.getFullYear()
+
+    // Get all recurring monthly goals
+    const { data: recurringGoals, error } = await supabase
+      .from("goals")
+      .select("*")
+      .eq("user_id", currentUserId)
+      .eq("recurring", true)
+      .eq("recurrence_interval", "monthly")
+
+    if (error) {
+      console.error("Error fetching recurring goals:", error)
+      return
+    }
+
+    if (!recurringGoals || recurringGoals.length === 0) return
+
+    // Check each goal to see if it needs to be reset
+    for (const goal of recurringGoals) {
+      const goalDate = new Date(goal.updated_at || goal.created_at)
+      const goalMonth = goalDate.getMonth()
+      const goalYear = goalDate.getFullYear()
+
+      // If the goal was last updated in a previous month, reset it
+      if (goalYear < currentYear || (goalYear === currentYear && goalMonth < currentMonth)) {
+        await supabase
+          .from("goals")
+          .update({
+            current_amount: 0,
+            progress: 0,
+            updated_at: now.toISOString(),
+          })
+          .eq("id", goal.id)
+      }
+    }
+  } catch (error) {
+    console.error("Error in checkAndResetMonthlyGoals:", error)
+  }
+}
+
 export default function GoalsPage() {
+  const supabase = useMemo(() => createClient(), [])
+
   const [goals, setGoals] = useState<Goal[]>([])
   const [messages, setMessages] = useState<ChatMessage[]>([initialMessage])
   const [isChatLoading, setIsChatLoading] = useState(false)
@@ -43,11 +97,123 @@ export default function GoalsPage() {
   const [editingGoal, setEditingGoal] = useState<GoalType | null>(null)
   const [viewingGoal, setViewingGoal] = useState<GoalType | null>(null)
   const [swipeResetFunctions, setSwipeResetFunctions] = useState<{ [key: string]: () => void }>({})
-  const supabase = createClient()
+  const [celebratingGoal, setCelebratingGoal] = useState<string | null>(null)
+  const [completedGoals, setCompletedGoals] = useState<Set<string>>(new Set())
+  const [pagination, setPagination] = useState<PaginationState>({
+    hasMore: true,
+    isLoading: false,
+    offset: 0,
+  })
+
+  const searchParams = useSearchParams()
+  const router = useRouter()
+
+  const lastMessageRef = useRef<string>("")
+  const inFlightRef = useRef<boolean>(false)
+
+  const newId = () => {
+    try {
+      return crypto.randomUUID()
+    } catch {
+      return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    }
+  }
+
+  const safeSend = async (message: string, endpoint = "goal-chat") => {
+    if (!userId || !message.trim()) return
+
+    // Prevent identical messages within 3 seconds
+    const messageKey = `goals:${endpoint}:${userId}:${message}`
+    const lastSent = sessionStorage.getItem(messageKey)
+    const now = Date.now()
+    if (lastSent && now - Number.parseInt(lastSent) < 3000) {
+      console.log("[v0] Blocked duplicate message within 3s")
+      return
+    }
+
+    // Prevent concurrent sends
+    if (inFlightRef.current) {
+      console.log("[v0] Blocked concurrent send")
+      return
+    }
+
+    // Check for identical consecutive messages
+    if (lastMessageRef.current === message) {
+      console.log("[v0] Blocked identical consecutive message")
+      return
+    }
+
+    inFlightRef.current = true
+    lastMessageRef.current = message
+    sessionStorage.setItem(messageKey, now.toString())
+
+    setIsChatLoading(true)
+    setConnectionError(false)
+
+    // Add user message to UI
+    const userMsg: ChatMessage = { id: newId(), text: message, sender: "user" }
+    setMessages((prev) => [...prev, userMsg])
+
+    try {
+      const idempotencyKey = `goals:${endpoint}:${userId}:${message}`
+
+      const response = await fetch(`/api/${endpoint}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          user_id: userId,
+          message: message,
+          idempotency_key: idempotencyKey,
+        }),
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(`HTTP error! status: ${response.status}, body: ${errorText}`)
+      }
+
+      const data = await response.json()
+
+      if (data.error) {
+        throw new Error(data.error)
+      }
+
+      const aiMsg: ChatMessage = {
+        id: newId(),
+        text:
+          data.reply ||
+          "I received your message but couldn't generate a proper response. Could you try rephrasing your goal?",
+        sender: "ai",
+      }
+      setMessages((prev) => [...prev, aiMsg])
+
+      await fetchGoals(userId)
+    } catch (error) {
+      console.error("Error in goal chat:", error)
+      setConnectionError(true)
+
+      const errorMessage: ChatMessage = {
+        id: newId(),
+        text: "Sorry, I'm having trouble processing your request right now. Please try again in a moment.",
+        sender: "ai",
+      }
+      setMessages((prev) => [...prev, errorMessage])
+    } finally {
+      setIsChatLoading(false)
+      inFlightRef.current = false
+    }
+  }
+
+  const handleChatSubmit = (message: string) => safeSend(message, "goal-chat")
 
   const fetchGoals = useCallback(
     async (currentUserId: string) => {
       try {
+        await checkAndResetMonthlyGoals(supabase, currentUserId)
+
         const { data, error } = await supabase
           .from("goals")
           .select("*")
@@ -62,20 +228,39 @@ export default function GoalsPage() {
 
         const mappedGoals: Goal[] = data.map((goal, index) => {
           const { icon, card_type } = getGoalIconAndColor(goal.name, index)
+          const progress = goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0
+
+          if (progress >= 100 && !completedGoals.has(goal.id)) {
+            setCompletedGoals((prev) => new Set([...prev, goal.id]))
+            setCelebratingGoal(goal.name)
+          }
+
           return {
             ...goal,
-            progress: goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0,
+            progress,
             icon,
             card_type,
           }
         })
-        setGoals(mappedGoals)
+
+        const sortedGoals = mappedGoals.sort((a, b) => {
+          const aCompleted = a.progress >= 100
+          const bCompleted = b.progress >= 100
+
+          if (aCompleted && !bCompleted) return 1
+          if (!aCompleted && bCompleted) return -1
+
+          // If both have same completion status, sort by created_at (newest first)
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        })
+
+        setGoals(sortedGoals)
       } catch (error) {
         console.error("Error in fetchGoals:", error)
         toast.error("An unexpected error occurred while fetching goals.")
       }
     },
-    [supabase],
+    [supabase, completedGoals],
   )
 
   const handleDeleteGoal = async (goalId: string) => {
@@ -105,23 +290,31 @@ export default function GoalsPage() {
     }
   }
 
-  const fetchChatHistory = async (currentUserId: string) => {
+  const fetchChatHistory = async (currentUserId: string, isLoadMore = false) => {
+    if (pagination.isLoading) return
+
+    setPagination((prev) => ({ ...prev, isLoading: true }))
+
     try {
+      const limit = isLoadMore ? 10 : 5 // Load 5 initially, 10 for load more
       const { data, error } = await supabase
         .from("user_message_pairs")
         .select("message_pair, created_at")
         .eq("user_id", currentUserId)
-        .in("agent", ["GoalAdvisorAI", "Goal Tracker"]) // Check both possible agent names
+        .in("agent", ["GoalAdvisorAI", "Goal Tracker"])
         .order("created_at", { ascending: false })
-        .limit(20)
+        .range(pagination.offset, pagination.offset + limit - 1)
 
       if (error) {
         console.error("Error fetching chat history:", error)
+        setPagination((prev) => ({ ...prev, isLoading: false }))
         return
       }
 
+      const hasMore = data.length === limit
+
       if (data && data.length > 0) {
-        const chatHistory: ChatMessage[] = [initialMessage] // Start with the initial greeting
+        const newChatHistory: ChatMessage[] = []
 
         // Reverse to get chronological order (oldest first)
         data.reverse().forEach((record) => {
@@ -129,7 +322,7 @@ export default function GoalsPage() {
             const messagePair = record.message_pair as { user?: string; assistant?: string }
 
             if (messagePair.user) {
-              chatHistory.push({
+              newChatHistory.push({
                 id: `user-${record.created_at}`,
                 text: messagePair.user,
                 sender: "user",
@@ -137,7 +330,7 @@ export default function GoalsPage() {
             }
 
             if (messagePair.assistant) {
-              chatHistory.push({
+              newChatHistory.push({
                 id: `ai-${record.created_at}`,
                 text: messagePair.assistant,
                 sender: "ai",
@@ -146,11 +339,32 @@ export default function GoalsPage() {
           }
         })
 
-        setMessages(chatHistory)
+        if (isLoadMore) {
+          // Prepend new messages for load more
+          setMessages((prev) => [...newChatHistory, ...prev])
+        } else {
+          // Initial load - start with greeting then add history
+          setMessages([initialMessage, ...newChatHistory])
+        }
+      } else if (!isLoadMore) {
+        // No history, just show initial message
+        setMessages([initialMessage])
       }
+
+      setPagination((prev) => ({
+        hasMore,
+        isLoading: false,
+        offset: prev.offset + data.length,
+      }))
     } catch (error) {
       console.error("Error in fetchChatHistory:", error)
+      setPagination((prev) => ({ ...prev, isLoading: false }))
     }
+  }
+
+  const loadMoreMessages = () => {
+    if (!userId || !pagination.hasMore || pagination.isLoading) return
+    fetchChatHistory(userId, true)
   }
 
   useEffect(() => {
@@ -170,61 +384,6 @@ export default function GoalsPage() {
     }
     setupPage()
   }, [supabase, fetchGoals])
-
-  const handleChatSubmit = async (message: string) => {
-    if (!userId || isChatLoading) return
-
-    setIsChatLoading(true)
-    setConnectionError(false)
-
-    const userMessage: ChatMessage = { id: Date.now().toString(), text: message, sender: "user" }
-    setMessages((prev) => [...prev, userMessage])
-
-    try {
-      const response = await fetch("/api/goal-chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ user_id: userId, message: message }),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`HTTP error! status: ${response.status}, body: ${errorText}`)
-      }
-
-      const data = await response.json()
-
-      if (data.error) {
-        throw new Error(data.error)
-      }
-
-      const aiReply: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text:
-          data.reply ||
-          "I received your message but couldn't generate a proper response. Could you try rephrasing your goal?",
-        sender: "ai",
-      }
-      setMessages((prev) => [...prev, aiReply])
-
-      await fetchGoals(userId)
-    } catch (error) {
-      console.error("Error in goal chat:", error)
-      setConnectionError(true)
-
-      const errorMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text: "Sorry, I'm having trouble processing your request right now. Please try again in a moment.",
-        sender: "ai",
-      }
-      setMessages((prev) => [...prev, errorMessage])
-    } finally {
-      setIsChatLoading(false)
-    }
-  }
 
   const totalCurrent = goals.reduce((sum, goal) => sum + goal.current_amount, 0)
   const totalTarget = goals.reduce((sum, goal) => sum + goal.target_amount, 0)
@@ -254,6 +413,8 @@ export default function GoalsPage() {
 
   return (
     <>
+      {celebratingGoal && <GoalCelebration goalName={celebratingGoal} onComplete={() => setCelebratingGoal(null)} />}
+
       <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
         <div className="flex-grow overflow-y-auto mb-4">
           {/* Header */}
@@ -319,6 +480,16 @@ export default function GoalsPage() {
                             ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
                             {goal.target_amount.toLocaleString("en-IN")}
                           </p>
+                          <div className="flex items-center space-x-1 mt-1">
+                            {goal.recurring && goal.recurrence_interval === "monthly" ? (
+                              <>
+                                <RotateCcw className="h-3 w-3 text-white/60" />
+                                <span className="text-xs text-white/60">Monthly recurring</span>
+                              </>
+                            ) : (
+                              <span className="text-xs text-white/60">One-time goal</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
@@ -398,6 +569,9 @@ export default function GoalsPage() {
                 onSendMessage={handleChatSubmit}
                 isLoading={isChatLoading}
                 placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
+                onLoadMore={loadMoreMessages}
+                hasMore={pagination.hasMore}
+                isLoadingMore={pagination.isLoading}
               />
             </div>
           </div>

@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { CalendarIcon } from "lucide-react"
+import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 
 const VALID_CATEGORIES = [
@@ -30,6 +31,8 @@ const VALID_CATEGORIES = [
   "Transfer",
   "Pets",
   "Supplies",
+  "Credit Repayment",
+  "Cash Withdrawal",
   "Others",
 ]
 

@@ -6,11 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { User, Mail, Calendar, Shield, Trash2 } from "lucide-react"
+import { Switch } from "@/components/ui/switch"
+import { User, Mail, Calendar, Shield, Trash2, ArrowLeft, Settings } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
 import { DeleteAccountDialog } from "@/components/main/delete-account-dialog"
+import { ProfileGmailPopup } from "@/components/main/profile-gmail-popup"
 
 interface UserProfile {
   full_name: string | null
@@ -22,9 +24,66 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [roastMode, setRoastMode] = useState(true)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(false)
+  const [showGmailPopup, setShowGmailPopup] = useState(false)
+  const [gmailPopupSuccessState, setGmailPopupSuccessState] = useState(false)
+  const [isConnecting, setIsConnecting] = useState(false)
   const supabase = createClient()
 
   const router = useRouter()
+
+  const checkGmailIntegration = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("user_credentials")
+        .select("scope, access_token, refresh_token")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error || !data) {
+        setGmailIntegrationComplete(false)
+        return
+      }
+
+      // Check if all required scopes are present
+      const requiredScopes = [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "openid",
+      ]
+
+      const userScopes = data.scope ? data.scope.split(" ").filter((scope) => scope.trim() !== "") : []
+      const hasAllScopes = requiredScopes.every((scope) => userScopes.includes(scope))
+
+      // Check if tokens are valid
+      const hasValidTokens =
+        data.access_token && data.refresh_token && data.access_token.trim() !== "" && data.refresh_token.trim() !== ""
+
+      if (hasAllScopes && hasValidTokens) {
+        setGmailIntegrationComplete(true)
+      } else {
+        setGmailIntegrationComplete(false)
+      }
+    } catch (error) {
+      console.error("Error checking Gmail integration:", error)
+      setGmailIntegrationComplete(false)
+    }
+  }
+
+  const checkOAuthSuccess = () => {
+    const urlParams = new URLSearchParams(window.location.search)
+    if (urlParams.get("success") === "connected") {
+      setGmailIntegrationComplete(true)
+      setShowGmailPopup(true)
+      setGmailPopupSuccessState(true)
+
+      // Clean up URL parameter
+      const newUrl = window.location.pathname
+      window.history.replaceState({}, "", newUrl)
+    }
+  }
 
   const handleSignOut = async () => {
     try {
@@ -35,6 +94,99 @@ export default function ProfilePage() {
     }
   }
 
+  const handleConnectGmail = async () => {
+    try {
+      setIsConnecting(true)
+
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+
+      if (userError || !user) {
+        console.error("User not authenticated for OAuth")
+        setIsConnecting(false)
+        return
+      }
+
+      const currentUrl = window.location.origin + window.location.pathname + "?success=connected"
+      const state = new URLSearchParams({
+        platform: "web",
+        userId: user.id,
+        customRedirectUri: currentUrl,
+      }).toString()
+
+      const url = `/api/auth/google?state=${encodeURIComponent(state)}`
+      window.location.href = url
+    } catch (error) {
+      console.error("Error connecting Gmail:", error)
+      setIsConnecting(false)
+    }
+  }
+
+  const fetchUserPreferences = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("user_state")
+        .select("user_preferences")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error && error.code !== "PGRST116") {
+        console.error("Error fetching user preferences:", error)
+        return
+      }
+
+      if (!data || !data.user_preferences || Object.keys(data.user_preferences).length === 0) {
+        await updateUserPreferences(currentUserId, { roast_mode: true })
+        setRoastMode(true)
+      } else {
+        const roastModeValue = data.user_preferences.roast_mode !== undefined ? data.user_preferences.roast_mode : true
+        setRoastMode(roastModeValue)
+
+        if (data.user_preferences.roast_mode === undefined) {
+          await updateUserPreferences(currentUserId, { ...data.user_preferences, roast_mode: true })
+        }
+      }
+    } catch (error) {
+      console.error("Error in fetchUserPreferences:", error)
+      setRoastMode(true)
+    }
+  }
+
+  const updateUserPreferences = async (currentUserId: string, preferences: any) => {
+    try {
+      const { error } = await supabase.from("user_state").upsert(
+        {
+          user_id: currentUserId,
+          user_preferences: preferences,
+        },
+        {
+          onConflict: "user_id",
+        },
+      )
+
+      if (error) {
+        console.error("Error updating user preferences:", error)
+      }
+    } catch (error) {
+      console.error("Error in updateUserPreferences:", error)
+    }
+  }
+
+  const handleRoastModeToggle = async (checked: boolean) => {
+    if (!userId) return
+
+    setRoastMode(checked)
+
+    const { data } = await supabase.from("user_state").select("user_preferences").eq("user_id", userId).single()
+
+    const currentPreferences = data?.user_preferences || {}
+    const updatedPreferences = { ...currentPreferences, roast_mode: checked }
+
+    await updateUserPreferences(userId, updatedPreferences)
+  }
+
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -43,7 +195,8 @@ export default function ProfilePage() {
         } = await supabase.auth.getUser()
 
         if (user) {
-          // Get user profile data
+          setUserId(user.id)
+
           const { data: profileData } = await supabase
             .from("user_profiles")
             .select("full_name")
@@ -55,6 +208,16 @@ export default function ProfilePage() {
             email: user.email || null,
             created_at: user.created_at || null,
           })
+
+          await fetchUserPreferences(user.id)
+
+          checkOAuthSuccess()
+
+          // Only check Gmail integration if not returning from OAuth
+          const urlParams = new URLSearchParams(window.location.search)
+          if (urlParams.get("success") !== "connected") {
+            await checkGmailIntegration(user.id)
+          }
         }
       } catch (error) {
         console.error("Error fetching profile:", error)
@@ -102,7 +265,13 @@ export default function ProfilePage() {
   return (
     <div className="container mx-auto p-2 sm:p-4 max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Profile</h1>
+        <div className="flex items-center space-x-4">
+          <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard")} className="flex items-center">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+          <h1 className="text-3xl font-bold">Profile</h1>
+        </div>
         <div className="space-x-2 flex items-center">
           <ThemeToggle />
         </div>
@@ -183,12 +352,47 @@ export default function ProfilePage() {
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium">Gmail Integration</p>
-                <p className="text-sm text-muted-foreground">Connected for expense tracking</p>
+                <p className="text-sm text-muted-foreground">
+                  {gmailIntegrationComplete ? "Connected for expense tracking" : "Connect to enable expense tracking"}
+                </p>
               </div>
             </div>
-            <Badge variant="secondary" className="bg-green-100 text-green-800">
-              Connected
-            </Badge>
+            {gmailIntegrationComplete ? (
+              <Badge variant="secondary" className="bg-green-100 text-green-800">
+                Connected
+              </Badge>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleConnectGmail}
+                disabled={isConnecting}
+                className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+              >
+                <Mail className="h-4 w-4 mr-2" />
+                {isConnecting ? "Connecting..." : "Connect Gmail"}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* User Preferences */}
+      <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Settings className="h-5 w-5 mr-2" />
+            User Preferences
+          </CardTitle>
+          <CardDescription>Customize your MoneyPal experience</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Roast Mode</p>
+              <p className="text-sm text-muted-foreground">Enable sarcastic and humorous responses from MoneyPal</p>
+            </div>
+            <Switch checked={roastMode} onCheckedChange={handleRoastModeToggle} />
           </div>
         </CardContent>
       </Card>
@@ -225,6 +429,19 @@ export default function ProfilePage() {
         onOpenChange={setDeleteDialogOpen}
         userEmail={profile?.email || ""}
       />
+
+      {/* Profile Gmail Popup */}
+      {showGmailPopup && (
+        <ProfileGmailPopup
+          isOpen={showGmailPopup}
+          onClose={() => {
+            setShowGmailPopup(false)
+            setGmailPopupSuccessState(false)
+          }}
+          userId={userId}
+          initialSuccessState={gmailPopupSuccessState}
+        />
+      )}
     </div>
   )
 }

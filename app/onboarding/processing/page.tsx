@@ -42,7 +42,7 @@ export default function ProcessingPage() {
           <div className="space-y-2">
             <h3 className="font-semibold text-center">What's happening now?</h3>
             <p className="text-sm text-center text-muted-foreground">
-              Our AI is reading through your emails from the past 30 days to identify transactions, subscriptions, and
+              Our AI is reading through your emails from the last 30 days to identify transactions, subscriptions, and
               spending patterns.
             </p>
           </div>
@@ -64,7 +64,7 @@ export default function ProcessingPage() {
               <span className="font-semibold text-sm text-yellow-700 dark:text-yellow-300">Processing Time</span>
             </div>
             <p className="text-xs text-yellow-700 dark:text-yellow-300">
-              This process may take a couple of hours to complete. You can start using MoneyPal now, and we'll notify you
+              This process may take 1 - 2 mins to complete. You can start using MoneyPal now, and we'll notify you
               when your insights are ready!
             </p>
           </div>

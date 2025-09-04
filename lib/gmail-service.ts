@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client"
+import { decryptToken, encryptToken, isTokenEncrypted } from "@/lib/crypto"
 
 export interface GmailCredentials {
   access_token: string
@@ -27,8 +28,28 @@ export class GmailService {
       return null
     }
 
-    this.credentials = data
-    return data
+    try {
+      const decryptedCredentials = {
+        ...data,
+        access_token:
+          data.access_token === "INVALID_TOKEN_NEEDS_REAUTH"
+            ? data.access_token
+            : isTokenEncrypted(data.access_token)
+              ? decryptToken(data.access_token)
+              : data.access_token, // Handle legacy unencrypted tokens
+        refresh_token: data.refresh_token
+          ? isTokenEncrypted(data.refresh_token)
+            ? decryptToken(data.refresh_token)
+            : data.refresh_token // Handle legacy unencrypted tokens
+          : undefined,
+      }
+
+      this.credentials = decryptedCredentials
+      return decryptedCredentials
+    } catch (decryptError) {
+      console.error("Failed to decrypt credentials:", decryptError)
+      return null
+    }
   }
 
   async refreshToken(userId: string): Promise<boolean> {
@@ -77,16 +98,15 @@ export class GmailService {
       // Calculate new expiration time
       const expiresAt = new Date(Date.now() + (tokens.expires_in || 3600) * 1000)
 
-      // Update credentials in database
       const updateData: any = {
-        access_token: tokens.access_token,
+        access_token: encryptToken(tokens.access_token),
         expires_at: expiresAt.toISOString(),
         last_used: new Date().toISOString(),
       }
 
       // Google sometimes provides a new refresh token
       if (tokens.refresh_token) {
-        updateData.refresh_token = tokens.refresh_token
+        updateData.refresh_token = encryptToken(tokens.refresh_token)
       }
 
       const { error } = await this.supabase
@@ -100,7 +120,7 @@ export class GmailService {
         return false
       }
 
-      // Update local credentials
+      // Update local credentials with decrypted tokens
       this.credentials.access_token = tokens.access_token
       this.credentials.expires_at = expiresAt.toISOString()
       if (tokens.refresh_token) {

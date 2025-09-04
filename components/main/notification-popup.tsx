@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Bell, TrendingUp, Target, Lightbulb, ShoppingCart, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
+import { notificationService } from "@/lib/notifications"
 
 // This interface now matches the 'nudges' table structure
 interface Nudge {
@@ -65,6 +66,7 @@ export function NotificationPopup({
 }: NotificationPopupProps) {
   const [notifications, setNotifications] = useState<Nudge[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [hasRequestedPermission, setHasRequestedPermission] = useState(false)
   const supabase = createClient()
 
   const unreadCount = notifications.filter((n) => !n.is_read).length
@@ -89,15 +91,37 @@ export function NotificationPopup({
       console.error("Error fetching notifications:", error)
     } else if (data) {
       setNotifications(data)
+      if (!hasRequestedPermission) {
+        const unreadNudges = data.filter((n) => !n.is_read)
+        unreadNudges.slice(0, 3).forEach((nudge) => {
+          setTimeout(() => {
+            notificationService.showNudgeNotification(nudge)
+          }, 1000) // Delay to avoid overwhelming user
+        })
+      }
     }
     setIsLoading(false)
-  }, [supabase])
+  }, [supabase, hasRequestedPermission])
+
+  useEffect(() => {
+    if (isOpen && !hasRequestedPermission) {
+      const requestPermission = async () => {
+        console.log("[v0] Requesting notification permission")
+        const granted = await notificationService.requestPermission()
+        if (granted) {
+          console.log("[v0] Notification permission granted")
+        }
+        setHasRequestedPermission(true)
+      }
+      requestPermission()
+    }
+  }, [isOpen, hasRequestedPermission])
 
   useEffect(() => {
     if (isOpen) {
       fetchNotifications()
     }
-  }, [isOpen, fetchNotifications])
+  }, [isOpen])
 
   const markAsRead = async (id: string) => {
     // Optimistically update UI

@@ -43,23 +43,6 @@ export async function POST(request: NextRequest) {
 
       const data = await response.json()
 
-      // Store the message pair in the database
-      const supabase = createClient()
-      const messagePair = {
-        user: message,
-        assistant: data.reply,
-      }
-
-      const { error: insertError } = await supabase.from("user_message_pairs").insert({
-        user_id: user_id,
-        message_pair: messagePair,
-        agent: "GoalAdvisorAI",
-      })
-
-      if (insertError) {
-        console.error("Error storing message pair:", insertError)
-      }
-
       return NextResponse.json({ reply: data.reply })
     } catch (error: any) {
       clearTimeout(timeoutId)

@@ -7,6 +7,8 @@ import { Toaster } from "@/components/ui/sonner"
 import { GmailAuthProvider } from "@/contexts/gmail-auth-context"
 import { Analytics } from "@vercel/analytics/react"
 import { Suspense } from "react"
+import { DeepLinkInitializer } from "@/components/deep-link-initializer"
+import { SessionBootstrap } from "@/components/session-bootstrap"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -25,11 +27,14 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <base target="_self" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </head>
-      <body className={inter.className}>
+      <body className={`safe-page ${inter.className}`}>
         <Suspense fallback={null}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <GmailAuthProvider>
+              <DeepLinkInitializer />
+              <SessionBootstrap />
               {children}
               <Toaster />
             </GmailAuthProvider>

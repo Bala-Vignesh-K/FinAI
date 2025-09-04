@@ -8,9 +8,26 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 const VALID_CATEGORIES = [
-  "Food & Dining", "Groceries", "Shopping", "Transport", "Entertainment", "Utilities",
-  "Health & Medical", "Education", "Kids & Baby", "Subscriptions", "Bills & Dues",
-  "Investments", "Gifts & Donations", "Income", "Transfer", "Pets", "Supplies", "Others"
+  "Food & Dining",
+  "Groceries",
+  "Shopping",
+  "Transport",
+  "Entertainment",
+  "Utilities",
+  "Health & Medical",
+  "Education",
+  "Kids & Baby",
+  "Subscriptions",
+  "Bills & Dues",
+  "Investments",
+  "Gifts & Donations",
+  "Income",
+  "Transfer",
+  "Pets",
+  "Supplies",
+  "Credit Repayment",
+  "Cash Withdrawal",
+  "Others",
 ]
 
 interface EditTransactionDialogProps {
@@ -74,7 +91,7 @@ export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: 
               placeholder="e.g., Grocery shopping at Walmart"
             />
           </div>
-          
+
           <div className="grid gap-2">
             <Label htmlFor="edit-spend-category">Category</Label>
             <Select value={spendCategory} onValueChange={setSpendCategory}>
