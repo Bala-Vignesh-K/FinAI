@@ -158,8 +158,8 @@ export function AllTransactionsPopup({
         <SheetContent side="bottom" className="h-[85vh] flex flex-col p-3 sm:p-6">
           <SheetHeader className="pb-2">
             <SheetTitle className="text-lg">All Transactions for {month}</SheetTitle>
-            <SheetDescription className="text-sm">
-              A complete list of your activity. Swipe left on an item to edit or delete.
+            <SheetDescription className="text-sm swipe-text-sweep">
+              Swipe left on an item to edit or delete.
             </SheetDescription>
             {initialCategory && (
               <div className="mt-1 text-sm font-medium">
