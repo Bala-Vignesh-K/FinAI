@@ -131,6 +131,7 @@
   transition: all 0.3s ease;
 }
 
+/* Enhanced glossy overlay effect with multiple light sources for premium look */
 .financial-card::before {
   content: "";
   position: absolute;
@@ -138,8 +139,27 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
   pointer-events: none;
+  z-index: 1;
+}
+
+/* Additional lighting effect for top edge highlight */
+.financial-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.6) 50%, transparent 100%);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .financial-card:hover {
@@ -147,65 +167,84 @@
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4);
 }
 
+/* Enhanced financial card variants with better gradients and lighting */
 .financial-card-blue {
-  background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+  background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #60a5fa 100%);
+  box-shadow: 0 8px 32px rgba(30, 58, 138, 0.4);
 }
 
 .financial-card-green {
-  background: linear-gradient(135deg, #166534 0%, #22c55e 100%);
+  background: linear-gradient(135deg, #166534 0%, #22c55e 50%, #4ade80 100%);
+  box-shadow: 0 8px 32px rgba(22, 101, 52, 0.4);
 }
 
 .financial-card-orange {
-  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 50%, #fb923c 100%);
+  box-shadow: 0 8px 32px rgba(234, 88, 12, 0.4);
 }
 
 .financial-card-purple {
-  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #c084fc 100%);
+  box-shadow: 0 8px 32px rgba(124, 58, 237, 0.4);
 }
 
 /* Light theme specific styling for financial cards */
 .light .financial-card-blue {
-  background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #60a5fa 50%, #93c5fd 100%);
   box-shadow: 0 8px 32px rgba(37, 99, 235, 0.3);
 }
 
 .light .financial-card-green {
-  background: linear-gradient(135deg, #16a34a 0%, #4ade80 100%);
+  background: linear-gradient(135deg, #16a34a 0%, #4ade80 50%, #86efac 100%);
   box-shadow: 0 8px 32px rgba(22, 163, 74, 0.3);
 }
 
 .light .financial-card-orange {
-  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 50%, #fdba74 100%);
   box-shadow: 0 8px 32px rgba(249, 115, 22, 0.3);
 }
 
 .light .financial-card-purple {
-  background: linear-gradient(135deg, #8b5cf6 0%, #c084fc 100%);
+  background: linear-gradient(135deg, #8b5cf6 0%, #c084fc 50%, #ddd6fe 100%);
   box-shadow: 0 8px 32px rgba(139, 92, 246, 0.3);
 }
 
-/* Dark theme specific styling for financial cards */
-.dark .financial-card {
-  background: linear-gradient(135deg, hsl(0 0% 6%) 0%, hsl(0 0% 8%) 100%);
-  border: 1px solid hsl(0 0% 15%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+/* Enhanced hover effects for financial cards with better lighting */
+.light .financial-card:hover {
+  transform: translateY(-4px);
 }
 
-/* Pill-shaped elements */
-.cred-pill {
-  border-radius: 9999px;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition: all 0.2s ease;
+.light .financial-card-blue:hover {
+  box-shadow: 0 12px 48px rgba(37, 99, 235, 0.4);
 }
 
-/* Status indicators */
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
+.light .financial-card-green:hover {
+  box-shadow: 0 12px 48px rgba(22, 163, 74, 0.4);
+}
+
+.light .financial-card-orange:hover {
+  box-shadow: 0 12px 48px rgba(249, 115, 22, 0.4);
+}
+
+.light .financial-card-purple:hover {
+  box-shadow: 0 12px 48px rgba(139, 92, 246, 0.4);
+}
+
+/* Added dark theme hover effects for colorful financial cards */
+.dark .financial-card-blue:hover {
+  box-shadow: 0 16px 64px rgba(30, 58, 138, 0.5);
+}
+
+.dark .financial-card-green:hover {
+  box-shadow: 0 16px 64px rgba(22, 101, 52, 0.5);
+}
+
+.dark .financial-card-orange:hover {
+  box-shadow: 0 16px 64px rgba(234, 88, 12, 0.5);
+}
+
+.dark .financial-card-purple:hover {
+  box-shadow: 0 16px 64px rgba(124, 58, 237, 0.5);
 }
 
 /* Glassmorphism effect for both themes */
