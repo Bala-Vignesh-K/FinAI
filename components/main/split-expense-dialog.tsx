@@ -693,7 +693,7 @@ export function SplitExpenseDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="description" className="text-xs">
                   Description
@@ -722,7 +722,7 @@ export function SplitExpenseDialog({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="date" className="text-xs">
                   Date
