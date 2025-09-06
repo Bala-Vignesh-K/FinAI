@@ -190,44 +190,27 @@
 
 /* Light theme specific styling for financial cards */
 .light .financial-card-blue {
-  background: linear-gradient(135deg, #2563eb 0%, #60a5fa 50%, #93c5fd 100%);
-  box-shadow: 0 8px 32px rgba(37, 99, 235, 0.3);
+  /* Made blue gradient darker and more saturated for better readability */
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 50%, #3b82f6 100%);
+  box-shadow: 0 8px 32px rgba(29, 78, 216, 0.3);
 }
 
 .light .financial-card-green {
-  background: linear-gradient(135deg, #16a34a 0%, #4ade80 50%, #86efac 100%);
-  box-shadow: 0 8px 32px rgba(22, 163, 74, 0.3);
+  /* Made green gradient darker and more saturated for better readability */
+  background: linear-gradient(135deg, #15803d 0%, #16a34a 50%, #22c55e 100%);
+  box-shadow: 0 8px 32px rgba(21, 128, 61, 0.3);
 }
 
 .light .financial-card-orange {
-  background: linear-gradient(135deg, #f97316 0%, #fb923c 50%, #fdba74 100%);
-  box-shadow: 0 8px 32px rgba(249, 115, 22, 0.3);
+  /* Made orange gradient darker and more saturated for better readability */
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 50%, #fb923c 100%);
+  box-shadow: 0 8px 32px rgba(234, 88, 12, 0.3);
 }
 
 .light .financial-card-purple {
-  background: linear-gradient(135deg, #8b5cf6 0%, #c084fc 50%, #ddd6fe 100%);
-  box-shadow: 0 8px 32px rgba(139, 92, 246, 0.3);
-}
-
-/* Enhanced hover effects for financial cards with better lighting */
-.light .financial-card:hover {
-  transform: translateY(-4px);
-}
-
-.light .financial-card-blue:hover {
-  box-shadow: 0 12px 48px rgba(37, 99, 235, 0.4);
-}
-
-.light .financial-card-green:hover {
-  box-shadow: 0 12px 48px rgba(22, 163, 74, 0.4);
-}
-
-.light .financial-card-orange:hover {
-  box-shadow: 0 12px 48px rgba(249, 115, 22, 0.4);
-}
-
-.light .financial-card-purple:hover {
-  box-shadow: 0 12px 48px rgba(139, 92, 246, 0.4);
+  /* Made purple gradient darker and more saturated for better readability */
+  background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #a855f7 100%);
+  box-shadow: 0 8px 32px rgba(124, 58, 237, 0.3);
 }
 
 /* Added dark theme hover effects for colorful financial cards */
@@ -487,19 +470,23 @@
 }
 
 .light .financial-card-blue:hover {
-  box-shadow: 0 12px 48px rgba(37, 99, 235, 0.4);
+  /* Updated hover shadow to match new darker blue gradient */
+  box-shadow: 0 12px 48px rgba(29, 78, 216, 0.4);
 }
 
 .light .financial-card-green:hover {
-  box-shadow: 0 12px 48px rgba(22, 163, 74, 0.4);
+  /* Updated hover shadow to match new darker green gradient */
+  box-shadow: 0 12px 48px rgba(21, 128, 61, 0.4);
 }
 
 .light .financial-card-orange:hover {
-  box-shadow: 0 12px 48px rgba(249, 115, 22, 0.4);
+  /* Updated hover shadow to match new darker orange gradient */
+  box-shadow: 0 12px 48px rgba(234, 88, 12, 0.4);
 }
 
 .light .financial-card-purple:hover {
-  box-shadow: 0 12px 48px rgba(139, 92, 246, 0.4);
+  /* Updated hover shadow to match new darker purple gradient */
+  box-shadow: 0 12px 48px rgba(124, 58, 237, 0.4);
 }
 
 .light .cred-card {

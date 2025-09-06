@@ -306,7 +306,7 @@ export default function SplitPage() {
               groups.map((group) => (
                 <div
                   key={group.id}
-                  className="flex items-center justify-between p-3 rounded-xl bg-muted/30 hover:bg-money-green-100 dark:hover:bg-money-green-950 transition-colors cursor-pointer border border-transparent hover:border-money-green-300 dark:hover:border-money-green-700"
+                  className="flex items-center justify-between p-3 rounded-xl cred-card hover:bg-money-green-100 dark:hover:bg-money-green-950 transition-colors cursor-pointer"
                   onClick={() => router.push(`/split/group/${group.id}`)}
                 >
                   <div className="flex-1">
@@ -366,7 +366,16 @@ export default function SplitPage() {
             setExpenseForSplit(null)
           }}
           onCreated={handleSplitCreated}
-          transaction={expenseForSplit ? { id: expenseForSplit.id, description: expenseForSplit.description, amount: expenseForSplit.amount, date: expenseForSplit.date } : null}
+          transaction={
+            expenseForSplit
+              ? {
+                  id: expenseForSplit.id,
+                  description: expenseForSplit.description,
+                  amount: expenseForSplit.amount,
+                  date: expenseForSplit.date,
+                }
+              : null
+          }
           selectedGroupId={null}
         />
       </div>
