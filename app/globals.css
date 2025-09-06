@@ -716,3 +716,53 @@
     left: 100%;
   }
 }
+
+/* Added new group-expense-card class specifically for group page expense cards with enhanced background distinction */
+.group-expense-card {
+  border-radius: 0.75rem;
+  transition: all 0.3s ease;
+  position: relative;
+  /* Enhanced background with stronger gradients and subtle borders for better distinction */
+  background: hsl(var(--muted) / 0.8);
+  /* Made border more subtle by reducing opacity from 0.6 to 0.3 */
+  border: 1px solid hsl(var(--border) / 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  /* Added overflow: visible to prevent border cutting at corners */
+  overflow: visible;
+}
+
+/* Light theme specific styling for group expense cards */
+.light .group-expense-card {
+  /* Replaced gradient with solid darker color #f1f5f9 from original gradient */
+  background: #f1f5f9;
+  /* Made border more subtle by reducing opacity from 0.8 to 0.4 */
+  border: 1px solid rgba(226, 232, 240, 0.4);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Dark theme specific styling for group expense cards */
+.dark .group-expense-card {
+  /* Replaced gradient with solid darker color hsl(0 0% 10%) from original gradient */
+  background: hsl(0 0% 10%);
+  /* Made border more subtle by reducing from 18% to 12% opacity */
+  border: 1px solid hsl(0 0% 12%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* Hover effects for group expense cards with enhanced depth */
+.group-expense-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.light .group-expense-card:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.12);
+  /* Made hover border more subtle by reducing opacity from 1 to 0.6 */
+  border-color: rgba(203, 213, 225, 0.6);
+}
+
+.dark .group-expense-card:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  /* Made hover border more subtle by reducing from 25% to 18% opacity */
+  border-color: hsl(0 0% 18%);
+}

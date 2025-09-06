@@ -510,7 +510,7 @@ export default function GoalsPage() {
                       </p>
                       <div className="flex items-center space-x-1 text-white/70">
                         <ArrowLeft className="h-3 w-3" />
-                        <span className="text-xs">swipe to edit</span>
+                        <span className="text-xs swipe-text-sweep">swipe to edit</span>
                       </div>
                     </div>
                   </div>

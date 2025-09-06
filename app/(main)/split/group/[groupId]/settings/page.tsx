@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Users, UserPlus, Trash2, UserMinus } from "lucide-react"
+import { ArrowLeft, Users, UserPlus, Trash2, UserMinus, Info } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Switch } from "@/components/ui/switch"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,6 +53,8 @@ export default function GroupSettingsPage() {
   const [isRemovingMember, setIsRemovingMember] = useState(false)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [showAdminOnlyDialog, setShowAdminOnlyDialog] = useState<string | null>(null)
+  const [simplifyBalances, setSimplifyBalances] = useState(false)
+  const [showInfoTooltip, setShowInfoTooltip] = useState(false)
 
   const loadGroupData = async () => {
     try {
@@ -381,6 +384,46 @@ export default function GroupSettingsPage() {
                 </div>
               </div>
             ))}
+          </CardContent>
+        </Card>
+
+        {/* Simplify Balances Section */}
+        <Card className="mb-4 cred-card">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">Simplify balances</span>
+                <div className="relative">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-5 w-5 p-0 hover:bg-muted/50"
+                    onClick={() => setShowInfoTooltip(!showInfoTooltip)}
+                  >
+                    <Info className="h-3 w-3 text-muted-foreground" />
+                  </Button>
+                  {showInfoTooltip && (
+                    <>
+                      {/* Backdrop to close tooltip when clicked outside */}
+                      <div className="fixed inset-0 z-10" onClick={() => setShowInfoTooltip(false)} />
+                      {/* Tooltip */}
+                      <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 z-20 w-64 p-3 bg-popover border rounded-lg shadow-lg">
+                        <p className="text-xs text-popover-foreground">
+                          Toggle this and If Tony owes Steve and Steve owes Natasha, then Tony will straight up owe
+                          Natasha
+                        </p>
+                        <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-border" />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+              <Switch
+                checked={simplifyBalances}
+                onCheckedChange={setSimplifyBalances}
+                className="data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
+              />
+            </div>
           </CardContent>
         </Card>
 
