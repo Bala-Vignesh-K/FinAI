@@ -78,8 +78,12 @@
     padding-top: var(--safe-top);
     padding-bottom: var(--safe-bottom);
   }
-  .pt-safe { padding-top: var(--safe-top); }
-  .pb-safe { padding-bottom: var(--safe-bottom); }
+  .pt-safe {
+    padding-top: var(--safe-top);
+  }
+  .pb-safe {
+    padding-bottom: var(--safe-bottom);
+  }
 }
 
 /* CRED-inspired card styling for both themes */
@@ -159,7 +163,7 @@
   background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
 }
 
-/* Light theme financial cards - softer gradients */
+/* Light theme specific styling for financial cards */
 .light .financial-card-blue {
   background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
   box-shadow: 0 8px 32px rgba(37, 99, 235, 0.3);
@@ -178,6 +182,13 @@
 .light .financial-card-purple {
   background: linear-gradient(135deg, #8b5cf6 0%, #c084fc 100%);
   box-shadow: 0 8px 32px rgba(139, 92, 246, 0.3);
+}
+
+/* Dark theme specific styling for financial cards */
+.dark .financial-card {
+  background: linear-gradient(135deg, hsl(0 0% 6%) 0%, hsl(0 0% 8%) 100%);
+  border: 1px solid hsl(0 0% 15%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 /* Pill-shaped elements */
@@ -240,16 +251,66 @@
   padding: 1rem;
   margin-bottom: 1rem;
   transition: all 0.3s ease;
+  /* Adding white light sweep animation container */
+  position: relative;
+  overflow: hidden;
+  /* Enhanced visibility with better contrast and borders for both themes */
+  border: 1px solid hsl(var(--border));
+  background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted)) 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+/* Light theme specific styling for better visibility */
 .light .notification-banner {
-  background: linear-gradient(90deg, rgba(34, 197, 94, 0.08) 0%, rgba(34, 197, 94, 0.04) 100%);
-  border: 1px solid rgba(34, 197, 94, 0.15);
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
+/* Dark theme specific styling for better visibility */
 .dark .notification-banner {
-  background: linear-gradient(90deg, rgba(34, 197, 94, 0.15) 0%, rgba(34, 197, 94, 0.08) 100%);
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  background: linear-gradient(135deg, hsl(0 0% 6%) 0%, hsl(0 0% 8%) 100%);
+  border: 1px solid hsl(0 0% 15%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* Creating white light sweep effect that flows across the banner surface */
+.notification-banner::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  /* Updated gradient for better visibility in both themes and changed timing to 4s */
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.6) 50%, transparent 100%);
+  animation: whiteLight 4s ease-in-out infinite;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Added light theme specific sweep effect with dark color for contrast */
+.light .notification-banner::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.15) 50%, transparent 100%);
+}
+
+/* Ensuring banner content stays above the light effect */
+.notification-banner > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Keyframes for white light sweep animation moving left to right */
+@keyframes whiteLight {
+  0% {
+    left: -100%;
+  }
+  50% {
+    left: 100%;
+  }
+  100% {
+    left: 100%;
+  }
 }
 
 /* Bottom navigation enhancement for both themes */
@@ -376,7 +437,7 @@
   background: linear-gradient(90deg, #22c55e 0%, #4ade80 100%);
 }
 
-/* Light theme specific enhancements */
+/* Enhanced card interactions for light theme */
 .light {
   /* Enhanced light mode styling */
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
@@ -402,7 +463,6 @@
   box-shadow: 0 12px 48px rgba(139, 92, 246, 0.4);
 }
 
-/* Enhanced card interactions for light theme */
 .light .cred-card {
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
   border: 1px solid #e2e8f0;
@@ -412,4 +472,171 @@
 .light .cred-card:hover {
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
   border-color: #cbd5e1;
+}
+
+/* Transaction card styling with subtle depth effects for both themes */
+.transaction-card {
+  border-radius: 0.75rem;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  /* Removed harsh borders, using only subtle shadows for depth */
+  background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted) / 0.3) 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+/* Light theme specific styling for transaction cards */
+.light .transaction-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+/* Dark theme specific styling for transaction cards */
+.dark .transaction-card {
+  background: linear-gradient(135deg, hsl(0 0% 6%) 0%, hsl(0 0% 8%) 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* Hover effects for transaction cards */
+.transaction-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.light .transaction-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.dark .transaction-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* Adding shimmer animation for the cycling spending metrics container */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%) skewX(-12deg);
+  }
+  100% {
+    transform: translateX(200%) skewX(-12deg);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s ease-in-out infinite;
+}
+
+/* Adding premium metric card styles with glossy finish and compact sizing */
+.premium-metric-card {
+  position: relative;
+  background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted) / 0.5) 100%);
+  border: 1px solid hsl(var(--border) / 0.5);
+  border-radius: 1.5rem;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  /* Compact sizing - only as big as content */
+  width: fit-content;
+  min-width: 280px;
+}
+
+/* Light theme premium card styling */
+.light .premium-metric-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.8) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.6);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Dark theme premium card styling */
+.dark .premium-metric-card {
+  background: linear-gradient(135deg, rgba(6, 6, 6, 0.95) 0%, rgba(15, 15, 15, 0.8) 100%);
+  border: 1px solid rgba(38, 38, 38, 0.6);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+/* Hover effects for premium cards */
+.premium-metric-card:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+.light .premium-metric-card:hover {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.dark .premium-metric-card:hover {
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+}
+
+/* Premium shimmer animation for metric cards */
+@keyframes premium-shimmer {
+  0% {
+    transform: translateX(-100%) skewX(-12deg);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(200%) skewX(-12deg);
+    opacity: 0;
+  }
+}
+
+.animate-premium-shimmer {
+  animation: premium-shimmer 3s ease-in-out infinite;
+}
+
+/* Glossy overlay effect for premium cards */
+.premium-metric-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Light theme glossy overlay */
+.light .premium-metric-card::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0%, transparent 50%, rgba(255, 255, 255, 0.2) 100%);
+}
+
+/* Dark theme glossy overlay */
+.dark .premium-metric-card::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, transparent 50%, rgba(255, 255, 255, 0.03) 100%);
+}
+
+/* Flowing text container with edge-to-edge animation and slower speed */
+.flowing-text-container {
+  display: flex;
+  animation: flowText 30s linear infinite; /* Reduced speed from 20s to 30s */
+  width: max-content;
+  align-items: center;
+  height: 100%;
+}
+
+/* Individual text sets that repeat in the flow */
+.flowing-text-set {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+  min-width: 100vw;
+  padding: 0 1rem;
+}
+
+/* Keyframes for continuous right-to-left text flowing animation */
+@keyframes flowText {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
 }

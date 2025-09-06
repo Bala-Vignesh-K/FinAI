@@ -67,7 +67,7 @@ export function BudgetPopup({ isOpen, onClose, userId }: BudgetPopupProps) {
 
   const handleChangeBudgets = () => {
     onClose()
-    router.push("/finai")
+    router.push("/moneypal")
   }
 
   return (

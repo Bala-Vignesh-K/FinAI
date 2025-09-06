@@ -221,7 +221,7 @@ export default function LoginPage() {
               </Button>
 
               <div className="text-center">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-md text-muted-foreground">
                   New to MoneyPal?{" "}
                   <Link
                     href="/onboarding/step-2"

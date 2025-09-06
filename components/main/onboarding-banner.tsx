@@ -28,7 +28,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
       completed: false,
       icon: <FileText className="h-5 w-5" />,
       message: "Set up my finances",
-      redirectTo: "/finai",
+      redirectTo: "/moneypal",
     },
   ])
   const [completionPercentage, setCompletionPercentage] = useState(0)

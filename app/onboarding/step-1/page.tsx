@@ -18,10 +18,10 @@ export default function WelcomePage() {
     <Card className="w-full">
       <CardHeader className="pb-3 sm:pb-6">
         <CardTitle className="text-center text-xl sm:text-2xl font-bold text-money-green-600 dark:text-money-green-400">
-          Welcome to MoneyPal
+          MoneyPal
         </CardTitle>
         <CardDescription className="text-center text-sm sm:text-base">
-          Your AI-powered personal finance assistant
+          Clarity for your money
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 sm:space-y-4 px-4 sm:px-6">

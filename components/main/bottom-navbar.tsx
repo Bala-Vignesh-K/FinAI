@@ -7,9 +7,9 @@ import { Home, Target, BarChart3, Bot, Users } from "lucide-react"
 const navItems = [
   { href: "/dashboard", icon: Home, label: "Home" },
   { href: "/goals", icon: Target, label: "Goals" },
-  { href: "/insights", icon: BarChart3, label: "Insights" },
+  { href: "/expenses", icon: BarChart3, label: "Expenses" },
   { href: "/split", icon: Users, label: "Split" },
-  { href: "/finai", icon: Bot, label: "FinAI" },
+  { href: "/moneypal", icon: Bot, label: "MoneyPal" },
 ]
 
 export function BottomNavbar() {

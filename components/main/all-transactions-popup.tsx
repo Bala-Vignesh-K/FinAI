@@ -5,11 +5,34 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { PlusCircle, X } from "lucide-react"
+import {
+  PlusCircle,
+  X,
+  Utensils,
+  ShoppingCart,
+  ShoppingBag,
+  Car,
+  Gamepad2,
+  Zap,
+  Heart,
+  GraduationCap,
+  Baby,
+  Repeat,
+  Receipt,
+  TrendingUp,
+  Gift,
+  Banknote,
+  ArrowRightLeft,
+  PawPrint,
+  Package,
+  CreditCard,
+  Wallet,
+  MoreHorizontal,
+} from "lucide-react"
 import { SwipeableTransactionItem } from "./swipeable-transaction-item"
 import { AddTransactionDialog } from "./add-transaction-dialog"
 import { EditTransactionDialog } from "./edit-transaction-dialog"
-import type { Expense } from "@/app/(main)/insights/page"
+import type { Expense } from "@/app/(main)/expenses/page"
 
 const VALID_CATEGORIES = [
   "Food & Dining",
@@ -106,6 +129,29 @@ export function AllTransactionsPopup({
     setEditingTransaction(transaction)
   }
 
+  const CATEGORY_ICONS: Record<string, any> = {
+    "Food & Dining": Utensils,
+    Groceries: ShoppingCart,
+    Shopping: ShoppingBag,
+    Transport: Car,
+    Entertainment: Gamepad2,
+    Utilities: Zap,
+    "Health & Medical": Heart,
+    Education: GraduationCap,
+    "Kids & Baby": Baby,
+    Subscriptions: Repeat,
+    "Bills & Dues": Receipt,
+    Investments: TrendingUp,
+    "Gifts & Donations": Gift,
+    Income: Banknote,
+    Transfer: ArrowRightLeft,
+    Pets: PawPrint,
+    Supplies: Package,
+    "Credit Repayment": CreditCard,
+    "Cash Withdrawal": Wallet,
+    Others: MoreHorizontal,
+  }
+
   return (
     <>
       <Sheet open={isOpen} onOpenChange={onClose}>
@@ -155,11 +201,17 @@ export function AllTransactionsPopup({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Categories</SelectItem>
-                  {VALID_CATEGORIES.map((category) => (
-                    <SelectItem key={category} value={category}>
-                      {category}
-                    </SelectItem>
-                  ))}
+                  {VALID_CATEGORIES.map((category) => {
+                    const IconComponent = CATEGORY_ICONS[category] || MoreHorizontal
+                    return (
+                      <SelectItem key={category} value={category}>
+                        <div className="flex items-center gap-2">
+                          <IconComponent className="h-4 w-4" />
+                          {category}
+                        </div>
+                      </SelectItem>
+                    )
+                  })}
                 </SelectContent>
               </Select>
             </div>

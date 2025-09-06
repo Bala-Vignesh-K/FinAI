@@ -14,11 +14,30 @@ import {
   TrendingDown,
   ChevronDown,
   Loader2,
-  ArrowDownCircle,
-  ArrowUpCircle,
   Bot,
   CreditCard,
   Building2,
+  Utensils,
+  ShoppingCart,
+  ShoppingBag,
+  Car,
+  Gamepad2,
+  Zap,
+  Heart,
+  GraduationCap,
+  Baby,
+  Repeat,
+  Receipt,
+  TrendingUpIcon,
+  Gift,
+  Banknote,
+  ArrowRightLeft,
+  PawPrint,
+  Package,
+  CreditCardIcon,
+  Wallet,
+  MoreHorizontal,
+  RefreshCw,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -67,6 +86,29 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Credit Repayment": "#6b21a8",
   "Cash Withdrawal": "#92400e",
   Others: "#78716c",
+}
+
+const CATEGORY_ICONS: Record<string, any> = {
+  "Food & Dining": Utensils,
+  Groceries: ShoppingCart,
+  Shopping: ShoppingBag,
+  Transport: Car,
+  Entertainment: Gamepad2,
+  Utilities: Zap,
+  "Health & Medical": Heart,
+  Education: GraduationCap,
+  "Kids & Baby": Baby,
+  Subscriptions: Repeat,
+  "Bills & Dues": Receipt,
+  Investments: TrendingUpIcon,
+  "Gifts & Donations": Gift,
+  Income: Banknote,
+  Transfer: ArrowRightLeft,
+  Pets: PawPrint,
+  Supplies: Package,
+  "Credit Repayment": CreditCardIcon,
+  "Cash Withdrawal": Wallet,
+  Others: MoreHorizontal,
 }
 
 export interface Expense {
@@ -132,6 +174,10 @@ export default function InsightsPage() {
     isLoading: false,
     offset: 0,
   })
+
+  const [currentMetricIndex, setCurrentMetricIndex] = useState(0)
+  const [isAutoPlaying, setIsAutoPlaying] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
 
   const supabase = createClient()
 
@@ -344,6 +390,33 @@ export default function InsightsPage() {
     fetchInsightsChatHistory(userId, true)
   }
 
+  const handleRefreshTransactions = async () => {
+    if (!userId || isRefreshing) return
+
+    setIsRefreshing(true)
+    try {
+      const response = await fetch(`https://finapp-j49d.onrender.com/extract_since_last/${userId}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      })
+
+      if (response.ok) {
+        toast.success("Transactions refreshed successfully!")
+        // Refresh the data after successful API call
+        await fetchInsightsData(userId)
+      } else {
+        toast.error("Failed to refresh transactions. Please try again.")
+      }
+    } catch (error) {
+      console.error("Error refreshing transactions:", error)
+      toast.error("Failed to refresh transactions. Please try again.")
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
+
   useEffect(() => {
     const setupPage = async () => {
       const {
@@ -415,7 +488,7 @@ export default function InsightsPage() {
     setInsightsMessages((prev) => [...prev, userMessage])
 
     try {
-      const response = await fetch("/api/insights-chat", {
+      const response = await fetch("/api/expenses-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: userId, message: message }),
@@ -477,6 +550,69 @@ export default function InsightsPage() {
     year: "numeric",
   })
 
+  const metricsData = [
+    {
+      title: "Total Spent",
+      value: `₹${totalSpent.toLocaleString("en-IN")}`,
+      icon: <Receipt className="h-5 w-5" />,
+      color: "from-red-500 to-pink-500",
+      textColor: "text-red-500",
+      bgColor: "bg-red-500/10",
+    },
+    {
+      title: "vs Last Month",
+      value: monthOverMonthChange
+        ? `${monthOverMonthChange.isIncrease ? "+" : "-"}${monthOverMonthChange.percentage}%`
+        : "--%",
+      icon: monthOverMonthChange?.isIncrease ? (
+        <TrendingUp className="h-5 w-5" />
+      ) : (
+        <TrendingDown className="h-5 w-5" />
+      ),
+      color: monthOverMonthChange?.isIncrease ? "from-red-500 to-orange-500" : "from-green-500 to-emerald-500",
+      textColor: monthOverMonthChange?.isIncrease ? "text-red-500" : "text-green-500",
+      bgColor: monthOverMonthChange?.isIncrease ? "bg-red-500/10" : "bg-green-500/10",
+    },
+    {
+      title: "Credit Cards",
+      value: `₹${creditCardSpent.toLocaleString("en-IN")}`,
+      icon: <CreditCard className="h-5 w-5" />,
+      color: "from-blue-500 to-cyan-500",
+      textColor: "text-blue-500",
+      bgColor: "bg-blue-500/10",
+    },
+    {
+      title: "Bank Accounts",
+      value: `₹${bankAccountSpent.toLocaleString("en-IN")}`,
+      icon: <Building2 className="h-5 w-5" />,
+      color: "from-green-500 to-teal-500",
+      textColor: "text-green-500",
+      bgColor: "bg-green-500/10",
+    },
+  ]
+
+  useEffect(() => {
+    if (!isAutoPlaying) return
+
+    const interval = setInterval(() => {
+      setCurrentMetricIndex((prev) => (prev + 1) % metricsData.length)
+    }, 3000) // Change every 3 seconds
+
+    return () => clearInterval(interval)
+  }, [metricsData.length, isAutoPlaying])
+
+  const handleCardSwipe = (direction: number) => {
+    setIsAutoPlaying(false)
+    if (direction > 0) {
+      setCurrentMetricIndex((prev) => (prev + 1) % metricsData.length)
+    } else {
+      setCurrentMetricIndex((prev) => (prev - 1 + metricsData.length) % metricsData.length)
+    }
+
+    // Resume auto-play after 5 seconds
+    setTimeout(() => setIsAutoPlaying(true), 5000)
+  }
+
   return (
     <>
       <div className="container mx-auto p-1 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
@@ -485,7 +621,24 @@ export default function InsightsPage() {
             <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
             <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
           </div>
-          <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex-1 sm:flex-none sm:w-48">
+              <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
+            </div>
+            <Button
+              onClick={handleRefreshTransactions}
+              disabled={isRefreshing}
+              size="sm"
+              className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none" // Changed from blue to orange color scheme
+            >
+              {isRefreshing ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <RefreshCw className="h-4 w-4 mr-2" /> // Changed from TrendingUp to RefreshCw icon
+              )}
+              Update Expenses
+            </Button>
+          </div>
         </div>
 
         {loading ? (
@@ -495,68 +648,45 @@ export default function InsightsPage() {
         ) : (
           <>
             <div className="space-y-3 overflow-y-auto flex-grow mb-4 pr-2">
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <Card className="cred-card">
-                  <CardContent className="p-2 text-center">
-                    <p className="text-lg font-bold amount-display text-red-500">
-                      ₹{totalSpent.toLocaleString("en-IN")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Total Spent</p>
-                  </CardContent>
-                </Card>
-                <Card className="cred-card">
-                  <CardContent className="p-2 text-center">
-                    <div className="flex items-center justify-center space-x-1">
-                      {monthOverMonthChange ? (
-                        <>
-                          {monthOverMonthChange.isIncrease ? (
-                            <TrendingUp className="h-3 w-3 text-red-500" />
-                          ) : (
-                            <TrendingDown className="h-3 w-3 text-green-500" />
-                          )}
-                          <p
-                            className={`text-lg font-bold amount-display ${monthOverMonthChange.isIncrease ? "text-red-500" : "text-green-500"}`}
-                          >
-                            {monthOverMonthChange.isIncrease ? "+" : "-"}
-                            {monthOverMonthChange.percentage}%
-                          </p>
-                        </>
-                      ) : (
-                        <>
-                          <TrendingUp className="h-3 w-3 text-red-500" />
-                          <p className="text-lg font-bold amount-display text-red-500">--%</p>
-                        </>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">vs Last Month</p>
-                  </CardContent>
-                </Card>
-              </div>
+              <div className="relative h-12 overflow-hidden bg-gradient-to-r from-background via-muted/20 to-background border mb-6 -mx-1 sm:-mx-4">
+                <div className="flowing-text-container">
+                  {[...Array(3)].map((_, setIndex) => (
+                    <div key={setIndex} className="flowing-text-set">
+                      <Receipt className="h-4 w-4 text-red-500 inline-block mr-2" />
+                      <span className="text-red-500 font-semibold">
+                        Total spent ₹{totalSpent.toLocaleString("en-IN")}
+                      </span>
+                      <span className="mx-4 text-muted-foreground">•</span>
 
-              {/* Credit Card and Bank Account Spending Breakdown */}
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <Card className="cred-card">
-                  <CardContent className="p-2 text-center">
-                    <div className="flex items-center justify-center mb-2">
-                      <CreditCard className="h-4 w-4 text-blue-500 mr-1" />
+                      {monthOverMonthChange?.isIncrease ? (
+                        <TrendingUp className="h-4 w-4 text-red-500 inline-block mr-2" />
+                      ) : (
+                        <TrendingDown className="h-4 w-4 text-green-500 inline-block mr-2" />
+                      )}
+                      <span
+                        className={`font-semibold ${monthOverMonthChange?.isIncrease ? "text-red-500" : "text-green-500"}`}
+                      >
+                        vs last month{" "}
+                        {monthOverMonthChange
+                          ? `${monthOverMonthChange.isIncrease ? "+" : "-"}${monthOverMonthChange.percentage}%`
+                          : "--%"}
+                      </span>
+                      <span className="mx-4 text-muted-foreground">•</span>
+
+                      <CreditCard className="h-4 w-4 text-blue-500 inline-block mr-2" />
+                      <span className="text-blue-500 font-semibold">
+                        amount spent via credit cards ₹{creditCardSpent.toLocaleString("en-IN")}
+                      </span>
+                      <span className="mx-4 text-muted-foreground">•</span>
+
+                      <Building2 className="h-4 w-4 text-green-500 inline-block mr-2" />
+                      <span className="text-green-500 font-semibold">
+                        amount spent from bank accounts ₹{bankAccountSpent.toLocaleString("en-IN")}
+                      </span>
+                      <span className="mx-6 text-muted-foreground">•</span>
                     </div>
-                    <p className="text-lg font-bold amount-display text-blue-500">
-                      ₹{creditCardSpent.toLocaleString("en-IN")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Spent via Credit Cards</p>
-                  </CardContent>
-                </Card>
-                <Card className="cred-card">
-                  <CardContent className="p-2 text-center">
-                    <div className="flex items-center justify-center mb-2">
-                      <Building2 className="h-4 w-4 text-green-500 mr-1" />
-                    </div>
-                    <p className="text-lg font-bold amount-display text-green-500">
-                      ₹{bankAccountSpent.toLocaleString("en-IN")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Spent from Bank Accounts</p>
-                  </CardContent>
-                </Card>
+                  ))}
+                </div>
               </div>
 
               <Card className="cred-card">
@@ -576,21 +706,23 @@ export default function InsightsPage() {
                         }}
                       />
                       <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {chartData.map((item) => (
-                          <div
-                            key={item.name}
-                            className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
-                          >
+                        {chartData.map((item) => {
+                          const IconComponent = CATEGORY_ICONS[item.name] || MoreHorizontal
+                          return (
                             <div
-                              className="w-4 h-4 rounded-full mx-auto mb-2"
-                              style={{ backgroundColor: item.color }}
-                            />
-                            <p className="text-sm font-medium">{item.name}</p>
-                            <p className="text-xs text-muted-foreground amount-display">
-                              ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
-                            </p>
-                          </div>
-                        ))}
+                              key={item.name}
+                              className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                            >
+                              <div className="flex items-center justify-center mb-2">
+                                <IconComponent className="w-5 h-5" style={{ color: item.color }} />
+                              </div>
+                              <p className="text-sm font-medium">{item.name}</p>
+                              <p className="text-xs text-muted-foreground amount-display">
+                                ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                              </p>
+                            </div>
+                          )
+                        })}
                       </div>
                     </>
                   ) : (
@@ -613,36 +745,38 @@ export default function InsightsPage() {
                     View all
                   </Button>
                 </CardHeader>
-                <CardContent className="space-y-2">
+                <CardContent className="space-y-2 p-2">
                   {recentExpenses.length > 0 ? (
-                    recentExpenses.map((expense) => (
-                      <div
-                        key={expense.id}
-                        className="flex items-center justify-between p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                      >
-                        <div className="flex items-center space-x-3">
-                          <div className="p-2 bg-background rounded-lg shadow-sm">
-                            {isCreditTransaction(expense.direction) ? (
-                              <ArrowUpCircle className="h-4 w-4 text-green-400" />
-                            ) : (
-                              <ArrowDownCircle className="h-4 w-4 text-red-400" />
-                            )}
+                    recentExpenses.map((expense) => {
+                      const IconComponent = CATEGORY_ICONS[expense.spend_category] || MoreHorizontal
+                      return (
+                        <div
+                          key={expense.id}
+                          className="flex items-center justify-between p-3 mx-1 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                        >
+                          <div className="flex items-center space-x-3">
+                            <div className="p-2 bg-background rounded-lg shadow-sm flex items-center justify-center">
+                              <IconComponent
+                                className="h-4 w-4"
+                                style={{ color: CATEGORY_COLORS[expense.spend_category] || CATEGORY_COLORS["Others"] }}
+                              />
+                            </div>
+                            <div>
+                              <p className="font-semibold text-sm">{expense.category}</p>
+                              <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="font-semibold text-sm">{expense.category}</p>
-                            <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                          <div className="text-right">
+                            <p
+                              className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
+                            >
+                              ₹{expense.amount.toLocaleString("en-IN")}
+                            </p>
+                            <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <p
-                            className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
-                          >
-                            ₹{expense.amount.toLocaleString("en-IN")}
-                          </p>
-                          <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                        </div>
-                      </div>
-                    ))
+                      )
+                    })
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
                       <p>No recent transactions for this month.</p>
@@ -652,7 +786,6 @@ export default function InsightsPage() {
               </Card>
             </div>
 
-            {/* Chatbox Area */}
             {!isChatOpen ? (
               <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
                 <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
@@ -708,9 +841,7 @@ export default function InsightsPage() {
         categoryTotal={
           chartSelectedCategory
             ? allExpenses
-                .filter(
-                  (e) => e.spend_category === chartSelectedCategory && e.direction.toLowerCase() === "debit",
-                )
+                .filter((e) => e.spend_category === chartSelectedCategory && e.direction.toLowerCase() === "debit")
                 .reduce((sum, e) => sum + (e.amount || 0), 0)
             : undefined
         }

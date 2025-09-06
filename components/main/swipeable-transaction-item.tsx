@@ -1,10 +1,33 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Edit, Trash2 } from "lucide-react"
+import {
+  Edit,
+  Trash2,
+  Utensils,
+  ShoppingCart,
+  ShoppingBag,
+  Car,
+  Gamepad2,
+  Zap,
+  Heart,
+  GraduationCap,
+  Baby,
+  Repeat,
+  Receipt,
+  TrendingUp,
+  Gift,
+  Banknote,
+  ArrowRightLeft,
+  PawPrint,
+  Package,
+  CreditCard,
+  Wallet,
+  MoreHorizontal,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState } from "react"
-import type { Expense } from "@/app/(main)/insights/page"
+import type { Expense } from "@/app/(main)/expenses/page"
 import { TransactionDetailDialog } from "./transaction-detail-dialog"
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -28,6 +51,29 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Credit Repayment": "#6b21a8",
   "Cash Withdrawal": "#92400e",
   Others: "#78716c",
+}
+
+const CATEGORY_ICONS: Record<string, any> = {
+  "Food & Dining": Utensils,
+  Groceries: ShoppingCart,
+  Shopping: ShoppingBag,
+  Transport: Car,
+  Entertainment: Gamepad2,
+  Utilities: Zap,
+  "Health & Medical": Heart,
+  Education: GraduationCap,
+  "Kids & Baby": Baby,
+  Subscriptions: Repeat,
+  "Bills & Dues": Receipt,
+  Investments: TrendingUp,
+  "Gifts & Donations": Gift,
+  Income: Banknote,
+  Transfer: ArrowRightLeft,
+  Pets: PawPrint,
+  Supplies: Package,
+  "Credit Repayment": CreditCard,
+  "Cash Withdrawal": Wallet,
+  Others: MoreHorizontal,
 }
 
 interface SwipeableTransactionItemProps {
@@ -73,6 +119,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
   }
 
   const isCredit = transaction.direction?.toLowerCase() === "credit"
+  const IconComponent = CATEGORY_ICONS[transaction.spend_category] || MoreHorizontal
 
   return (
     <>
@@ -104,7 +151,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
 
         {/* Main transaction card */}
         <motion.div
-          className="relative bg-card hover:bg-accent transition-colors rounded-lg p-4 cursor-pointer"
+          className="relative transaction-card hover:bg-accent transition-all duration-300 rounded-lg p-4 cursor-pointer"
           drag="x"
           dragConstraints={{ left: -100, right: 0 }}
           dragElastic={0.1}
@@ -113,12 +160,10 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-background rounded-lg shadow-sm">
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{
-                    backgroundColor: CATEGORY_COLORS[transaction.spend_category] || CATEGORY_COLORS["Others"],
-                  }}
+              <div className="p-2 bg-background rounded-lg shadow-sm flex items-center justify-center">
+                <IconComponent
+                  className="w-4 h-4"
+                  style={{ color: CATEGORY_COLORS[transaction.spend_category] || CATEGORY_COLORS["Others"] }}
                 />
               </div>
               <div>

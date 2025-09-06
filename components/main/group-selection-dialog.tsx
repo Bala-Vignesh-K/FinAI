@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Users, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import type { Expense } from "@/app/(main)/insights/page"
+import type { Expense } from "@/app/(main)/expenses/page"
 import { SplitExpenseDialog } from "./split-expense-dialog"
 
 interface Group {

@@ -327,7 +327,7 @@ export function Chatbox({
   messages,
   onSendMessage,
   isLoading,
-  placeholder = "Ask FinAI anything...",
+  placeholder = "Ask MoneyPal anything...",
   onLoadMore,
   hasMore = false,
   isLoadingMore = false,

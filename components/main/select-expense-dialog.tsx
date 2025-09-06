@@ -187,5 +187,3 @@ export function SelectExpenseDialog({ isOpen, onClose, onSelected }: SelectExpen
     </>
   )
 }
-
-

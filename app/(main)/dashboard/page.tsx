@@ -513,7 +513,7 @@ export default function DashboardPage() {
       <DashboardHeader />
 
       {/* FinAI Banner */}
-      <div className="px-2 sm:px-4 pt-1 sm:pt-2 pb-1">
+      <div className="px-2 sm:px-4 pt-1 sm:pt-2 pb-0">
         <div className="notification-banner">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
@@ -528,7 +528,7 @@ export default function DashboardPage() {
             <Button
               size="sm"
               className="cred-button bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5"
-              onClick={() => router.push("/finai")}
+              onClick={() => router.push("/moneypal")}
             >
               Chat Now
             </Button>
@@ -536,7 +536,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="container mx-auto p-2 sm:p-4 space-y-4">
+      <div className="container mx-auto p-2 sm:p-4 pt-2 space-y-4">
         {/* Onboarding Banner */}
         {userId && <OnboardingBanner userId={userId} />}
 
@@ -719,7 +719,7 @@ export default function DashboardPage() {
               variant="ghost"
               size="sm"
               className="text-muted-foreground"
-              onClick={() => router.push("/insights")}
+              onClick={() => router.push("/expenses")}
             >
               view all transactions
             </Button>

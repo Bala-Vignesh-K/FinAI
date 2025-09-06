@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Calendar, CreditCard, Tag, Building2 } from "lucide-react"
 import { useState } from "react"
 import { SplitExpenseDialog } from "./split-expense-dialog"
-import type { Expense } from "@/app/(main)/insights/page"
+import type { Expense } from "@/app/(main)/expenses/page"
 
 interface TransactionDetailDialogProps {
   isOpen: boolean
