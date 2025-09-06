@@ -673,12 +673,12 @@ export function SplitExpenseDialog({
         </DialogHeader>
 
         {stage === "pick-group" ? (
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="text-xs text-muted-foreground">Please select a group to split the expense with.</div>
             <InlineGroupSelection onSelect={handleGroupSelect} />
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {!selectedGroup && (
               <div>
                 <Label className="text-xs">Group</Label>
@@ -722,28 +722,28 @@ export function SplitExpenseDialog({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="min-w-0">
                 <Label htmlFor="date" className="text-xs">
                   Date
                 </Label>
-                <div className="relative">
+                <div className="relative min-w-0">
                   <Calendar className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
                   <Input
                     id="date"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="pl-7 border-money-green-200 focus:border-money-green-500 h-8 text-xs"
+                    className="w-full pl-7 border-money-green-200 focus:border-money-green-500 h-8 text-xs appearance-none"
                   />
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <Label htmlFor="paidBy" className="text-xs">
                   Paid by
                 </Label>
                 <Select value={paidBy} onValueChange={setPaidBy}>
-                  <SelectTrigger className="border-money-green-200 focus:border-money-green-500 h-8 text-xs">
+                  <SelectTrigger className="w-full min-w-0 border-money-green-200 focus:border-money-green-500 h-8 text-xs">
                     <SelectValue placeholder="Select who paid" />
                   </SelectTrigger>
                   <SelectContent>
@@ -780,7 +780,7 @@ export function SplitExpenseDialog({
             {groupMembers.length > 0 && (
               <div>
                 <Label className="text-xs">Split with</Label>
-                <div className="space-y-2 mt-1 max-h-48 overflow-y-auto">
+                <div className="space-y-1 mt-1 max-h-48 overflow-y-auto">
                   {participants.map((participant) => (
                     <div key={participant.userId} className="flex items-center gap-2 p-2 bg-muted/20 rounded-lg">
                       <Checkbox
@@ -835,7 +835,7 @@ export function SplitExpenseDialog({
                 </div>
 
                 <div
-                  className={`mt-2 p-2 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
+                  className={`mt-1 p-2 rounded-lg border ${validation.isValid ? "bg-money-green-50 border-money-green-200" : "bg-red-50 border-red-200"}`}
                 >
                   <div className="flex justify-center text-xs">
                     <span className={validation.isValid ? "text-money-green-600" : "text-red-600"}>
@@ -846,7 +846,7 @@ export function SplitExpenseDialog({
               </div>
             )}
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2 pt-1">
               <Button
                 variant="outline"
                 onClick={handleClose}
