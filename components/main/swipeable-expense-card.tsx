@@ -133,9 +133,9 @@ export function SwipeableExpenseCard({ expense, onEdit, onDelete, onClick }: Swi
         onTouchEnd={handleTouchEnd}
         onClick={onClick}
       >
-        <div className="flex items-center justify-between p-4">
+        <div className="flex items-center justify-between p-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-purple-500/20 rounded-lg">
+            <div className="p-1.5 bg-purple-500/20 rounded-lg">
               <Users className="h-4 w-4 text-purple-500" />
             </div>
             <div>

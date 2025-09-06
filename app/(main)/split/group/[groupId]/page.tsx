@@ -425,10 +425,10 @@ export default function GroupDetailPage() {
                 <Users className="h-4 w-4 text-money-green-500" />
                 <span className="text-sm">Group Expenses ({groupData.expenses.length})</span>
               </div>
-              <p className="text-xs text-muted-foreground font-normal">Swipe left to edit</p>
+              <p className="text-xs text-muted-foreground font-normal swipe-text-sweep">Swipe left to edit</p>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-1 p-1">
+          <CardContent className="space-y-3 p-1">
             {groupData.expenses.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
                 <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />
@@ -467,7 +467,16 @@ export default function GroupDetailPage() {
             setExpenseForSplit(null)
           }}
           onCreated={handleSplitCreated}
-          transaction={expenseForSplit ? { id: expenseForSplit.id, description: expenseForSplit.description, amount: expenseForSplit.amount, date: expenseForSplit.date } : null}
+          transaction={
+            expenseForSplit
+              ? {
+                  id: expenseForSplit.id,
+                  description: expenseForSplit.description,
+                  amount: expenseForSplit.amount,
+                  date: expenseForSplit.date,
+                }
+              : null
+          }
           selectedGroupId={groupId}
           editingExpense={editingExpense}
         />

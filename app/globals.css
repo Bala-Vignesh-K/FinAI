@@ -316,6 +316,11 @@
   background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.15) 50%, transparent 100%);
 }
 
+/* Dark theme specific sweep effect with lighter color */
+.dark .notification-banner::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.3) 50%, transparent 100%);
+}
+
 /* Ensuring banner content stays above the light effect */
 .notification-banner > * {
   position: relative;
@@ -505,36 +510,39 @@
   border-radius: 0.75rem;
   transition: all 0.3s ease;
   position: relative;
-  overflow: hidden;
-  /* Removed harsh borders, using only subtle shadows for depth */
+  /* Reverted to original v332 subtle styling - removed enhanced backgrounds, borders, and shadows */
   background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted) / 0.3) 100%);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 /* Light theme specific styling for transaction cards */
 .light .transaction-card {
+  /* Reverted to original v332 light theme - minimal background and subtle shadows */
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 /* Dark theme specific styling for transaction cards */
 .dark .transaction-card {
-  background: linear-gradient(135deg, hsl(0 0% 6%) 0%, hsl(0 0% 8%) 100%);
+  /* Reverted to original v332 dark theme - subtle gradients and minimal shadows */
+  background: linear-gradient(135deg, hsl(0 0% 4%) 0%, hsl(0 0% 6%) 100%);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
 /* Hover effects for transaction cards */
 .transaction-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .light .transaction-card:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+  /* Reverted to original v332 light theme hover - gentle shadows */
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
 }
 
 .dark .transaction-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  /* Reverted to original v332 dark theme hover - subtle enhancement */
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 /* Adding shimmer animation for the cycling spending metrics container */
@@ -664,5 +672,47 @@
   }
   100% {
     transform: translateX(-100%);
+  }
+}
+
+/* Added sweep light effect for "Swipe left to edit" text */
+.swipe-text-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.swipe-text-sweep::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.4) 50%, transparent 100%);
+  animation: swipeSweep 3s ease-in-out infinite;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Light theme specific sweep effect with darker color for contrast */
+.light .swipe-text-sweep::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.2) 50%, transparent 100%);
+}
+
+/* Dark theme specific sweep effect with lighter color */
+.dark .swipe-text-sweep::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.3) 50%, transparent 100%);
+}
+
+/* Keyframes for sweep animation moving left to right */
+@keyframes swipeSweep {
+  0% {
+    left: -100%;
+  }
+  50% {
+    left: 100%;
+  }
+  100% {
+    left: 100%;
   }
 }
