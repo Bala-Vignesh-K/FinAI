@@ -398,7 +398,7 @@ export default function InsightsPage() {
     setIsRefreshing(true)
 
     try {
-      const apiUrl = `https://finapp-j49d.onrender.com/extract_since_last/${userId}`
+      const apiUrl = `/api/extract-since-last`
       console.log("[v0] Making POST request to:", apiUrl)
       console.log("[v0] Request body: user_id as URL parameter")
 
@@ -406,8 +406,9 @@ export default function InsightsPage() {
         method: "POST",
         headers: {
           Accept: "application/json",
+          "Content-Type": "application/json",
         },
-        body: `user_id=${encodeURIComponent(userId)}`,
+        body: JSON.stringify({ user_id: userId }),
       })
 
       console.log("[v0] Response status:", response.status)
@@ -745,6 +746,7 @@ export default function InsightsPage() {
                           setChartSelectedCategory(name)
                           setIsPopupOpen(true)
                         }}
+                        showLegend={false}
                       />
                       <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {chartData.map((item) => {
@@ -752,7 +754,15 @@ export default function InsightsPage() {
                           return (
                             <div
                               key={item.name}
-                              className="text-center p-3 bg-muted/20 rounded-xl hover:bg-muted/30 transition-colors"
+                              role="button"
+                              aria-label={`View ${item.name} transactions`}
+                              className={`text-center p-3 rounded-xl border border-border/50 bg-muted/20 hover:bg-muted/30 transition-colors transition-transform active:scale-[0.99] shadow-sm ${
+                                chartSelectedCategory === item.name ? "ring-1 ring-money-green-400/40" : ""
+                              }`}
+                              onClick={() => {
+                                setChartSelectedCategory(item.name)
+                                setIsPopupOpen(true)
+                              }}
                             >
                               <div className="flex items-center justify-center mb-2">
                                 <IconComponent className="w-5 h-5" style={{ color: item.color }} />

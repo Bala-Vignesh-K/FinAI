@@ -74,7 +74,7 @@ export default function GroupSettingsPage() {
 
       const { data: group, error: groupError } = await supabase
         .from("split_groups")
-        .select("id, name, description, created_by, created_at")
+        .select("id, name, description, created_by, created_at, simplify_balances")
         .eq("id", groupId)
         .single()
 
@@ -104,6 +104,7 @@ export default function GroupSettingsPage() {
         created_at: group.created_at,
         members: members || [],
       })
+      setSimplifyBalances(!!(group as any).simplify_balances)
     } catch (error) {
       console.error("Error loading group data:", error)
       toast.error("Failed to load group data")
@@ -420,7 +421,21 @@ export default function GroupSettingsPage() {
               </div>
               <Switch
                 checked={simplifyBalances}
-                onCheckedChange={setSimplifyBalances}
+                onCheckedChange={async (checked) => {
+                  setSimplifyBalances(checked)
+                  const { error } = await supabase
+                    .from("split_groups")
+                    .update({ simplify_balances: checked })
+                    .eq("id", groupId)
+                  if (error) {
+                    console.error("Error updating simplify_balances:", error)
+                    toast.error("Failed to update setting")
+                    // Revert UI on error
+                    setSimplifyBalances(!checked)
+                  } else {
+                    toast.success(`Simplify balances ${checked ? "enabled" : "disabled"}`)
+                  }
+                }}
                 className="data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
               />
             </div>

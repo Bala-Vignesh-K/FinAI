@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Users, HandCoins } from "lucide-react"
+import { Users, HandCoins, Info } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { SettleUpConfirmDialog } from "./settle-up-confirm-dialog"
@@ -31,6 +31,8 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
   const [loading, setLoading] = useState(false)
   const [showSettleDialog, setShowSettleDialog] = useState(false)
   const [selectedMember, setSelectedMember] = useState<MemberBalance | null>(null)
+  const [simplify, setSimplify] = useState(false)
+  const [showInfo, setShowInfo] = useState(false)
 
   const supabase = createClient()
 
@@ -43,7 +45,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       .toUpperCase()
       .slice(0, 2)
 
-  const loadBalances = async () => {
+  const loadBalances = async (forcedSimplify?: boolean) => {
     if (!isOpen) return
 
     try {
@@ -68,6 +70,15 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         toast.error("Failed to load user profile")
         return
       }
+
+      // Load group setting first
+      const { data: groupRow } = await supabase
+        .from("split_groups")
+        .select("simplify_balances")
+        .eq("id", groupId)
+        .single()
+      const simplifyFlag = forcedSimplify ?? !!groupRow?.simplify_balances
+      setSimplify(simplifyFlag)
 
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
@@ -145,7 +156,83 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         }
       }
 
-      setBalances(memberBalances)
+      // If simplify enabled, compute simplified debts relative to current user
+      if (simplifyFlag) {
+        // Aggregate net balances relative to current user only
+        const owesYou: Record<string, number> = {}
+        const youOwe: Record<string, number> = {}
+        for (const m of members || []) {
+          const rel = memberBalances.find((b) => b.user_id === m.user_id)
+          if (!rel) continue
+          if (rel.relationship === "owes_you") owesYou[m.user_id] = rel.amount
+          else if (rel.relationship === "you_owe") youOwe[m.user_id] = rel.amount
+        }
+
+        // Greedy netting: match biggest creditor/debtor against each other
+        const entries = Object.entries(owesYou).map(([userId, amt]) => ({ userId, amt, type: "credit" as const }))
+        const entries2 = Object.entries(youOwe).map(([userId, amt]) => ({ userId, amt, type: "debt" as const }))
+
+        // Build arrays with member meta for label lookup
+        const idToMember = new Map((members || []).map((m) => [m.user_id, m]))
+
+        const creditors = [...entries].sort((a, b) => b.amt - a.amt)
+        const debtors = [...entries2].sort((a, b) => b.amt - a.amt)
+
+        const simplified: MemberBalance[] = []
+        let i = 0
+        let j = 0
+        while (i < creditors.length && j < debtors.length) {
+          const c = creditors[i]
+          const d = debtors[j]
+          const pay = Math.min(c.amt, d.amt)
+          if (pay > 0.01) {
+            // If debtor owes you, keep as owes_you; if you owe, keep as you_owe
+            // For current user perspective, if someone "owes_you" after simplification, keep that
+            // Greedy reduces both sides
+            c.amt -= pay
+            d.amt -= pay
+            // Record one side depending on which remains; from current user pov:
+            // If the debtor was someone you owed earlier (you_owe), after netting, it may reduce/vanish.
+          }
+          if (c.amt <= 0.01) i++
+          if (d.amt <= 0.01) j++
+        }
+
+        // After netting, remaining creditors still owe you; remaining debtors you still owe
+        const finalBalances: MemberBalance[] = []
+        for (let k = i; k < creditors.length; k++) {
+          const c = creditors[k]
+          if (c.amt > 0.01) {
+            const m = idToMember.get(c.userId)
+            if (m)
+              finalBalances.push({
+                user_id: m.user_id,
+                user_name: m.user_name,
+                mobile_number: m.mobile_number,
+                amount: c.amt,
+                relationship: "owes_you",
+              })
+          }
+        }
+        for (let k = j; k < debtors.length; k++) {
+          const d = debtors[k]
+          if (d.amt > 0.01) {
+            const m = idToMember.get(d.userId)
+            if (m)
+              finalBalances.push({
+                user_id: m.user_id,
+                user_name: m.user_name,
+                mobile_number: m.mobile_number,
+                amount: d.amt,
+                relationship: "you_owe",
+              })
+          }
+        }
+
+        setBalances(finalBalances)
+      } else {
+        setBalances(memberBalances)
+      }
     } catch (error) {
       console.error("Error loading balances:", error)
       toast.error("Failed to load balances")
@@ -273,7 +360,38 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
             </DialogTitle>
           </DialogHeader>
 
-          <ScrollArea className="max-h-[70vh] pr-1">
+          <div className="flex items-center justify-between px-1 pb-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <button className="h-5 w-5 p-0 hover:opacity-80" onClick={() => setShowInfo((v) => !v)}>
+                <Info className="h-3 w-3" />
+              </button>
+              {showInfo && <span>Greedily nets what others owe you vs what you owe.</span>}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs">Simplify</span>
+              <input
+                type="checkbox"
+                checked={simplify}
+                onChange={async (e) => {
+                  const checked = e.target.checked
+                  setSimplify(checked)
+                  const { error } = await supabase
+                    .from("split_groups")
+                    .update({ simplify_balances: checked })
+                    .eq("id", groupId)
+                  if (error) {
+                    toast.error("Failed to update setting")
+                    setSimplify(!checked)
+                  } else {
+                    loadBalances(checked)
+                  }
+                }}
+                className="h-4 w-7 accent-money-green-500"
+              />
+            </div>
+          </div>
+
+          <ScrollArea className="max-h-[65vh] pr-1">
             {loading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => (

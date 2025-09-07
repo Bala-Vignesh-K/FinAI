@@ -12,9 +12,10 @@ interface ChartData {
 interface DoughnutChartProps {
   data: ChartData[]
   onSegmentClick?: (name: string, value: number, percentage: number) => void
+  showLegend?: boolean
 }
 
-export function DoughnutChart({ data, onSegmentClick }: DoughnutChartProps) {
+export function DoughnutChart({ data, onSegmentClick, showLegend = true }: DoughnutChartProps) {
   const [hoveredSegment, setHoveredSegment] = useState<number | null>(null)
   const [clickedSegment, setClickedSegment] = useState<number | null>(null)
 
@@ -154,27 +155,29 @@ export function DoughnutChart({ data, onSegmentClick }: DoughnutChartProps) {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap justify-center gap-3 mt-6">
-        {data.map((item, index) => (
-          <div
-            key={index}
-            className={`legend-item flex items-center gap-2 px-3 py-1 bg-muted/30 rounded-full cursor-pointer transition-all ${
-              activeSegment === index ? "bg-muted/50 scale-105" : ""
-            }`}
-            onMouseEnter={() => setHoveredSegment(index)}
-            onMouseLeave={() => setHoveredSegment(null)}
-            onClick={() => {
-              setClickedSegment(clickedSegment === index ? null : index)
-              if (onSegmentClick) {
-                onSegmentClick(item.name, item.value, item.percentage)
-              }
-            }}
-          >
-            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-            <span className="text-xs font-medium text-foreground">{item.name}</span>
-          </div>
-        ))}
-      </div>
+      {showLegend && (
+        <div className="flex flex-wrap justify-center gap-3 mt-6">
+          {data.map((item, index) => (
+            <div
+              key={index}
+              className={`legend-item flex items-center gap-2 px-3 py-1 bg-muted/30 rounded-full cursor-pointer transition-all ${
+                activeSegment === index ? "bg-muted/50 scale-105" : ""
+              }`}
+              onMouseEnter={() => setHoveredSegment(index)}
+              onMouseLeave={() => setHoveredSegment(null)}
+              onClick={() => {
+                setClickedSegment(clickedSegment === index ? null : index)
+                if (onSegmentClick) {
+                  onSegmentClick(item.name, item.value, item.percentage)
+                }
+              }}
+            >
+              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="text-xs font-medium text-foreground">{item.name}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
