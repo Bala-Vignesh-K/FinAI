@@ -43,7 +43,7 @@ export default function AllSetPage() {
       console.error("Error getting user:", error)
     }
 
-    router.push("/onboarding/processing")
+    router.push("/dashboard")
   }
 
   return (

@@ -21,9 +21,21 @@ export default function GmailIntegrationPage() {
   const [canClose, setCanClose] = useState(false)
   const [showGotItPopup, setShowGotItPopup] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [currentFeatureIndex, setCurrentFeatureIndex] = useState(0)
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
+
+  const features = ["Automatic Expense Detection", "Smart Spend Categories", "Subscription & bills Tracking"]
+
+  useEffect(() => {
+    if (!isConnected) {
+      const interval = setInterval(() => {
+        setCurrentFeatureIndex((prev) => (prev + 1) % features.length)
+      }, 2000)
+      return () => clearInterval(interval)
+    }
+  }, [isConnected, features.length])
 
   useEffect(() => {
     const checkAuthentication = async () => {
@@ -206,7 +218,7 @@ export default function GmailIntegrationPage() {
           <CardDescription>
             {isConnected
               ? "Your Gmail account is successfully connected to MoneyPal."
-              : "Connect the Gmail account that receives your bank alerts and transaction notifications so our AI can analyze your expenses automatically."}
+              : "Connect the Gmail account that receives your bank alerts to auto track expenses"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -225,32 +237,15 @@ export default function GmailIntegrationPage() {
             </Alert>
           ) : (
             <div className="space-y-4">
-              <div className="grid gap-4 text-sm">
-                <div className="flex items-start space-x-3">
-                  <div className="w-2 h-2 bg-money-green-500 rounded-full mt-2 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium">Automatic Expense Detection</p>
-                    <p className="text-muted-foreground">
-                      We'll scan your emails for purchase receipts and automatically add them to your expense tracking.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <div className="w-2 h-2 bg-money-green-500 rounded-full mt-2 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium">Smart Categorization</p>
-                    <p className="text-muted-foreground">
-                      Our AI automatically categorizes your expenses so you don't have to manually sort them.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <div className="w-2 h-2 bg-money-green-500 rounded-full mt-2 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium">Subscription Tracking</p>
-                    <p className="text-muted-foreground">
-                      Never miss a subscription renewal. We'll track all your recurring payments automatically.
-                    </p>
+              <div className="flex items-center justify-center py-2">
+                <div className="relative h-8 w-full max-w-xs overflow-hidden rounded-lg bg-gradient-to-r from-money-green-500/10 via-money-green-400/20 to-money-green-500/10 border border-money-green-200/30 dark:border-money-green-700/30">
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pulse" />
+                  <div className="flex items-center justify-center h-full px-2">
+                    <div className="text-center">
+                      <p className="font-semibold text-money-green-700 dark:text-money-green-300 text-xs transition-all duration-500 ease-in-out">
+                        {features[currentFeatureIndex]}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -306,10 +301,10 @@ export default function GmailIntegrationPage() {
           {/* "Got it!" popup that appears after 6 seconds */}
           {showGotItPopup && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-xl border">
+              <div className="bg-gradient-to-br from-white via-gray-50 to-white dark:from-gray-800 dark:via-gray-700 dark:to-gray-800 rounded-2xl p-8 shadow-2xl border border-gray-200/50 dark:border-gray-600/50 backdrop-blur-sm max-w-xs w-full mx-4">
                 <Button
                   onClick={handleClosePopup}
-                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white rounded-lg px-8 py-3"
+                  className="w-full bg-gradient-to-r from-money-green-500 to-money-green-600 hover:from-money-green-600 hover:to-money-green-700 text-white rounded-xl px-10 py-4 text-lg font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 border-0"
                 >
                   Got it!
                 </Button>

@@ -2,9 +2,23 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Banknote, Target, ArrowDownCircle, Bot, Clock, Mail, TrendingUp, TrendingDown } from "lucide-react"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Input } from "@/components/ui/input"
+import { toast } from "@/components/ui/use-toast"
+import {
+  Banknote,
+  Target,
+  ArrowDownCircle,
+  Bot,
+  Clock,
+  Mail,
+  TrendingUp,
+  TrendingDown,
+  CreditCard,
+  Calendar,
+  Building2,
+} from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import OnboardingBanner from "@/components/main/onboarding-banner"
 import { SpendingSummary } from "@/components/main/spending-summary"
@@ -47,6 +61,39 @@ interface BankAccount {
   debit_card_last4?: string
 }
 
+interface SubscriptionStats {
+  active_subscriptions: number
+  monthly_cost: number
+  annual_cost: number
+  total_subscriptions: number
+}
+
+interface Subscription {
+  id: string
+  merchant: string
+  amount: number
+  next_date: string
+  last_use_date: string
+  bank_name: string
+  account_last4: string
+  cadence: string
+  currency: string
+}
+
+interface GoalAllocation {
+  id: string
+  name: string
+  monthly_allocation: number
+  target_amount: number
+  current_amount: number
+}
+
+interface PartialAllocationState {
+  goalId: string | null
+  isOpen: boolean
+  amount: string
+}
+
 export default function DashboardPage() {
   const [recentExpenses, setRecentExpenses] = useState<RecentExpense[]>([])
   const [userId, setUserId] = useState<string | null>(null)
@@ -64,6 +111,17 @@ export default function DashboardPage() {
   const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(true)
   const [oauthSuccessState, setOauthSuccessState] = useState(false)
   const [hasRequestedPermission, setHasRequestedPermission] = useState(false)
+  const [subscriptionStats, setSubscriptionStats] = useState<SubscriptionStats | null>(null)
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
+  const [loadingSubscriptions, setLoadingSubscriptions] = useState(false)
+  const [showSubscriptionsPopup, setShowSubscriptionsPopup] = useState(false)
+  const [goalAllocations, setGoalAllocations] = useState<GoalAllocation[]>([])
+  const [partialAllocation, setPartialAllocation] = useState<PartialAllocationState>({
+    goalId: null,
+    isOpen: false,
+    amount: "",
+  })
+  const [isUpdatingGoal, setIsUpdatingGoal] = useState(false)
   const supabase = createClient()
   const router = useRouter()
 
@@ -308,6 +366,161 @@ export default function DashboardPage() {
     document.addEventListener("touchend", handleTouchEnd)
   }
 
+  const fetchSubscriptionStats = async (currentUserId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("subscription_stats")
+        .select("active_subscriptions, monthly_cost, annual_cost, total_subscriptions")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error) {
+        console.error("Error fetching subscription stats:", error)
+        return
+      }
+
+      if (data) {
+        setSubscriptionStats(data)
+      }
+    } catch (error) {
+      console.error("Error in fetchSubscriptionStats:", error)
+    }
+  }
+
+  const fetchSubscriptions = async (currentUserId: string) => {
+    setLoadingSubscriptions(true)
+    try {
+      const { data, error } = await supabase
+        .from("subscriptions")
+        .select("id, merchant, amount, next_date, last_use_date, bank_name, account_last4, cadence, currency")
+        .eq("user_id", currentUserId)
+        .order("next_date", { ascending: true })
+
+      if (error) {
+        console.error("Error fetching subscriptions:", error)
+        return
+      }
+
+      if (data) {
+        setSubscriptions(data)
+      }
+    } catch (error) {
+      console.error("Error in fetchSubscriptions:", error)
+    } finally {
+      setLoadingSubscriptions(false)
+    }
+  }
+
+  const fetchGoalAllocations = useCallback(async () => {
+    if (!userId) return
+
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("goals")
+        .select("id, name, target_amount, current_amount")
+        .eq("user_id", userId)
+        .eq("status", "active")
+
+      if (error) {
+        console.error("Error fetching goal allocations:", error)
+        return
+      }
+
+      // Calculate monthly allocation (assuming 12 months to reach target)
+      const allocations: GoalAllocation[] = data
+        .map((goal) => ({
+          id: goal.id,
+          name: goal.name,
+          monthly_allocation: Math.round((goal.target_amount - goal.current_amount) / 12),
+          target_amount: goal.target_amount,
+          current_amount: goal.current_amount,
+        }))
+        .filter((goal) => goal.monthly_allocation > 0) // Only show goals that need allocation
+
+      // Shuffle and take maximum 2 goals
+      const shuffled = allocations.sort(() => Math.random() - 0.5)
+      setGoalAllocations(shuffled.slice(0, 2))
+    } catch (error) {
+      console.error("Error fetching goal allocations:", error)
+    }
+  }, [userId])
+
+  const handleGoalAllocation = async (goalId: string, amount: number) => {
+    if (!userId || isUpdatingGoal) return
+
+    setIsUpdatingGoal(true)
+    try {
+      const supabase = createClient()
+
+      // Get current goal data including milestones
+      const { data: currentGoal, error: fetchError } = await supabase
+        .from("goals")
+        .select("current_amount, milestones")
+        .eq("id", goalId)
+        .eq("user_id", userId)
+        .single()
+
+      if (fetchError) throw fetchError
+
+      // Prepare new milestone entry
+      const currentDate = new Date().toISOString().split("T")[0] // YYYY-MM-DD format
+      const newMilestone = {
+        date: currentDate,
+        amount: amount,
+      }
+
+      // Get existing milestones or initialize empty array
+      let existingMilestones = []
+      if (currentGoal.milestones && Array.isArray(currentGoal.milestones)) {
+        existingMilestones = currentGoal.milestones
+      }
+
+      // Append new milestone
+      const updatedMilestones = [...existingMilestones, newMilestone]
+
+      // Update with new amount and milestones
+      const { error: updateError } = await supabase
+        .from("goals")
+        .update({
+          current_amount: currentGoal.current_amount + amount,
+          milestones: updatedMilestones,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", goalId)
+        .eq("user_id", userId)
+
+      if (updateError) throw updateError
+
+      // Remove the goal from the list
+      setGoalAllocations((prev) => prev.filter((goal) => goal.id !== goalId))
+
+      // Close partial allocation modal if open
+      setPartialAllocation({ goalId: null, isOpen: false, amount: "" })
+
+      toast({
+        title: "Goal Updated",
+        description: "Your allocation has been recorded successfully!",
+      })
+    } catch (error) {
+      console.error("Error updating goal:", error)
+      toast({
+        title: "Error",
+        description: "Failed to update goal allocation. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsUpdatingGoal(false)
+    }
+  }
+
+  const handlePartialSubmit = () => {
+    const amount = Number.parseFloat(partialAllocation.amount)
+    if (partialAllocation.goalId && amount > 0) {
+      handleGoalAllocation(partialAllocation.goalId, amount)
+    }
+  }
+
   useEffect(() => {
     const setupPage = async () => {
       const urlParams = new URLSearchParams(window.location.search)
@@ -335,6 +548,8 @@ export default function DashboardPage() {
         fetchGoals(user.id)
         fetchBankAccounts(user.id) // Fetch initial data
         fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
+        fetchSubscriptionStats(user.id)
+        fetchGoalAllocations()
 
         if (!hasRequestedPermission) {
           try {
@@ -375,7 +590,7 @@ export default function DashboardPage() {
       }
     }
     setupPage()
-  }, [supabase, fetchBankAccounts, hasRequestedPermission])
+  }, [supabase, fetchBankAccounts, hasRequestedPermission, fetchGoalAllocations])
 
   const formatTransactionDate = (dateString: string) => {
     const transactionDate = new Date(dateString)
@@ -481,8 +696,8 @@ export default function DashboardPage() {
         <Card className="cred-card">
           <CardContent className="p-4">
             <div className="flex flex-col items-center justify-center text-center space-y-4">
-              <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-                <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+              <div className="p-3 bg-blue-500/20 rounded-full">
+                <Clock className="h-4 w-4 text-blue-400" />
               </div>
               <div>
                 <p className="font-semibold">Processing Your Account Details</p>
@@ -506,6 +721,32 @@ export default function DashboardPage() {
         </Card>
       )
     }
+  }
+
+  const handleViewSubscriptions = () => {
+    if (userId) {
+      fetchSubscriptions(userId)
+    }
+    setShowSubscriptionsPopup(true)
+  }
+
+  const formatSubscriptionDate = (dateString: string | null) => {
+    if (!dateString || dateString === null || dateString === "null") {
+      return "Not available"
+    }
+
+    const date = new Date(dateString)
+
+    // Check if the date is invalid (including Unix epoch)
+    if (isNaN(date.getTime()) || date.getFullYear() === 1970) {
+      return "Not available"
+    }
+
+    return date.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })
   }
 
   return (
@@ -762,7 +1003,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Goals Section */}
-        <div className="space-y-3 pb-8">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
             <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
@@ -770,40 +1011,58 @@ export default function DashboardPage() {
             </Button>
           </div>
 
-          <div className="grid gap-3">
-            {goals.length > 0 ? (
-              goals.map((goal) => (
-                <div key={goal.id} className={`financial-card ${goal.card_type}`}>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-3 bg-white/10 rounded-xl">{goal.icon}</div>
-                      <div>
-                        <h3 className="text-white font-semibold">{goal.name}</h3>
-                        <p className="text-white/70 text-sm">
-                          ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
-                          {goal.target_amount.toLocaleString("en-IN")}
+          <div className="space-y-3">
+            {goalAllocations.length > 0 ? (
+              goalAllocations.map((goal, index) => {
+                const { icon, card_type } = getGoalIconAndColor(goal.name, index)
+
+                return (
+                  <div key={goal.id} className={`financial-card ${card_type}`}>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <div className="p-2 bg-white/10 rounded-xl">{icon}</div>
+                          <div>
+                            <h3 className="font-semibold text-white">{goal.name}</h3>
+                            <p className="text-sm text-white/70">
+                              Monthly allocation: ₹{goal.monthly_allocation.toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-white/60">Target</p>
+                          <p className="font-medium text-white">₹{goal.target_amount.toLocaleString("en-IN")}</p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <p className="text-sm text-white/90">
+                          Have you allocated ₹{goal.monthly_allocation.toLocaleString("en-IN")} for this goal this
+                          month?
                         </p>
+
+                        <div className="flex gap-2">
+                          <Button
+                            onClick={() => handleGoalAllocation(goal.id, goal.monthly_allocation)}
+                            disabled={isUpdatingGoal}
+                            className="flex-1 bg-white/20 hover:bg-white/30 text-white border-white/20"
+                          >
+                            {isUpdatingGoal ? "Updating..." : "Yes"}
+                          </Button>
+
+                          <Button
+                            onClick={() => setPartialAllocation({ goalId: goal.id, isOpen: true, amount: "" })}
+                            disabled={isUpdatingGoal}
+                            className="flex-1 bg-white/10 hover:bg-white/20 text-white border-white/20"
+                          >
+                            Partially
+                          </Button>
+                        </div>
                       </div>
                     </div>
-                    <Badge className="bg-white/20 text-white border-0">{goal.progress.toFixed(0)}%</Badge>
                   </div>
-
-                  <div className="mb-3">
-                    <div className="bg-white/20 rounded-full h-2 overflow-hidden">
-                      <div
-                        className="bg-white h-full transition-all duration-500 ease-out rounded-full"
-                        style={{ width: `${goal.progress}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <p className="text-white/70 text-xs">
-                      ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
-                    </p>
-                  </div>
-                </div>
-              ))
+                )
+              })
             ) : (
               <Card className="cred-card">
                 <CardContent className="p-4">
@@ -813,8 +1072,8 @@ export default function DashboardPage() {
                         <Target className="text-purple-400" />
                       </div>
                       <div>
-                        <p className="font-semibold">No Goals Yet</p>
-                        <p className="text-sm text-muted-foreground">Start setting your financial goals</p>
+                        <p className="font-semibold">All Goals Up to Date</p>
+                        <p className="text-sm text-muted-foreground">Great job on your allocations!</p>
                       </div>
                     </div>
                   </div>
@@ -823,6 +1082,162 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
+
+        {partialAllocation.isOpen && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <Card className="w-full max-w-sm">
+              <CardContent className="p-6">
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="font-semibold">Enter Partial Amount</h3>
+                    <p className="text-sm text-muted-foreground">How much did you allocate for this goal?</p>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="text-lg">₹</span>
+                    <Input
+                      type="number"
+                      placeholder="0"
+                      value={partialAllocation.amount}
+                      onChange={(e) => setPartialAllocation((prev) => ({ ...prev, amount: e.target.value }))}
+                      className="flex-1 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [-moz-appearance:textfield]"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => setPartialAllocation({ goalId: null, isOpen: false, amount: "" })}
+                      variant="outline"
+                      className="flex-1"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handlePartialSubmit}
+                      disabled={
+                        !partialAllocation.amount || Number.parseFloat(partialAllocation.amount) <= 0 || isUpdatingGoal
+                      }
+                      className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                    >
+                      {isUpdatingGoal ? "Updating..." : "✓ Confirm"}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {subscriptionStats && subscriptionStats.active_subscriptions > 0 && (
+          <div className="space-y-3 pb-8">
+            <Card className="cred-card">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                      <CreditCard className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">
+                        You have {subscriptionStats.active_subscriptions} active subscription
+                        {subscriptionStats.active_subscriptions !== 1 ? "s" : ""}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Monthly cost: ₹{subscriptionStats.monthly_cost?.toLocaleString("en-IN") || 0}
+                      </p>
+                    </div>
+                  </div>
+                  <Sheet open={showSubscriptionsPopup} onOpenChange={setShowSubscriptionsPopup}>
+                    <SheetTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300"
+                        onClick={handleViewSubscriptions}
+                      >
+                        View All
+                      </Button>
+                    </SheetTrigger>
+                    <SheetContent side="bottom" className="h-[80vh]">
+                      <SheetHeader>
+                        <SheetTitle>Your Subscriptions</SheetTitle>
+                        <SheetDescription>Manage and track all your active subscriptions</SheetDescription>
+                      </SheetHeader>
+                      <div className="mt-6 space-y-4 overflow-y-auto max-h-[calc(80vh-120px)]">
+                        {loadingSubscriptions ? (
+                          <div className="flex items-center justify-center py-8">
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                          </div>
+                        ) : subscriptions.length > 0 ? (
+                          subscriptions.map((subscription) => (
+                            <Card key={subscription.id} className="cred-card">
+                              <CardContent className="p-4">
+                                <div className="flex items-start justify-between mb-3">
+                                  <div className="flex items-center space-x-3">
+                                    <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                                      <CreditCard className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                                    </div>
+                                    <div>
+                                      <h3 className="font-semibold">{subscription.merchant}</h3>
+                                      <p className="text-sm text-muted-foreground capitalize">
+                                        {subscription.cadence || "Monthly"} • {subscription.currency || "INR"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="font-bold text-lg">₹{subscription.amount.toLocaleString("en-IN")}</p>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4 text-sm">
+                                  <div className="flex items-center space-x-2">
+                                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                                    <div>
+                                      <p className="text-muted-foreground">Next Payment</p>
+                                      <p className="font-medium">{formatSubscriptionDate(subscription.next_date)}</p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center space-x-2">
+                                    <Clock className="h-4 w-4 text-muted-foreground" />
+                                    <div>
+                                      <p className="text-muted-foreground">Last Used</p>
+                                      <p className="font-medium">
+                                        {formatSubscriptionDate(subscription.last_use_date)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="mt-3 pt-3 border-t border-border">
+                                  <div className="flex items-center justify-between text-sm">
+                                    <div className="flex items-center space-x-2">
+                                      <Building2 className="h-4 w-4 text-muted-foreground" />
+                                      <span className="text-muted-foreground">{subscription.bank_name}</span>
+                                    </div>
+                                    <span className="font-mono text-muted-foreground">
+                                      •••• {subscription.account_last4}
+                                    </span>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))
+                        ) : (
+                          <div className="text-center py-8">
+                            <CreditCard className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                            <p className="text-muted-foreground">No subscription details found</p>
+                          </div>
+                        )}
+                      </div>
+                    </SheetContent>
+                  </Sheet>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </div>
 
       {/* Gmail Integration Popup */}

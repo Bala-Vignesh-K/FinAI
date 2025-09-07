@@ -18,8 +18,6 @@ export function DoughnutChart({ data, onSegmentClick }: DoughnutChartProps) {
   const [hoveredSegment, setHoveredSegment] = useState<number | null>(null)
   const [clickedSegment, setClickedSegment] = useState<number | null>(null)
 
-  console.log("DoughnutChart received data:", data)
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Element
@@ -35,7 +33,6 @@ export function DoughnutChart({ data, onSegmentClick }: DoughnutChartProps) {
   }, [])
 
   if (!data || !Array.isArray(data) || data.length === 0) {
-    console.log("DoughnutChart: No valid data provided")
     return (
       <div className="w-full h-80 flex items-center justify-center">
         <p className="text-muted-foreground">No data available for chart</p>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Chatbox } from "@/components/main/chatbox"
@@ -178,6 +178,7 @@ export default function InsightsPage() {
   const [currentMetricIndex, setCurrentMetricIndex] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const isRefreshingRef = useRef(false)
 
   const supabase = createClient()
 
@@ -391,52 +392,61 @@ export default function InsightsPage() {
   }
 
   const handleRefreshTransactions = async () => {
-    if (!userId || isRefreshing) return
+    if (!userId || isRefreshingRef.current) return
 
+    isRefreshingRef.current = true
     setIsRefreshing(true)
+
     try {
-      const response = await fetch(`https://finapp-j49d.onrender.com/extract_since_last/${userId}`, {
+      const apiUrl = `https://finapp-j49d.onrender.com/extract_since_last/${userId}`
+      console.log("[v0] Making POST request to:", apiUrl)
+      console.log("[v0] Request body: user_id as URL parameter")
+
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          Accept: "application/json",
         },
+        body: `user_id=${encodeURIComponent(userId)}`,
       })
 
-      if (response.ok) {
+      console.log("[v0] Response status:", response.status)
+      console.log("[v0] Response ok:", response.ok)
+      console.log("[v0] Response headers:", Object.fromEntries(response.headers.entries()))
+
+      if (!response.ok) {
+        console.log("[v0] Response not ok, status:", response.status)
+        const errorText = await response.text()
+        console.log("[v0] Error response body:", errorText)
+        toast.error("Failed to refresh transactions. Please try again.")
+        return
+      }
+
+      const data = await response.json()
+      console.log("[v0] Response body (full):", JSON.stringify(data, null, 2))
+      console.log("[v0] Response success value:", data.success)
+      console.log("[v0] Response user_id:", data.user_id)
+      console.log("[v0] Response emails_processed:", data.emails_processed)
+      console.log("[v0] Response transactions_found:", data.transactions_found)
+      console.log("[v0] Response transactions_stored:", data.transactions_stored)
+
+      if (data.success === true) {
         toast.success("Transactions refreshed successfully!")
-        // Refresh the data after successful API call
         await fetchInsightsData(userId)
       } else {
+        console.log("[v0] API returned success: false")
         toast.error("Failed to refresh transactions. Please try again.")
       }
     } catch (error) {
-      console.error("Error refreshing transactions:", error)
+      console.error("[v0] Error refreshing transactions:", error)
+      console.log("[v0] Error type:", error.constructor.name)
+      console.log("[v0] Error message:", error.message)
       toast.error("Failed to refresh transactions. Please try again.")
     } finally {
+      isRefreshingRef.current = false
       setIsRefreshing(false)
     }
   }
-
-  useEffect(() => {
-    const setupPage = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (user) {
-        setUserId(user.id)
-        await fetchInsightsChatHistory(user.id)
-      } else {
-        setLoading(false)
-      }
-    }
-    setupPage()
-  }, [supabase])
-
-  useEffect(() => {
-    if (userId) {
-      fetchInsightsData(userId)
-    }
-  }, [userId, selectedMonth, fetchInsightsData])
 
   const handleAddTransaction = async (newTransaction: Partial<Expense>) => {
     if (!userId) return
@@ -494,13 +504,18 @@ export default function InsightsPage() {
         body: JSON.stringify({ user_id: userId, message: message }),
       })
 
+      console.log("[v0] Response status:", response.status)
+      console.log("[v0] Response ok:", response.ok)
+
       if (!response.ok) throw new Error("API request failed")
 
       const data = await response.json()
+      console.log("[v0] Response data:", data)
+
       const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
       setInsightsMessages((prev) => [...prev, aiReply])
     } catch (error) {
-      console.error("Error in insights chat:", error)
+      console.error("[v0] Error in insights chat:", error)
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         text: "Sorry, I couldn't process that. Please try again.",
@@ -613,6 +628,27 @@ export default function InsightsPage() {
     setTimeout(() => setIsAutoPlaying(true), 5000)
   }
 
+  useEffect(() => {
+    const setupPage = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (user) {
+        setUserId(user.id)
+        await fetchInsightsChatHistory(user.id)
+      } else {
+        setLoading(false)
+      }
+    }
+    setupPage()
+  }, [supabase])
+
+  useEffect(() => {
+    if (userId) {
+      fetchInsightsData(userId)
+    }
+  }, [userId, selectedMonth, fetchInsightsData])
+
   return (
     <>
       <div className="container mx-auto p-1 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
@@ -629,14 +665,19 @@ export default function InsightsPage() {
               onClick={handleRefreshTransactions}
               disabled={isRefreshing}
               size="sm"
-              className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none" // Changed from blue to orange color scheme
+              className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none"
             >
               {isRefreshing ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  Fetching
+                </>
               ) : (
-                <RefreshCw className="h-4 w-4 mr-2" /> // Changed from TrendingUp to RefreshCw icon
+                <>
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Update Expenses
+                </>
               )}
-              Update Expenses
             </Button>
           </div>
         </div>
