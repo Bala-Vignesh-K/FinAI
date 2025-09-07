@@ -11,6 +11,7 @@ import { useEffect, useState } from "react"
 export default function WelcomePage() {
   const router = useRouter()
   const [currentFeatureIndex, setCurrentFeatureIndex] = useState(0)
+  const [mounted, setMounted] = useState(false)
 
   const features = [
     { emoji: "📊", title: "Smart Tracking", description: "Auto-categorize expenses" },
@@ -18,6 +19,10 @@ export default function WelcomePage() {
     { emoji: "💡", title: "AI Insights", description: "Get personalized recommendations" },
     { emoji: "🔒", title: "Secure", description: "Your data is encrypted and private" },
   ]
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -28,6 +33,10 @@ export default function WelcomePage() {
 
   const handleGetStarted = () => {
     router.push("/onboarding/step-2")
+  }
+
+  if (!mounted) {
+    return null
   }
 
   return (
@@ -55,12 +64,7 @@ export default function WelcomePage() {
 
               <div className="relative flex flex-col items-center justify-center py-3 px-4">
                 <div className="text-center space-y-1">
-                  <div
-                    className="text-2xl transform transition-all duration-700 ease-in-out hover:scale-110"
-                    style={{
-                      color: document?.documentElement?.classList?.contains("dark") ? "#ffffff" : "#1f2937",
-                    }}
-                  >
+                  <div className="text-2xl transform transition-all duration-700 ease-in-out hover:scale-110 text-gray-800 dark:text-white">
                     {features[currentFeatureIndex].emoji}
                   </div>
 
