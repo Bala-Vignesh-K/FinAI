@@ -61,9 +61,9 @@ export const getOAuthRedirectUri = (): string => {
   const platform = getOAuthPlatform();
   
   if (platform === 'android') {
-    return 'com.moneypal.app://oauth';
+    return 'com.unmay.moneypal://oauth';
   } else if (platform === 'ios') {
-    return 'com.moneypal.app://oauth';
+    return 'com.unmay.moneypal://oauth';
   } else {
     // Web platform
     if (typeof window !== 'undefined') {

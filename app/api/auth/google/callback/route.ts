@@ -169,7 +169,7 @@ export async function GET(request: NextRequest) {
       // Mobile platform - redirect to mobile app via deep link
       // Note: The @capacitor/browser should be closed before this redirect
       // to ensure the browser doesn't cover the app
-      const mobileRedirectUrl = `com.moneypal.app://oauth-success?success=connected&email=${encodeURIComponent(userInfo.email)}`
+      const mobileRedirectUrl = `com.unmay.moneypal://oauth-success?success=connected&email=${encodeURIComponent(userInfo.email)}`
       return NextResponse.redirect(mobileRedirectUrl)
     } else {
       const successRedirect = customRedirectUri || "/onboarding/step-3?success=connected"
@@ -181,7 +181,7 @@ export async function GET(request: NextRequest) {
 
     // Handle errors based on platform
     if (platform === "android" || platform === "ios") {
-      const mobileErrorUrl = `com.moneypal.app://oauth-error?error=${encodeURIComponent(errorMessage)}`
+      const mobileErrorUrl = `com.unmay.moneypal://oauth-error?error=${encodeURIComponent(errorMessage)}`
       return NextResponse.redirect(mobileErrorUrl)
     } else {
       const errorRedirect =
