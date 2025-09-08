@@ -10,6 +10,7 @@ import { CreateGroupDialog } from "@/components/main/create-group-dialog"
 import { SelectExpenseDialog, type SelectedTransaction } from "@/components/main/select-expense-dialog"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
 import { useRouter } from "next/navigation"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 interface Group {
   id: string
@@ -40,7 +41,7 @@ export default function SplitPage() {
       const {
         data: { user },
         error: userError,
-      } = await supabase.auth.getUser()
+      } = await getCurrentUser()
       if (userError || !user) {
         toast.error("Please log in to continue")
         return

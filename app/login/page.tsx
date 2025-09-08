@@ -10,6 +10,7 @@ import { Mail, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
+import { TEST_USER_EMAIL, TEST_USER_OTP, setTestUserSession } from "@/lib/test-user"
 
 // Simple OTP input component
 function OTPInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -80,8 +81,7 @@ export default function LoginPage() {
     setLoading(true)
     setError("")
 
-    // Check if this is the test user
-    if (email === "testuser@gmail.com") {
+    if (email === TEST_USER_EMAIL) {
       setIsTestUser(true)
       setOtpSent(true)
       setLoading(false)
@@ -130,9 +130,10 @@ export default function LoginPage() {
     setLoading(true)
     setError("")
 
-    // Handle test user bypass
-    if (isTestUser && email === "testuser@gmail.com") {
-      if (otp === "123456") {
+    if (isTestUser && email === TEST_USER_EMAIL) {
+      if (otp === TEST_USER_OTP) {
+        // Set test user session in localStorage
+        setTestUserSession(true)
         // Redirect to dashboard for test user
         router.push("/dashboard")
         return
@@ -158,6 +159,8 @@ export default function LoginPage() {
         setLoading(false)
         return
       }
+
+      setTestUserSession(false)
 
       // Redirect to dashboard after successful login
       router.push("/dashboard")

@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
-import { Paperclip, Send, Loader2 } from "lucide-react"
+import { Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ChatTable } from "@/components/ui/chat-table"
 
@@ -472,10 +472,6 @@ export function Chatbox({
       </ScrollArea>
 
       <div className="flex items-center gap-2 border-t p-2 bg-muted/20 lg:fixed lg:bottom-0 lg:left-0 lg:right-0 lg:z-10 lg:bg-background/95 lg:backdrop-blur-sm lg:border-t lg:p-8 lg:mb-8">
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 h-8 w-8 lg:h-12 lg:w-12">
-          <Paperclip className="h-4 w-4 lg:h-5 lg:w-5" />
-          <span className="sr-only">Attach file</span>
-        </Button>
         <Input
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}

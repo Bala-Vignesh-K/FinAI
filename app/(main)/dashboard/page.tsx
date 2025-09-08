@@ -30,6 +30,7 @@ import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup
 import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
 import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
 import { notificationService } from "@/lib/notifications"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 interface RecentExpense {
   id: string
@@ -372,7 +373,7 @@ export default function DashboardPage() {
         .from("subscription_stats")
         .select("active_subscriptions, monthly_cost, annual_cost, total_subscriptions")
         .eq("user_id", currentUserId)
-        .single()
+        .maybeSingle()
 
       if (error) {
         console.error("Error fetching subscription stats:", error)
@@ -381,6 +382,14 @@ export default function DashboardPage() {
 
       if (data) {
         setSubscriptionStats(data)
+      } else {
+        // Set default values if no subscription stats exist for this user
+        setSubscriptionStats({
+          active_subscriptions: 0,
+          monthly_cost: 0,
+          annual_cost: 0,
+          total_subscriptions: 0,
+        })
       }
     } catch (error) {
       console.error("Error in fetchSubscriptionStats:", error)
@@ -522,75 +531,50 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    const setupPage = async () => {
-      const urlParams = new URLSearchParams(window.location.search)
-      const oauthSuccess = urlParams.get("success") === "connected"
+    const initializeUser = async () => {
+      console.log("[v0] Dashboard: Initializing user")
+      try {
+        const result = await getCurrentUser()
+        console.log("[v0] Dashboard: getCurrentUser result:", result)
 
-      if (oauthSuccess) {
-        setGmailIntegrationComplete(true)
-        setShowGmailPopup(true)
-        setOauthSuccessState(true)
+        if (result.error) {
+          console.error("[v0] Dashboard: Auth error:", result.error)
+          return
+        }
 
-        // Clean up URL parameter
-        const newUrl = window.location.pathname
-        window.history.replaceState({}, "", newUrl)
-      }
+        const { user } = result.data
+        if (user) {
+          console.log("[v0] Dashboard: User found:", user.id)
+          setUserId(user.id)
+          setUserCreatedAt(user.created_at)
+          setIsNewUser(checkIfNewUser(user.created_at))
+          fetchPastEmailsReadStatus(user.id)
+          fetchRecentExpenses(user.id)
+          fetchGoals(user.id)
+          fetchBankAccounts(user.id) // Fetch initial data
+          fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
+          fetchSubscriptionStats(user.id)
+          fetchGoalAllocations()
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (user) {
-        setUserId(user.id)
-        setUserCreatedAt(user.created_at)
-        setIsNewUser(checkIfNewUser(user.created_at))
-        fetchPastEmailsReadStatus(user.id)
-        fetchRecentExpenses(user.id)
-        fetchGoals(user.id)
-        fetchBankAccounts(user.id) // Fetch initial data
-        fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
-        fetchSubscriptionStats(user.id)
-        fetchGoalAllocations()
-
-        if (!hasRequestedPermission) {
-          try {
-            await notificationService.requestPermission()
-            setHasRequestedPermission(true)
-          } catch (error) {
-            console.error("Failed to request notification permission:", error)
-            setHasRequestedPermission(true) // Mark as requested even if failed
+          if (!hasRequestedPermission) {
+            try {
+              await notificationService.requestPermission()
+              setHasRequestedPermission(true)
+            } catch (error) {
+              console.error("Failed to request notification permission:", error)
+              setHasRequestedPermission(true) // Mark as requested even if failed
+            }
           }
+        } else {
+          console.log("[v0] Dashboard: No user found")
         }
-
-        if (!oauthSuccess) {
-          await checkGmailIntegration(user.id)
-        }
-
-        const channel = supabase
-          .channel(`bank_accounts_changes_for_${user.id}`)
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: "bank_accounts",
-              filter: `user_id=eq.${user.id}`,
-            },
-            () => {
-              // Refetch on any change
-              fetchBankAccounts(user.id)
-            },
-          )
-          .subscribe()
-
-        return () => {
-          supabase.removeChannel(channel)
-        }
-      } else {
-        setLoadingAccounts(false)
+      } catch (error) {
+        console.error("[v0] Dashboard: Error initializing user:", error)
       }
     }
-    setupPage()
-  }, [supabase, fetchBankAccounts, hasRequestedPermission, fetchGoalAllocations])
+
+    initializeUser()
+  }, [hasRequestedPermission])
 
   const formatTransactionDate = (dateString: string) => {
     const transactionDate = new Date(dateString)

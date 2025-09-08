@@ -8,6 +8,7 @@ import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { createClient } from "@/lib/supabase/client"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 import {
   PieChart,
   TrendingUp,
@@ -617,23 +618,11 @@ export default function InsightsPage() {
     return () => clearInterval(interval)
   }, [metricsData.length, isAutoPlaying])
 
-  const handleCardSwipe = (direction: number) => {
-    setIsAutoPlaying(false)
-    if (direction > 0) {
-      setCurrentMetricIndex((prev) => (prev + 1) % metricsData.length)
-    } else {
-      setCurrentMetricIndex((prev) => (prev - 1 + metricsData.length) % metricsData.length)
-    }
-
-    // Resume auto-play after 5 seconds
-    setTimeout(() => setIsAutoPlaying(true), 5000)
-  }
-
   useEffect(() => {
     const setupPage = async () => {
       const {
         data: { user },
-      } = await supabase.auth.getUser()
+      } = await getCurrentUser()
       if (user) {
         setUserId(user.id)
         await fetchInsightsChatHistory(user.id)

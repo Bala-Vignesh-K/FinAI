@@ -1,12 +1,21 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 export async function POST(request: NextRequest) {
   try {
-    const { user_id, message } = await request.json()
+    const {
+      data: { user },
+      error: authError,
+    } = await getCurrentUser()
 
-    if (!user_id || !message) {
-      return NextResponse.json({ error: "Missing user_id or message" }, { status: 400 })
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const { message } = await request.json()
+
+    if (!message) {
+      return NextResponse.json({ error: "Missing message" }, { status: 400 })
     }
 
     const controller = new AbortController()
@@ -19,7 +28,7 @@ export async function POST(request: NextRequest) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          user_id,
+          user_id: user.id, // Use authenticated user's ID instead of request body user_id
           message,
         }),
         signal: controller.signal,

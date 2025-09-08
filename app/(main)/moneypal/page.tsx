@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Bot, Target, BarChart3, AlertTriangle, Menu } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useSearchParams } from "next/navigation"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 interface ChatMessage {
   id: string
@@ -322,7 +323,7 @@ export default function FinAIPage() {
     const setupPage = async () => {
       const {
         data: { user },
-      } = await supabase.auth.getUser()
+      } = await getCurrentUser()
       if (user) {
         setUserId(user.id)
         await Promise.all([

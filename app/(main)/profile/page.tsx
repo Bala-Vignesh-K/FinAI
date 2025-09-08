@@ -13,6 +13,7 @@ import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
 import { DeleteAccountDialog } from "@/components/main/delete-account-dialog"
 import { ProfileGmailPopup } from "@/components/main/profile-gmail-popup"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 interface UserProfile {
   full_name: string | null
@@ -101,7 +102,7 @@ export default function ProfilePage() {
       const {
         data: { user },
         error: userError,
-      } = await supabase.auth.getUser()
+      } = await getCurrentUser()
 
       if (userError || !user) {
         console.error("User not authenticated for OAuth")
@@ -192,7 +193,7 @@ export default function ProfilePage() {
       try {
         const {
           data: { user },
-        } = await supabase.auth.getUser()
+        } = await getCurrentUser()
 
         if (user) {
           setUserId(user.id)
