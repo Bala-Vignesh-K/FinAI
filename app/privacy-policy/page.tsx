@@ -5,7 +5,7 @@ import Link from "next/link"
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-background p-4">
+    <div className="min-h-screen bg-background p-2 sm:p-4">
       <div className="max-w-4xl mx-auto">
         <div className="mb-6">
           <Button asChild variant="ghost" size="sm">
@@ -18,63 +18,67 @@ export default function PrivacyPolicyPage() {
 
         <Card>
           <CardHeader className="text-center">
-            <CardTitle className="text-3xl font-bold text-money-green-600 dark:text-money-green-400">
+            <CardTitle className="text-2xl sm:text-3xl font-bold text-money-green-600 dark:text-money-green-400">
               Privacy Policy
             </CardTitle>
-            <p className="text-muted-foreground">Last updated: August 4, 2025</p>
+            <p className="text-sm sm:text-base text-muted-foreground">Last updated: August 4, 2025</p>
           </CardHeader>
-          <CardContent className="prose prose-gray dark:prose-invert max-w-none">
+          <CardContent className="prose prose-gray dark:prose-invert max-w-none px-3 sm:px-6 text-sm sm:text-base">
             {/* The Highlights Section */}
-            <div className="bg-money-green-50 dark:bg-money-green-900/20 p-6 rounded-lg mb-8">
-              <h2 className="text-2xl font-bold text-money-green-600 dark:text-money-green-400 mb-4">The Highlights</h2>
-              <p className="mb-6 text-gray-700 dark:text-gray-300">
+            <div className="bg-money-green-50 dark:bg-money-green-900/20 p-3 sm:p-6 rounded-lg mb-6 sm:mb-8">
+              <h2 className="text-xl sm:text-2xl font-bold text-money-green-600 dark:text-money-green-400 mb-3 sm:mb-4">
+                The Highlights
+              </h2>
+              <p className="mb-4 sm:mb-6 text-xs sm:text-base text-gray-700 dark:text-gray-300">
                 Your time is valuable, but so is your data. If you skip reading the entire privacy policy, here are the
                 key points:
               </p>
 
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="flex items-start space-x-3">
-                  <Check className="h-5 w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                <div className="flex items-start space-x-2 sm:space-x-3">
+                  <Check className="h-4 w-4 sm:h-5 sm:w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <h3 className="font-semibold text-money-green-600 dark:text-money-green-400 mb-2">
+                    <h3 className="font-semibold text-sm sm:text-base text-money-green-600 dark:text-money-green-400 mb-1 sm:mb-2">
                       Only Financial Data Stored
                     </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
                       We only store transaction details from financial emails like bank alerts and UPI notifications. We
                       never store entire emails or personal content.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start space-x-3">
-                  <Check className="h-5 w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start space-x-2 sm:space-x-3">
+                  <Check className="h-4 w-4 sm:h-5 sm:w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <h3 className="font-semibold text-money-green-600 dark:text-money-green-400 mb-2">
+                    <h3 className="font-semibold text-sm sm:text-base text-money-green-600 dark:text-money-green-400 mb-1 sm:mb-2">
                       Data Stays in India
                     </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
                       Your financial data is stored on secure servers in India, compliant with all local regulations.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start space-x-3">
-                  <Check className="h-5 w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start space-x-2 sm:space-x-3">
+                  <Check className="h-4 w-4 sm:h-5 sm:w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <h3 className="font-semibold text-money-green-600 dark:text-money-green-400 mb-2">Never Sold</h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                    <h3 className="font-semibold text-sm sm:text-base text-money-green-600 dark:text-money-green-400 mb-1 sm:mb-2">
+                      Never Sold
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
                       We never sell, trade, or rent your personal financial information to third parties. Period.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start space-x-3">
-                  <Check className="h-5 w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start space-x-2 sm:space-x-3">
+                  <Check className="h-4 w-4 sm:h-5 sm:w-5 text-money-green-600 dark:text-money-green-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <h3 className="font-semibold text-money-green-600 dark:text-money-green-400 mb-2">
+                    <h3 className="font-semibold text-sm sm:text-base text-money-green-600 dark:text-money-green-400 mb-1 sm:mb-2">
                       You Control Your Data
                     </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
                       Delete your data anytime, export it in common formats, or choose which accounts to connect.
                     </p>
                   </div>
@@ -82,49 +86,51 @@ export default function PrivacyPolicyPage() {
               </div>
             </div>
 
-            <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
+            <h2 className="text-xl sm:text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-3 sm:mb-4">
               1. Introduction
             </h2>
-            <p className="mb-4">
+            <p className="mb-3 sm:mb-4">
               MoneyPal, operated by UnMay Global Private Limited ("we," "our," or "us") is committed to protecting your
               privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when
               you use our financial management application and related services (the "Service").
             </p>
 
-            <p className="mb-4">
+            <p className="mb-3 sm:mb-4">
               <strong>About MoneyPal:</strong> We're a bootstrapped startup founded by Bala and Mouni from IIT Madras,
               building the financial coach we always wanted. We're funded by our own savings and your trust, not by
               selling your data.
             </p>
 
-            <p className="mb-6">
+            <p className="mb-4 sm:mb-6">
               By using our Service, you agree to the collection and use of information in accordance with this policy.
             </p>
 
-            <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
+            <h2 className="text-xl sm:text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-3 sm:mb-4">
               2. Information We Collect
             </h2>
 
-            <h3 className="text-xl font-semibold mb-3">2.1 Personal Information</h3>
-            <p className="mb-3">We collect the following personal information when you register for our Service:</p>
-            <ul className="list-disc pl-6 mb-4">
+            <h3 className="text-lg sm:text-xl font-semibold mb-2 sm:mb-3">2.1 Personal Information</h3>
+            <p className="mb-2 sm:mb-3">
+              We collect the following personal information when you register for our Service:
+            </p>
+            <ul className="list-disc pl-4 sm:pl-6 mb-3 sm:mb-4">
               <li>Full name</li>
               <li>Email address</li>
               <li>Phone number (optional, for WhatsApp notifications)</li>
             </ul>
 
-            <h3 className="text-xl font-semibold mb-3">2.2 Financial Data (Email Analysis)</h3>
-            <p className="mb-3">
+            <h3 className="text-lg sm:text-xl font-semibold mb-2 sm:mb-3">2.2 Financial Data (Email Analysis)</h3>
+            <p className="mb-2 sm:mb-3">
               With your explicit consent, we access your email to identify financial transactions. However, we only
               extract and store specific transaction details from financial emails:
             </p>
 
-            <h4 className="text-lg font-semibold mb-3">What We Store:</h4>
-            <p className="mb-3">
+            <h4 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3">What We Store:</h4>
+            <p className="mb-2 sm:mb-3">
               <strong>Important:</strong> We never store entire emails. We only extract and store transaction details
               such as:
             </p>
-            <ul className="list-disc pl-6 mb-4">
+            <ul className="list-disc pl-4 sm:pl-6 mb-3 sm:mb-4">
               <li>Transaction amounts, dates, and merchant names from bank alerts</li>
               <li>Payment details from UPI notifications (PhonePe, Google Pay, Paytm, etc.)</li>
               <li>Purchase amounts and dates from credit card statements</li>
@@ -136,8 +142,8 @@ export default function PrivacyPolicyPage() {
               <li>Bill amounts and due dates from utility confirmations</li>
             </ul>
 
-            <h4 className="text-lg font-semibold mb-3">What We Never Store:</h4>
-            <ul className="list-disc pl-6 mb-4">
+            <h4 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3">What We Never Store:</h4>
+            <ul className="list-disc pl-4 sm:pl-6 mb-3 sm:mb-4">
               <li>Entire emails or email content</li>
               <li>Personal emails from friends, family, or colleagues</li>
               <li>Work-related emails</li>
@@ -146,13 +152,13 @@ export default function PrivacyPolicyPage() {
               <li>Any non-financial content</li>
             </ul>
 
-            <p className="mb-6">
+            <p className="mb-4 sm:mb-6">
               <strong>Data Minimization:</strong> We access your email to identify financial transactions, but we only
               extract and store the essential transaction details listed above. The entire email content is never stored
               in our systems.
             </p>
 
-            <h3 className="text-xl font-semibold mb-3">2.3 AI Analysis Data</h3>
+            <h3 className="text-xl sm:text-2xl font-semibold mb-3 sm:mb-4">2.3 AI Analysis Data</h3>
             <p className="mb-3">
               Our AI companions (MoneyPal, GoalsPal, and InsightsPal) analyze your stored financial data to provide
               personalized insights:
@@ -292,7 +298,7 @@ export default function PrivacyPolicyPage() {
               <li>Withdraw consent for processing your personal data at any time (this may limit some features).</li>
               <li>Lodge a complaint with our Grievance Officer regarding any concerns with our data practices.</li>
             </ul>
-            <p className="mb-6">To exercise these rights, please email us at contactbalavicky@gmail.com.</p>
+            <p className="mb-6">To exercise these rights, please email us at bala.vignesh@unmay.in.</p>
 
             <h2 className="text-2xl font-semibold text-money-green-600 dark:text-money-green-400 mb-4">
               5. Data Security
@@ -544,8 +550,8 @@ export default function PrivacyPolicyPage() {
               </p>
             </div>
 
-            <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-              <p className="text-sm text-muted-foreground">
+            <div className="bg-gray-50 dark:bg-gray-800 p-3 sm:p-4 rounded-lg">
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 This Privacy Policy is effective as of August 4, 2025. By using MoneyPal, you acknowledge that you have
                 read and understood this Privacy Policy.
               </p>
