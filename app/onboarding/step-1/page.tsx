@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { useRouter } from "next/navigation"
-import { HeroIllustration } from "@/components/onboarding/hero-illustration"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 
@@ -51,9 +50,16 @@ export default function WelcomePage() {
       </CardHeader>
       <CardContent className="space-y-1 sm:space-y-2 px-4 sm:px-6">
         <div className="flex justify-center py-0 sm:py-1">
-          <div className="scale-75 sm:scale-100">
-            <HeroIllustration />
-          </div>
+          <div
+            className="scale-75 sm:scale-100 w-full h-auto max-w-[280px] sm:max-w-[300px] aspect-square rounded-lg bg-cover bg-center bg-no-repeat"
+            style={{
+              backgroundImage:
+                "url('https://hebbkx1anhila5yf.public.blob.vercel-storage.com/hand-drawn-frugality-illustration-AFRtPUr32rUJPT4kF7wdpXmw9WOfXA.png')",
+              minHeight: "280px",
+            }}
+            role="img"
+            aria-label="Financial management illustration showing a person with piggy bank and dollar coins"
+          />
         </div>
 
         <div className="space-y-1 sm:space-y-2">
