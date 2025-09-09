@@ -45,7 +45,7 @@ export default function WelcomePage() {
           MoneyPal
         </CardTitle>
         <CardDescription className="text-center text-sm sm:text-base">
-          Your AI personal financial assistant
+          Your AI personal finance assistant
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-1 sm:space-y-2 px-4 sm:px-6">
