@@ -87,21 +87,10 @@ export function AllTransactionsPopup({
   const [accountFilter, setAccountFilter] = useState<string>("all")
   const [typeFilter, setTypeFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>(initialCategory || "all")
-  const [hasUserResetFilters, setHasUserResetFilters] = useState(false)
   
   useEffect(() => {
-    // Only set category filter from initialCategory if user hasn't manually reset filters
-    if (!hasUserResetFilters) {
-      setCategoryFilter(initialCategory || "all")
-    }
-  }, [initialCategory, hasUserResetFilters])
-
-  // Reset the user reset flag when popup opens with a new initial category
-  useEffect(() => {
-    if (isOpen && initialCategory) {
-      setHasUserResetFilters(false)
-    }
-  }, [isOpen, initialCategory])
+    setCategoryFilter(initialCategory || "all")
+  }, [initialCategory])
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
 
@@ -142,25 +131,14 @@ export function AllTransactionsPopup({
 
   // Determine what total to display based on filter state
   const displayTotal = useMemo(() => {
-    const hasActiveFilters = accountFilter !== "all" || typeFilter !== "all" || categoryFilter !== "all"
-    
-    if (hasActiveFilters) {
-      // Show filtered total when any filters are applied
-      return dynamicTotal
-    } else if (initialCategory && categoryTotal) {
-      // Show original category total when no filters and category was initially selected
-      return categoryTotal
-    } else {
-      // Show filtered total (which is all expenses when no filters)
-      return dynamicTotal
-    }
-  }, [dynamicTotal, accountFilter, typeFilter, categoryFilter, initialCategory, categoryTotal])
+    // Always use dynamicTotal - it calculates the correct total based on current filters
+    return dynamicTotal
+  }, [dynamicTotal])
 
   const clearFilters = () => {
     setAccountFilter("all")
     setTypeFilter("all")
     setCategoryFilter("all")
-    setHasUserResetFilters(true) // Mark that user has manually reset filters
   }
 
   const handleEdit = (transaction: Expense) => {
@@ -211,11 +189,14 @@ export function AllTransactionsPopup({
                   if (categoryFilter !== "all") filterLabels.push(categoryFilter)
                   
                   return `Filtered Total (${filterLabels.join(", ")}): ₹${displayTotal.toLocaleString("en-IN")}`
-                } else if (initialCategory && categoryTotal) {
-                  // Show original category total when no filters and category was initially selected
+                } else if (categoryFilter !== "all" && categoryFilter !== initialCategory) {
+                  // Show category total when a different category is selected (not the initial one)
+                  return `Total for ${categoryFilter}: ₹${displayTotal.toLocaleString("en-IN")}`
+                } else if (initialCategory && categoryFilter === initialCategory) {
+                  // Show original category total when no filters and original category is still selected
                   return `Total for ${initialCategory}: ₹${displayTotal.toLocaleString("en-IN")}`
                 } else {
-                  // Show overall total when no filters and no initial category
+                  // Show overall total when no filters and no specific category
                   return `Total Spending: ₹${displayTotal.toLocaleString("en-IN")}`
                 }
               })()}
@@ -274,7 +255,7 @@ export function AllTransactionsPopup({
               onClick={clearFilters}
               className="flex items-center justify-center gap-1 bg-gray-800/30 hover:bg-gray-800/50 border border-gray-700/50 transition-colors w-full py-2"
             >
-              <X className="h-4 w-4" /> View All (Reset Filters)
+              <X className="h-4 w-4" /> Clear Filters
             </Button>
           </div>
 
