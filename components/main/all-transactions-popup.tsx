@@ -87,9 +87,21 @@ export function AllTransactionsPopup({
   const [accountFilter, setAccountFilter] = useState<string>("all")
   const [typeFilter, setTypeFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>(initialCategory || "all")
+  const [hasUserResetFilters, setHasUserResetFilters] = useState(false)
+  
   useEffect(() => {
-    setCategoryFilter(initialCategory || "all")
-  }, [initialCategory])
+    // Only set category filter from initialCategory if user hasn't manually reset filters
+    if (!hasUserResetFilters) {
+      setCategoryFilter(initialCategory || "all")
+    }
+  }, [initialCategory, hasUserResetFilters])
+
+  // Reset the user reset flag when popup opens with a new initial category
+  useEffect(() => {
+    if (isOpen && initialCategory) {
+      setHasUserResetFilters(false)
+    }
+  }, [isOpen, initialCategory])
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Expense | null>(null)
 
@@ -148,6 +160,7 @@ export function AllTransactionsPopup({
     setAccountFilter("all")
     setTypeFilter("all")
     setCategoryFilter("all")
+    setHasUserResetFilters(true) // Mark that user has manually reset filters
   }
 
   const handleEdit = (transaction: Expense) => {
