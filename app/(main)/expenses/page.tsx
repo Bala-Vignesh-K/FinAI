@@ -312,53 +312,58 @@ export default function InsightsPage() {
       setAllExpenses(formattedExpenses)
       setRecentExpenses(formattedExpenses.slice(0, 4))
 
-      // Filter for debit transactions only, excluding Credit Repayment
-      const debitExpenses = formattedExpenses.filter(
+      // Calculate net spending: include both debits and credits (refunds), exclude Credit Repayment
+      const netExpenses = formattedExpenses.filter(
         (e) =>
-          isDebitTransaction(e.direction) &&
           VALID_CATEGORIES.includes(e.spend_category as any) &&
           e.spend_category !== "Credit Repayment",
       )
 
-      const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
-      setTotalSpent(total)
+      const netTotal = netExpenses.reduce((sum, exp) => {
+        const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
+        return sum + amount
+      }, 0)
+      setTotalSpent(netTotal)
 
-      // Calculate credit card and bank account spending (also excluding Credit Repayment)
+      // Calculate credit card and bank account spending (net: debits - credits, excluding Credit Repayment)
       const creditCardLast4Numbers = (bankAccounts || []).map((account) => account.credit_card_last4).filter(Boolean)
 
       let creditCardTotal = 0
       let bankAccountTotal = 0
 
-      debitExpenses.forEach((expense) => {
+      netExpenses.forEach((expense) => {
+        const amount = isDebitTransaction(expense.direction) ? (expense.amount || 0) : -(expense.amount || 0)
         if (expense.card_last4 && creditCardLast4Numbers.includes(expense.card_last4)) {
-          creditCardTotal += expense.amount || 0
+          creditCardTotal += amount
         } else {
-          bankAccountTotal += expense.amount || 0
+          bankAccountTotal += amount
         }
       })
 
       setCreditCardSpent(creditCardTotal)
       setBankAccountSpent(bankAccountTotal)
 
-      // Calculate last month total (debit transactions only, excluding Credit Repayment)
-      const lastMonthDebitExpenses = (lastMonthExpenses || []).filter(
+      // Calculate last month total (net: debits - credits, excluding Credit Repayment)
+      const lastMonthNetExpenses = (lastMonthExpenses || []).filter(
         (e) =>
-          isDebitTransaction(e.direction) &&
           VALID_CATEGORIES.includes(e.spend_category as any) &&
           e.spend_category !== "Credit Repayment",
       )
-      const lastMonthTotalAmount = lastMonthDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      const lastMonthTotalAmount = lastMonthNetExpenses.reduce((sum, exp) => {
+        const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
+        return sum + amount
+      }, 0)
       setLastMonthTotal(lastMonthTotalAmount)
 
       // Calculate month-over-month change
       if (lastMonthTotalAmount > 0) {
-        const changeAmount = total - lastMonthTotalAmount
+        const changeAmount = netTotal - lastMonthTotalAmount
         const changePercentage = Math.abs((changeAmount / lastMonthTotalAmount) * 100)
         setMonthOverMonthChange({
           percentage: Math.round(changePercentage),
           isIncrease: changeAmount > 0,
         })
-      } else if (total > 0) {
+      } else if (netTotal > 0) {
         // If last month was 0 but current month has spending
         setMonthOverMonthChange({
           percentage: 100,
@@ -373,26 +378,38 @@ export default function InsightsPage() {
       }
 
       const categoryTotals: { [key: string]: number } = {}
-      const allDebitExpenses = formattedExpenses.filter(
-        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      
+      // Include both debits and credits (refunds), but exclude Credit Repayment
+      const allRelevantExpenses = formattedExpenses.filter(
+        (e) => 
+          VALID_CATEGORIES.includes(e.spend_category as any) &&
+          e.spend_category !== "Credit Repayment"
       )
 
-      allDebitExpenses.forEach((exp) => {
+      allRelevantExpenses.forEach((exp) => {
         const category = exp.spend_category
         if (VALID_CATEGORIES.includes(category as any)) {
-          categoryTotals[category] = (categoryTotals[category] || 0) + (exp.amount || 0)
+          // Add debits as positive, subtract credits (refunds) as negative
+          const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
+          categoryTotals[category] = (categoryTotals[category] || 0) + amount
         }
       })
 
+      // Calculate net total for percentage calculations
+      const netTotal = allRelevantExpenses.reduce((sum, exp) => {
+        const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
+        return sum + amount
+      }, 0)
+
       const newChartData = Object.entries(categoryTotals)
-        .filter(([, amount]) => amount > 0)
+        .filter(([, amount]) => amount !== 0) // Include both positive and negative amounts
         .map(([name, value]) => ({
           name,
-          value,
+          value: Math.abs(value), // Display absolute value for chart segments
           color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
           percentage:
-            allDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0) > 0
-              ? Math.round((value / allDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)) * 100)
+            netTotal !== 0
+              ? Math.round((Math.abs(value) / Math.abs(netTotal)) * 100)
               : 0,
         }))
         .sort((a, b) => b.value - a.value)
@@ -942,8 +959,11 @@ export default function InsightsPage() {
         categoryTotal={
           chartSelectedCategory
             ? allExpenses
-                .filter((e) => e.spend_category === chartSelectedCategory && e.direction.toLowerCase() === "debit")
-                .reduce((sum, e) => sum + (e.amount || 0), 0)
+                .filter((e) => e.spend_category === chartSelectedCategory && e.spend_category !== "Credit Repayment")
+                .reduce((sum, e) => {
+                  const amount = isDebitTransaction(e.direction) ? (e.amount || 0) : -(e.amount || 0)
+                  return sum + amount
+                }, 0)
             : undefined
         }
       />

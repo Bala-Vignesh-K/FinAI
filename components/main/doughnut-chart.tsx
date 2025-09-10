@@ -123,7 +123,7 @@ export function DoughnutChart({ data, onSegmentClick, showLegend = true }: Dough
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="text-center">
             <p className="text-2xl font-bold text-foreground">₹{totalSpent.toLocaleString("en-IN")}</p>
-            <p className="text-sm text-muted-foreground">Total Debit</p>
+            <p className="text-sm text-muted-foreground">Net Spending</p>
           </div>
         </div>
 
