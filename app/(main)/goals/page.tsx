@@ -372,8 +372,8 @@ export default function GoalsPage() {
     const setupPage = async () => {
       try {
         const { data, error } = await getCurrentUser()
-        if (error) {
-          console.error("Error getting user:", error)
+        if (error || !data?.user) {
+          toast.error("Please log in to continue")
           return
         }
 
@@ -384,6 +384,7 @@ export default function GoalsPage() {
         }
       } catch (error) {
         console.error("Error in setupPage:", error)
+        toast.error("Please log in to continue")
       }
     }
     setupPage()

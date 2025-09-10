@@ -10,6 +10,7 @@ import { Bot, Target, BarChart3, AlertTriangle, Menu } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useSearchParams } from "next/navigation"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
+import { toast } from "sonner"
 
 interface ChatMessage {
   id: string
@@ -321,14 +322,17 @@ export default function FinAIPage() {
 
   useEffect(() => {
     const setupPage = async () => {
-      const {
-        data: { user },
-      } = await getCurrentUser()
-      if (user) {
-        setUserId(user.id)
+      const { data, error } = await getCurrentUser()
+      if (error || !data?.user) {
+        toast.error("Please log in to continue")
+        return
+      }
+
+      if (data.user) {
+        setUserId(data.user.id)
         await Promise.all([
           fetchGeneralChatHistory(
-            user.id,
+            data.user.id,
             setGeneralMessages,
             {
               id: "initial-general",
@@ -339,7 +343,7 @@ export default function FinAIPage() {
             setGeneralPagination,
           ),
           fetchChatHistory(
-            user.id,
+            data.user.id,
             "GoalAdvisorAI",
             setGoalsMessages,
             {
@@ -351,7 +355,7 @@ export default function FinAIPage() {
             setGoalsPagination,
           ),
           fetchChatHistory(
-            user.id,
+            data.user.id,
             "InsightsAgent",
             setInsightsMessages,
             {

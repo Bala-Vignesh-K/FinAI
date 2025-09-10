@@ -39,6 +39,7 @@ import {
   Wallet,
   MoreHorizontal,
   RefreshCw,
+  Info,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -154,6 +155,7 @@ export default function InsightsPage() {
   const [loading, setLoading] = useState(true)
   const [isPopupOpen, setIsPopupOpen] = useState(false)
   const [chartSelectedCategory, setChartSelectedCategory] = useState<string | null>(null)
+  const [showCategoryTooltip, setShowCategoryTooltip] = useState(false) // Added state for tooltip visibility
 
   const [chartData, setChartData] = useState<ChartData[]>([])
   const [totalSpent, setTotalSpent] = useState(0)
@@ -166,6 +168,7 @@ export default function InsightsPage() {
   const [allExpenses, setAllExpenses] = useState<Expense[]>([])
   const [creditCardSpent, setCreditCardSpent] = useState(0)
   const [bankAccountSpent, setBankAccountSpent] = useState(0)
+  const [totalCredit, setTotalCredit] = useState(0) // Added state for total credit transactions
 
   const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([])
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
@@ -178,8 +181,8 @@ export default function InsightsPage() {
 
   const [currentMetricIndex, setCurrentMetricIndex] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(true)
-  const [isRefreshing, setIsRefreshing] = useState(false)
   const isRefreshingRef = useRef(false)
+  const [isRefreshing, setIsRefreshing] = useState(false) // Declared the variable here
 
   const supabase = createClient()
 
@@ -309,15 +312,18 @@ export default function InsightsPage() {
       setAllExpenses(formattedExpenses)
       setRecentExpenses(formattedExpenses.slice(0, 4))
 
-      // Filter for debit transactions only
+      // Filter for debit transactions only, excluding Credit Repayment
       const debitExpenses = formattedExpenses.filter(
-        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+        (e) =>
+          isDebitTransaction(e.direction) &&
+          VALID_CATEGORIES.includes(e.spend_category as any) &&
+          e.spend_category !== "Credit Repayment",
       )
 
       const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
       setTotalSpent(total)
 
-      // Calculate credit card and bank account spending
+      // Calculate credit card and bank account spending (also excluding Credit Repayment)
       const creditCardLast4Numbers = (bankAccounts || []).map((account) => account.credit_card_last4).filter(Boolean)
 
       let creditCardTotal = 0
@@ -334,9 +340,12 @@ export default function InsightsPage() {
       setCreditCardSpent(creditCardTotal)
       setBankAccountSpent(bankAccountTotal)
 
-      // Calculate last month total (debit transactions only)
+      // Calculate last month total (debit transactions only, excluding Credit Repayment)
       const lastMonthDebitExpenses = (lastMonthExpenses || []).filter(
-        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+        (e) =>
+          isDebitTransaction(e.direction) &&
+          VALID_CATEGORIES.includes(e.spend_category as any) &&
+          e.spend_category !== "Credit Repayment",
       )
       const lastMonthTotalAmount = lastMonthDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
       setLastMonthTotal(lastMonthTotalAmount)
@@ -364,7 +373,11 @@ export default function InsightsPage() {
       }
 
       const categoryTotals: { [key: string]: number } = {}
-      debitExpenses.forEach((exp) => {
+      const allDebitExpenses = formattedExpenses.filter(
+        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      )
+
+      allDebitExpenses.forEach((exp) => {
         const category = exp.spend_category
         if (VALID_CATEGORIES.includes(category as any)) {
           categoryTotals[category] = (categoryTotals[category] || 0) + (exp.amount || 0)
@@ -377,11 +390,21 @@ export default function InsightsPage() {
           name,
           value,
           color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
-          percentage: total > 0 ? Math.round((value / total) * 100) : 0,
+          percentage:
+            allDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0) > 0
+              ? Math.round((value / allDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)) * 100)
+              : 0,
         }))
         .sort((a, b) => b.value - a.value)
 
       setChartData(newChartData)
+
+      const creditExpenses = formattedExpenses.filter(
+        (e) => isCreditTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
+      )
+      const totalCreditAmount = creditExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      setTotalCredit(totalCreditAmount)
+
       setLoading(false)
     },
     [selectedMonth, supabase],
@@ -606,6 +629,14 @@ export default function InsightsPage() {
       textColor: "text-green-500",
       bgColor: "bg-green-500/10",
     },
+    {
+      title: "Total Credit",
+      value: `₹${totalCredit.toLocaleString("en-IN")}`,
+      icon: <TrendingUp className="h-5 w-5" />,
+      color: "from-green-500 to-emerald-500",
+      textColor: "text-green-500",
+      bgColor: "bg-green-500/10",
+    },
   ]
 
   useEffect(() => {
@@ -620,12 +651,16 @@ export default function InsightsPage() {
 
   useEffect(() => {
     const setupPage = async () => {
-      const {
-        data: { user },
-      } = await getCurrentUser()
-      if (user) {
-        setUserId(user.id)
-        await fetchInsightsChatHistory(user.id)
+      const { data, error } = await getCurrentUser()
+      if (error || !data?.user) {
+        toast.error("Please log in to continue")
+        setLoading(false)
+        return
+      }
+
+      if (data.user) {
+        setUserId(data.user.id)
+        await fetchInsightsChatHistory(data.user.id)
       } else {
         setLoading(false)
       }
@@ -684,7 +719,7 @@ export default function InsightsPage() {
                   {[...Array(3)].map((_, setIndex) => (
                     <div key={setIndex} className="flowing-text-set">
                       <Receipt className="h-4 w-4 text-red-500 inline-block mr-2" />
-                      <span className="text-red-500 font-semibold">
+                      <span className="text-foreground font-semibold">
                         Total spent ₹{totalSpent.toLocaleString("en-IN")}
                       </span>
                       <span className="mx-4 text-muted-foreground">•</span>
@@ -694,9 +729,7 @@ export default function InsightsPage() {
                       ) : (
                         <TrendingDown className="h-4 w-4 text-green-500 inline-block mr-2" />
                       )}
-                      <span
-                        className={`font-semibold ${monthOverMonthChange?.isIncrease ? "text-red-500" : "text-green-500"}`}
-                      >
+                      <span className="text-foreground font-semibold">
                         vs last month{" "}
                         {monthOverMonthChange
                           ? `${monthOverMonthChange.isIncrease ? "+" : "-"}${monthOverMonthChange.percentage}%`
@@ -705,14 +738,20 @@ export default function InsightsPage() {
                       <span className="mx-4 text-muted-foreground">•</span>
 
                       <CreditCard className="h-4 w-4 text-blue-500 inline-block mr-2" />
-                      <span className="text-blue-500 font-semibold">
-                        amount spent via credit cards ₹{creditCardSpent.toLocaleString("en-IN")}
+                      <span className="text-foreground font-semibold">
+                        Total debit via credit cards ₹{creditCardSpent.toLocaleString("en-IN")}
                       </span>
                       <span className="mx-4 text-muted-foreground">•</span>
 
                       <Building2 className="h-4 w-4 text-green-500 inline-block mr-2" />
-                      <span className="text-green-500 font-semibold">
-                        amount spent from bank accounts ₹{bankAccountSpent.toLocaleString("en-IN")}
+                      <span className="text-foreground font-semibold">
+                        Total debit from bank accounts ₹{bankAccountSpent.toLocaleString("en-IN")}
+                      </span>
+                      <span className="mx-4 text-muted-foreground">•</span>
+
+                      <TrendingUp className="h-4 w-4 text-green-500 inline-block mr-2" />
+                      <span className="text-foreground font-semibold">
+                        Total credit ₹{totalCredit.toLocaleString("en-IN")}
                       </span>
                       <span className="mx-6 text-muted-foreground">•</span>
                     </div>
@@ -722,8 +761,30 @@ export default function InsightsPage() {
 
               <Card className="cred-card">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-lg font-semibold cred-heading">
-                    <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
+                  <CardTitle className="flex items-center justify-between text-lg font-semibold cred-heading">
+                    <div className="flex items-center gap-2">
+                      <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
+                    </div>
+                    <div className="relative">
+                      <button
+                        onClick={() => setShowCategoryTooltip(!showCategoryTooltip)}
+                        className="p-1 rounded-full hover:bg-muted/50 transition-colors"
+                        aria-label="Category breakdown information"
+                      >
+                        <Info className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+                      </button>
+                      {showCategoryTooltip && (
+                        <>
+                          <div className="fixed inset-0 z-[5]" onClick={() => setShowCategoryTooltip(false)} />
+                          <div className="absolute top-8 right-0 z-10 w-80 p-3 bg-popover border border-border rounded-lg shadow-lg animate-in fade-in-0 zoom-in-95 duration-200">
+                            <p className="text-sm text-popover-foreground leading-relaxed">
+                              This chart sums all your debit outflows, including credit card bill payments and any
+                              debits later cancelled or refunded. Refunds show up separately as credits.
+                            </p>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>

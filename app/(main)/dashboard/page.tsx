@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Input } from "@/components/ui/input"
-import { toast } from "@/components/ui/use-toast"
+import { toast } from "sonner"
 import {
   Banknote,
   Target,
@@ -87,6 +87,7 @@ interface GoalAllocation {
   monthly_allocation: number
   target_amount: number
   current_amount: number
+  due_date: string
 }
 
 interface PartialAllocationState {
@@ -427,7 +428,7 @@ export default function DashboardPage() {
       const supabase = createClient()
       const { data, error } = await supabase
         .from("goals")
-        .select("id, name, target_amount, current_amount")
+        .select("id, name, target_amount, current_amount, due_date, payments_complete")
         .eq("user_id", userId)
         .eq("status", "active")
 
@@ -436,16 +437,34 @@ export default function DashboardPage() {
         return
       }
 
-      // Calculate monthly allocation (assuming 12 months to reach target)
+      const currentMonth = new Date().toISOString().slice(0, 7) // YYYY-MM format
+
       const allocations: GoalAllocation[] = data
-        .map((goal) => ({
-          id: goal.id,
-          name: goal.name,
-          monthly_allocation: Math.round((goal.target_amount - goal.current_amount) / 12),
-          target_amount: goal.target_amount,
-          current_amount: goal.current_amount,
-        }))
-        .filter((goal) => goal.monthly_allocation > 0) // Only show goals that need allocation
+        .map((goal) => {
+          const monthsToGoal = calculateMonthsToGoal(goal.due_date)
+          return {
+            id: goal.id,
+            name: goal.name,
+            monthly_allocation: Math.round((goal.target_amount - goal.current_amount) / monthsToGoal),
+            target_amount: goal.target_amount,
+            current_amount: goal.current_amount,
+            due_date: goal.due_date,
+          }
+        })
+        .filter((goal) => {
+          // Only show goals that need allocation
+          if (goal.monthly_allocation <= 0) return false
+
+          const paymentsComplete = data.find((g) => g.id === goal.id)?.payments_complete
+          if (paymentsComplete && Array.isArray(paymentsComplete)) {
+            const hasCurrentMonthPayment = paymentsComplete.some(
+              (payment: any) => payment.date && payment.date.startsWith(currentMonth),
+            )
+            if (hasCurrentMonthPayment) return false
+          }
+
+          return true
+        })
 
       // Shuffle and take maximum 2 goals
       const shuffled = allocations.sort(() => Math.random() - 0.5)
@@ -462,38 +481,33 @@ export default function DashboardPage() {
     try {
       const supabase = createClient()
 
-      // Get current goal data including milestones
       const { data: currentGoal, error: fetchError } = await supabase
         .from("goals")
-        .select("current_amount, milestones")
+        .select("current_amount, payments_complete")
         .eq("id", goalId)
         .eq("user_id", userId)
         .single()
 
       if (fetchError) throw fetchError
 
-      // Prepare new milestone entry
       const currentDate = new Date().toISOString().split("T")[0] // YYYY-MM-DD format
-      const newMilestone = {
+      const newPayment = {
         date: currentDate,
         amount: amount,
       }
 
-      // Get existing milestones or initialize empty array
-      let existingMilestones = []
-      if (currentGoal.milestones && Array.isArray(currentGoal.milestones)) {
-        existingMilestones = currentGoal.milestones
+      let existingPayments = []
+      if (currentGoal.payments_complete && Array.isArray(currentGoal.payments_complete)) {
+        existingPayments = currentGoal.payments_complete
       }
 
-      // Append new milestone
-      const updatedMilestones = [...existingMilestones, newMilestone]
+      const updatedPayments = [...existingPayments, newPayment]
 
-      // Update with new amount and milestones
       const { error: updateError } = await supabase
         .from("goals")
         .update({
           current_amount: currentGoal.current_amount + amount,
-          milestones: updatedMilestones,
+          payments_complete: updatedPayments,
           updated_at: new Date().toISOString(),
         })
         .eq("id", goalId)
@@ -507,26 +521,79 @@ export default function DashboardPage() {
       // Close partial allocation modal if open
       setPartialAllocation({ goalId: null, isOpen: false, amount: "" })
 
-      toast({
-        title: "Goal Updated",
+      toast.success("Goal Updated", {
         description: "Your allocation has been recorded successfully!",
       })
     } catch (error) {
       console.error("Error updating goal:", error)
-      toast({
-        title: "Error",
+      toast.error("Error", {
         description: "Failed to update goal allocation. Please try again.",
-        variant: "destructive",
       })
     } finally {
       setIsUpdatingGoal(false)
     }
   }
 
-  const handlePartialSubmit = () => {
+  const handlePartialSubmit = async () => {
+    if (!partialAllocation.goalId || !partialAllocation.amount || isUpdatingGoal) return
+
     const amount = Number.parseFloat(partialAllocation.amount)
-    if (partialAllocation.goalId && amount > 0) {
-      handleGoalAllocation(partialAllocation.goalId, amount)
+    if (amount <= 0) return
+
+    setIsUpdatingGoal(true)
+    try {
+      const supabase = createClient()
+
+      const { data: currentGoal, error: fetchError } = await supabase
+        .from("goals")
+        .select("current_amount, payments_complete")
+        .eq("id", partialAllocation.goalId)
+        .eq("user_id", userId)
+        .single()
+
+      if (fetchError) throw fetchError
+
+      const currentDate = new Date().toISOString().split("T")[0] // YYYY-MM-DD format
+      const newPayment = {
+        date: currentDate,
+        amount: amount,
+      }
+
+      let existingPayments = []
+      if (currentGoal.payments_complete && Array.isArray(currentGoal.payments_complete)) {
+        existingPayments = currentGoal.payments_complete
+      }
+
+      const updatedPayments = [...existingPayments, newPayment]
+
+      const { error: updateError } = await supabase
+        .from("goals")
+        .update({
+          current_amount: currentGoal.current_amount + amount,
+          payments_complete: updatedPayments,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", partialAllocation.goalId)
+        .eq("user_id", userId)
+
+      if (updateError) throw updateError
+
+      // Remove the goal from the list
+      setGoalAllocations((prev) => prev.filter((goal) => goal.id !== partialAllocation.goalId))
+
+      // Close partial allocation modal if open
+      setPartialAllocation({ goalId: null, isOpen: false, amount: "" })
+
+      toast.success("Goal Updated", {
+        description: "Your partial allocation has been recorded successfully!",
+      })
+    } catch (error) {
+      console.error("Error updating goal:", error)
+      toast.error("Error", {
+        description: "Failed to update goal allocation. Please try again.",
+      })
+    } finally {
+      setIsUpdatingGoal(false)
     }
   }
 
@@ -537,8 +604,8 @@ export default function DashboardPage() {
         const result = await getCurrentUser()
         console.log("[v0] Dashboard: getCurrentUser result:", result)
 
-        if (result.error) {
-          console.error("[v0] Dashboard: Auth error:", result.error)
+        if (result.error || !result.data?.user) {
+          toast.error("Please log in to continue")
           return
         }
 
@@ -565,11 +632,10 @@ export default function DashboardPage() {
               setHasRequestedPermission(true) // Mark as requested even if failed
             }
           }
-        } else {
-          console.log("[v0] Dashboard: No user found")
         }
       } catch (error) {
         console.error("[v0] Dashboard: Error initializing user:", error)
+        toast.error("Please log in to continue")
       }
     }
 
@@ -719,6 +785,19 @@ export default function DashboardPage() {
       month: "short",
       year: "numeric",
     })
+  }
+
+  const calculateMonthsToGoal = (dueDate: string): number => {
+    const currentDate = new Date()
+    const targetDate = new Date(dueDate)
+
+    // Calculate the difference in months including the current month
+    const yearDiff = targetDate.getFullYear() - currentDate.getFullYear()
+    const monthDiff = targetDate.getMonth() - currentDate.getMonth()
+    const totalMonths = yearDiff * 12 + monthDiff + 1 // +1 to include current month
+
+    // Return at least 1 month if due date is in the past or current month
+    return Math.max(1, totalMonths)
   }
 
   return (

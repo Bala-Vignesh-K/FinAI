@@ -13,6 +13,7 @@ import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
 import { DeleteAccountDialog } from "@/components/main/delete-account-dialog"
 import { ProfileGmailPopup } from "@/components/main/profile-gmail-popup"
+import { LogoutPopup } from "@/components/main/logout-popup"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 interface UserProfile {
@@ -31,6 +32,7 @@ export default function ProfilePage() {
   const [showGmailPopup, setShowGmailPopup] = useState(false)
   const [gmailPopupSuccessState, setGmailPopupSuccessState] = useState(false)
   const [isConnecting, setIsConnecting] = useState(false)
+  const [showLogoutPopup, setShowLogoutPopup] = useState(false)
   const supabase = createClient()
 
   const router = useRouter()
@@ -48,7 +50,6 @@ export default function ProfilePage() {
         return
       }
 
-      // Check if all required scopes are present
       const requiredScopes = [
         "https://www.googleapis.com/auth/gmail.readonly",
         "https://www.googleapis.com/auth/userinfo.email",
@@ -58,7 +59,6 @@ export default function ProfilePage() {
       const userScopes = data.scope ? data.scope.split(" ").filter((scope) => scope.trim() !== "") : []
       const hasAllScopes = requiredScopes.every((scope) => userScopes.includes(scope))
 
-      // Check if tokens are valid
       const hasValidTokens =
         data.access_token && data.refresh_token && data.access_token.trim() !== "" && data.refresh_token.trim() !== ""
 
@@ -80,7 +80,6 @@ export default function ProfilePage() {
       setShowGmailPopup(true)
       setGmailPopupSuccessState(true)
 
-      // Clean up URL parameter
       const newUrl = window.location.pathname
       window.history.replaceState({}, "", newUrl)
     }
@@ -193,7 +192,14 @@ export default function ProfilePage() {
       try {
         const {
           data: { user },
+          error: userError,
         } = await getCurrentUser()
+
+        if (userError || !user) {
+          setShowLogoutPopup(true)
+          setLoading(false)
+          return
+        }
 
         if (user) {
           setUserId(user.id)
@@ -214,7 +220,6 @@ export default function ProfilePage() {
 
           checkOAuthSuccess()
 
-          // Only check Gmail integration if not returning from OAuth
           const urlParams = new URLSearchParams(window.location.search)
           if (urlParams.get("success") !== "connected") {
             await checkGmailIntegration(user.id)
@@ -222,6 +227,7 @@ export default function ProfilePage() {
         }
       } catch (error) {
         console.error("Error fetching profile:", error)
+        setShowLogoutPopup(true)
       } finally {
         setLoading(false)
       }
@@ -247,6 +253,10 @@ export default function ProfilePage() {
       month: "long",
       day: "numeric",
     })
+  }
+
+  if (showLogoutPopup) {
+    return <LogoutPopup isOpen={showLogoutPopup} onClose={() => setShowLogoutPopup(false)} />
   }
 
   if (loading) {
@@ -278,7 +288,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Profile Overview Card */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <div className="flex items-center space-x-4">
@@ -304,7 +313,6 @@ export default function ProfilePage() {
         </CardHeader>
       </Card>
 
-      {/* Account Information */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <CardTitle className="flex items-center">
@@ -339,7 +347,6 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Connected Services */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <CardTitle>Connected Services</CardTitle>
@@ -378,7 +385,6 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* User Preferences */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardHeader>
           <CardTitle className="flex items-center">
@@ -398,7 +404,6 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Account Actions */}
       <Card className="card-enhanced bg-gradient-to-br from-background to-muted/20">
         <CardContent className="p-4 space-y-4">
           <div className="flex items-center justify-between">
@@ -424,14 +429,12 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Delete Account Dialog */}
       <DeleteAccountDialog
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         userEmail={profile?.email || ""}
       />
 
-      {/* Profile Gmail Popup */}
       {showGmailPopup && (
         <ProfileGmailPopup
           isOpen={showGmailPopup}
@@ -443,6 +446,8 @@ export default function ProfilePage() {
           initialSuccessState={gmailPopupSuccessState}
         />
       )}
+
+      <LogoutPopup isOpen={showLogoutPopup} onClose={() => setShowLogoutPopup(false)} />
     </div>
   )
 }
