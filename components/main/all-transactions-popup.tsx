@@ -119,6 +119,31 @@ export function AllTransactionsPopup({
       })
   }, [expenses, accountFilter, typeFilter, categoryFilter])
 
+  // Calculate dynamic total based on filtered expenses
+  const dynamicTotal = useMemo(() => {
+    return filteredExpenses.reduce((sum, exp) => {
+      // Apply net calculation: debits as positive, credits as negative
+      const amount = exp.direction.toLowerCase() === "debit" ? (exp.amount || 0) : -(exp.amount || 0)
+      return sum + amount
+    }, 0)
+  }, [filteredExpenses])
+
+  // Determine what total to display based on filter state
+  const displayTotal = useMemo(() => {
+    const hasActiveFilters = accountFilter !== "all" || typeFilter !== "all" || categoryFilter !== "all"
+    
+    if (hasActiveFilters) {
+      // Show filtered total when any filters are applied
+      return dynamicTotal
+    } else if (initialCategory && categoryTotal) {
+      // Show original category total when no filters and category was initially selected
+      return categoryTotal
+    } else {
+      // Show filtered total (which is all expenses when no filters)
+      return dynamicTotal
+    }
+  }, [dynamicTotal, accountFilter, typeFilter, categoryFilter, initialCategory, categoryTotal])
+
   const clearFilters = () => {
     setAccountFilter("all")
     setTypeFilter("all")
@@ -161,11 +186,27 @@ export function AllTransactionsPopup({
             <SheetDescription className="text-sm swipe-text-sweep">
               Swipe left on an item to edit or delete.
             </SheetDescription>
-            {initialCategory && (
-              <div className="mt-1 text-sm font-medium">
-                Total for {initialCategory}: ₹{(categoryTotal || 0).toLocaleString("en-IN")}
-              </div>
-            )}
+            <div className="mt-1 text-sm font-medium">
+              {(() => {
+                const hasActiveFilters = accountFilter !== "all" || typeFilter !== "all" || categoryFilter !== "all"
+                
+                if (hasActiveFilters) {
+                  // Show filtered total when any filters are applied
+                  const filterLabels = []
+                  if (accountFilter !== "all") filterLabels.push("Account")
+                  if (typeFilter !== "all") filterLabels.push(typeFilter)
+                  if (categoryFilter !== "all") filterLabels.push(categoryFilter)
+                  
+                  return `Filtered Total (${filterLabels.join(", ")}): ₹${displayTotal.toLocaleString("en-IN")}`
+                } else if (initialCategory && categoryTotal) {
+                  // Show original category total when no filters and category was initially selected
+                  return `Total for ${initialCategory}: ₹${displayTotal.toLocaleString("en-IN")}`
+                } else {
+                  // Show overall total when no filters and no initial category
+                  return `Total Spending: ₹${displayTotal.toLocaleString("en-IN")}`
+                }
+              })()}
+            </div>
           </SheetHeader>
 
           <div className="flex flex-col gap-2 mb-3">
@@ -220,7 +261,7 @@ export function AllTransactionsPopup({
               onClick={clearFilters}
               className="flex items-center justify-center gap-1 bg-gray-800/30 hover:bg-gray-800/50 border border-gray-700/50 transition-colors w-full py-2"
             >
-              <X className="h-4 w-4" /> Clear Filters
+              <X className="h-4 w-4" /> View All (Reset Filters)
             </Button>
           </div>
 
