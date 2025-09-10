@@ -16,15 +16,15 @@ const getTransitionVariants = (transitionType: string, os: string) => {
   const baseConfig = {
     ios: {
       push: {
-        initial: { x: "100%", opacity: 0 },
+        initial: { x: "-100%", opacity: 0 },
         animate: { x: 0, opacity: 1 },
-        exit: { x: "-30%", opacity: 0.8 },
+        exit: { x: "30%", opacity: 0.8 },
         transition: { duration: 0.24, ease: [0.4, 0.0, 0.2, 1] },
       },
       back: {
-        initial: { x: "-30%", opacity: 0.8 },
+        initial: { x: "30%", opacity: 0.8 },
         animate: { x: 0, opacity: 1 },
-        exit: { x: "100%", opacity: 0 },
+        exit: { x: "-100%", opacity: 0 },
         transition: { duration: 0.2, ease: [0.4, 0.0, 0.2, 1] },
       },
       modal: {
@@ -48,15 +48,15 @@ const getTransitionVariants = (transitionType: string, os: string) => {
     },
     android: {
       push: {
-        initial: { x: "100%", opacity: 0 },
-        animate: { x: 0, opacity: 1 },
-        exit: { x: "-100%", opacity: 0 },
-        transition: { duration: 0.25, ease: [0.4, 0.0, 0.2, 1] },
-      },
-      back: {
         initial: { x: "-100%", opacity: 0 },
         animate: { x: 0, opacity: 1 },
         exit: { x: "100%", opacity: 0 },
+        transition: { duration: 0.25, ease: [0.4, 0.0, 0.2, 1] },
+      },
+      back: {
+        initial: { x: "100%", opacity: 0 },
+        animate: { x: 0, opacity: 1 },
+        exit: { x: "-100%", opacity: 0 },
         transition: { duration: 0.2, ease: [0.4, 0.0, 0.2, 1] },
       },
       modal: {
@@ -99,6 +99,20 @@ const getTransitionType = (currentPath: string, previousPath: string | null) => 
   // Detail pages
   if (currentPath.includes("/group/") || currentPath.includes("/goal/")) {
     return "detail"
+  }
+
+  // Login flow (login -> OTP -> dashboard)
+  const loginPages = ["/login", "/back", "/otp"]
+  const currentLoginIndex = loginPages.indexOf(currentPath)
+  const previousLoginIndex = previousPath ? loginPages.indexOf(previousPath) : -1
+
+  if (currentLoginIndex > -1 && previousLoginIndex > -1) {
+    return currentLoginIndex > previousLoginIndex ? "push" : "back"
+  }
+
+  // Login to dashboard progression
+  if (currentPath === "/dashboard" && previousPath === "/login") {
+    return "push"
   }
 
   // Onboarding flow (forward progression)

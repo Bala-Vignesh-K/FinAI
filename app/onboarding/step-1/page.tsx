@@ -41,9 +41,7 @@ export default function WelcomePage() {
   return (
     <Card className="w-full">
       <CardHeader className="pb-2 sm:pb-3">
-        <CardTitle className="text-center text-xl sm:text-2xl font-bold text-money-green-600 dark:text-money-green-400">
-          MoneyPal
-        </CardTitle>
+        <CardTitle className="text-center text-xl sm:text-2xl font-bold text-black dark:text-white">MoneyPal</CardTitle>
         <CardDescription className="text-center text-sm sm:text-base">
           Your AI personal finance assistant
         </CardDescription>
