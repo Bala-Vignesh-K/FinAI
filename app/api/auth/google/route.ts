@@ -50,12 +50,6 @@ export async function GET(request: NextRequest) {
       `platform=${detectedPlatform}&timestamp=${Date.now()}${userId ? `&userId=${userId}` : ""}${customRedirectUri ? `&customRedirectUri=${encodeURIComponent(customRedirectUri)}` : ""}`
     url.searchParams.set("state", finalState)
 
-    console.log(`Google OAuth redirect for platform: ${detectedPlatform}`)
-    console.log(`Redirect URI: ${redirectUri}`)
-    if (userId) {
-      console.log(`User ID included in state: ${userId}`)
-    }
-
     return NextResponse.redirect(url.toString())
   } catch (error) {
     console.error("Google OAuth redirect error:", error)

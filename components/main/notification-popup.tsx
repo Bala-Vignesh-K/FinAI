@@ -8,6 +8,7 @@ import { Bell, TrendingUp, Target, Lightbulb, ShoppingCart, Loader2 } from "luci
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { notificationService } from "@/lib/notifications"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 // This interface now matches the 'nudges' table structure
 interface Nudge {
@@ -75,7 +76,7 @@ export function NotificationPopup({
     setIsLoading(true)
     const {
       data: { user },
-    } = await supabase.auth.getUser()
+    } = await getCurrentUser()
     if (!user) {
       setIsLoading(false)
       return
@@ -106,10 +107,8 @@ export function NotificationPopup({
   useEffect(() => {
     if (isOpen && !hasRequestedPermission) {
       const requestPermission = async () => {
-        console.log("[v0] Requesting notification permission")
         const granted = await notificationService.requestPermission()
         if (granted) {
-          console.log("[v0] Notification permission granted")
         }
         setHasRequestedPermission(true)
       }
@@ -163,7 +162,7 @@ export function NotificationPopup({
               <Bell className="h-5 w-5" />
               Notifications
               {unreadCount > 0 && (
-                <Badge variant="destructive" className="bg-[#036704] hover:bg-[#025a03]">
+                <Badge variant="destructive" className="bg-[#036704]/20 hover:bg-[#025a03]">
                   {unreadCount}
                 </Badge>
               )}

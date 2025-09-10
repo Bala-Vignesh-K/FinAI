@@ -66,8 +66,6 @@ export class GmailService {
         throw new Error("Google OAuth credentials not configured")
       }
 
-      console.log("Refreshing Gmail token for user:", userId)
-
       const response = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: {
@@ -127,7 +125,6 @@ export class GmailService {
         this.credentials.refresh_token = tokens.refresh_token
       }
 
-      console.log("Gmail token refreshed successfully for user:", userId)
       return true
     } catch (error) {
       console.error("Error refreshing token:", error)

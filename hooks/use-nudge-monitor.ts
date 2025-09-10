@@ -41,7 +41,6 @@ export function useNudgeMonitor(userId: string | null) {
         if (!hasInitializedRef.current) {
           lastNudgeCountRef.current = currentNudgeCount
           hasInitializedRef.current = true
-          console.log("[v0] Initial nudge count:", currentNudgeCount)
           return
         }
 
@@ -49,8 +48,6 @@ export function useNudgeMonitor(userId: string | null) {
         if (currentNudgeCount > lastNudgeCountRef.current) {
           const newNudgesCount = currentNudgeCount - lastNudgeCountRef.current
           const newNudges = data?.slice(0, newNudgesCount) || []
-
-          console.log("[v0] Found", newNudgesCount, "new nudges")
 
           // Show notifications for new nudges (max 3 to avoid spam)
           newNudges.slice(0, 3).forEach((nudge, index) => {
@@ -61,9 +58,7 @@ export function useNudgeMonitor(userId: string | null) {
         }
 
         lastNudgeCountRef.current = currentNudgeCount
-      } catch (error) {
-        console.error("[v0] Error in nudge monitoring:", error)
-      }
+      } catch (error) {}
     }
 
     // Check immediately
@@ -81,7 +76,6 @@ export function useNudgeMonitor(userId: string | null) {
           filter: `user_id=eq.${userId}`,
         },
         (payload) => {
-          console.log("[v0] New nudge received via real-time:", payload.new)
           const newNudge = payload.new as Nudge
 
           // Show browser notification immediately

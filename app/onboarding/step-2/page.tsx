@@ -69,8 +69,8 @@ export default function EmailOTPPage() {
   const [mobileNumber, setMobileNumber] = useState("")
 
   const handleSendOTP = async () => {
-    if (!email || !fullName || !mobileNumber) {
-      setError("Please fill in all fields")
+    if (!email || !fullName) {
+      setError("Please fill in all required fields")
       return
     }
 
@@ -81,7 +81,7 @@ export default function EmailOTPPage() {
       return
     }
 
-    if (!/^\d{10}$/.test(mobileNumber)) {
+    if (mobileNumber && !/^\d{10}$/.test(mobileNumber)) {
       setError("Please enter a valid 10-digit mobile number")
       return
     }

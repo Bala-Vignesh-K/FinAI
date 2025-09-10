@@ -9,6 +9,7 @@ import { Users, Plus, Loader2, ArrowRight } from "lucide-react"
 import { CreateGroupDialog } from "@/components/main/create-group-dialog"
 import { SelectExpenseDialog, type SelectedTransaction } from "@/components/main/select-expense-dialog"
 import { SplitExpenseDialog } from "@/components/main/split-expense-dialog"
+import { MobileNumberPopup } from "@/components/main/mobile-number-popup"
 import { useRouter } from "next/navigation"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
@@ -30,9 +31,67 @@ export default function SplitPage() {
   const [balanceLoading, setBalanceLoading] = useState(true)
   const [showExpenseSelector, setShowExpenseSelector] = useState(false)
   const [expenseForSplit, setExpenseForSplit] = useState<SelectedTransaction | null>(null)
+  const [showMobileNumberPopup, setShowMobileNumberPopup] = useState(false)
+  const [pendingAction, setPendingAction] = useState<"create-group" | "add-split" | null>(null)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
 
   const supabase = createClient()
   const router = useRouter()
+
+  const checkMobileNumber = async (userId: string): Promise<boolean> => {
+    try {
+      const { data, error } = await supabase
+        .from("user_profiles")
+        .select("mobile_number")
+        .eq("user_id", userId)
+        .single()
+
+      if (error) {
+        console.error("Error checking mobile number:", error)
+        return false
+      }
+
+      return !!(data?.mobile_number && data.mobile_number.trim())
+    } catch (error) {
+      console.error("Error checking mobile number:", error)
+      return false
+    }
+  }
+
+  const handleCreateGroupClick = async () => {
+    if (!currentUserId) return
+
+    const hasMobileNumber = await checkMobileNumber(currentUserId)
+    if (!hasMobileNumber) {
+      setPendingAction("create-group")
+      setShowMobileNumberPopup(true)
+      return
+    }
+
+    setShowCreateGroup(true)
+  }
+
+  const handleAddSplitClick = async () => {
+    if (!currentUserId) return
+
+    const hasMobileNumber = await checkMobileNumber(currentUserId)
+    if (!hasMobileNumber) {
+      setPendingAction("add-split")
+      setShowMobileNumberPopup(true)
+      return
+    }
+
+    setShowExpenseSelector(true)
+  }
+
+  const handleMobileNumberSaved = () => {
+    if (pendingAction === "create-group") {
+      setShowCreateGroup(true)
+    } else if (pendingAction === "add-split") {
+      setShowExpenseSelector(true)
+    }
+    setPendingAction(null)
+  }
 
   const loadGroups = async () => {
     try {
@@ -46,6 +105,8 @@ export default function SplitPage() {
         toast.error("Please log in to continue")
         return
       }
+
+      setCurrentUserId(user.id)
 
       const { data: currentUserProfile, error: profileError } = await supabase
         .from("user_profiles")
@@ -273,7 +334,7 @@ export default function SplitPage() {
         <div className="grid grid-cols-2 gap-3 mb-4">
           <Button
             className="flex flex-col items-center gap-1 h-16 bg-money-green-500 hover:bg-money-green-600 text-white cred-button"
-            onClick={() => setShowCreateGroup(true)}
+            onClick={handleCreateGroupClick}
           >
             <Users className="h-4 w-4" />
             <span className="text-xs">Create Group</span>
@@ -281,7 +342,7 @@ export default function SplitPage() {
           <Button
             variant="outline"
             className="flex flex-col items-center gap-1 h-16 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
-            onClick={() => setShowExpenseSelector(true)}
+            onClick={handleAddSplitClick}
           >
             <Plus className="h-4 w-4" />
             <span className="text-xs">Add Split</span>
@@ -379,6 +440,18 @@ export default function SplitPage() {
           }
           selectedGroupId={null}
         />
+
+        {currentUserId && (
+          <MobileNumberPopup
+            isOpen={showMobileNumberPopup}
+            onClose={() => {
+              setShowMobileNumberPopup(false)
+              setPendingAction(null)
+            }}
+            onSaved={handleMobileNumberSaved}
+            userId={currentUserId}
+          />
+        )}
       </div>
     </div>
   )

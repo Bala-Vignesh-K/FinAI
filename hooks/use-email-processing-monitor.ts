@@ -22,7 +22,6 @@ export function useEmailProcessingMonitor(userId: string | null) {
       const preferences = data.user_preferences || {}
       return preferences.emailProcessingNotificationShown === true
     } catch (error) {
-      console.error("[v0] Error checking notification preference:", error)
       return false
     }
   }
@@ -53,11 +52,8 @@ export function useEmailProcessingMonitor(userId: string | null) {
       )
 
       if (error) {
-        console.error("[v0] Error saving notification preference:", error)
       }
-    } catch (error) {
-      console.error("[v0] Error in markNotificationShown:", error)
-    }
+    } catch (error) {}
   }
 
   useEffect(() => {
@@ -81,10 +77,8 @@ export function useEmailProcessingMonitor(userId: string | null) {
         // If this is the first check, store the status
         if (lastEmailStatusRef.current === null) {
           lastEmailStatusRef.current = currentStatus
-          console.log("[v0] Initial email status:", currentStatus)
 
           if (currentStatus && !(await hasShownNotification(userId))) {
-            console.log("[v0] Emails already processed, showing welcome notification")
             notificationService.showEmailProcessedNotification()
             await markNotificationShown(userId)
           }
@@ -93,7 +87,6 @@ export function useEmailProcessingMonitor(userId: string | null) {
 
         // If status changed from false to true, show notification
         if (!lastEmailStatusRef.current && currentStatus) {
-          console.log("[v0] Email processing completed, showing notification")
           notificationService.showEmailProcessedNotification()
           await markNotificationShown(userId)
         }

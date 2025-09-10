@@ -606,33 +606,21 @@ export default function DashboardPage() {
   }
 
   const formatBalance = (account: BankAccount) => {
-    if (account.balance === null) {
-      if (account.account_type === "credit_card") {
-        return (
-          <div className="text-center">
-            <div className="text-lg font-bold tracking-wide leading-tight">Credit limit feature</div>
-            <div className="text-xs opacity-70 font-normal">coming soon</div>
-          </div>
-        )
-      } else {
-        return (
-          <div className="text-center">
-            <div className="text-lg font-bold tracking-wide leading-tight">Balance feature</div>
-            <div className="text-xs opacity-70 font-normal">coming soon</div>
-          </div>
-        )
-      }
+    if (account.account_type === "credit_card") {
+      return (
+        <div className="text-center">
+          <div className="text-lg font-bold tracking-wide leading-tight">Credit limit feature</div>
+          <div className="text-xs opacity-70 font-normal">coming soon</div>
+        </div>
+      )
+    } else {
+      return (
+        <div className="text-center">
+          <div className="text-lg font-bold tracking-wide leading-tight">Balance feature</div>
+          <div className="text-xs opacity-70 font-normal">coming soon</div>
+        </div>
+      )
     }
-
-    const formattedAmount = new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-    }).format(account.balance)
-
-    return account.account_type === "credit_card"
-      ? `Available Credit: ${formattedAmount}`
-      : `Balance: ${formattedAmount}`
   }
 
   const renderEmptyState = () => {

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Mail, Shield, CheckCircle, Loader2, X } from "lucide-react"
+import { Mail, CheckCircle, Loader2, X } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { isMobileApp } from "@/lib/platform-config"
 import { MobileOAuthHandler } from "@/components/main/mobile-oauth-handler"
@@ -85,7 +85,6 @@ export function GmailIntegrationPopup({
   }
 
   const handleOAuthSuccess = (email: string) => {
-    console.log("OAuth successful for email:", email)
     setIsConnected(true)
     setLoading(false)
   }
@@ -166,7 +165,6 @@ export function GmailIntegrationPopup({
         return
       }
 
-      console.log("Successfully saved hideGmailIntegrationPopup preference")
       onClose()
     } catch (error) {
       console.error("Error in handleDoNotShowAgain:", error)
@@ -277,8 +275,6 @@ export function GmailIntegrationPopup({
               )}
             </div>
           )}
-
-       
 
           {isConnected && (
             <Button

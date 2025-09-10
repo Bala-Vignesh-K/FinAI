@@ -42,8 +42,6 @@ export async function GET(request: NextRequest) {
       throw new Error("Google OAuth credentials not configured")
     }
 
-    console.log("Exchanging code for tokens...")
-
     const redirectUri = `${new URL(request.url).origin}/api/auth/google/callback`
 
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {

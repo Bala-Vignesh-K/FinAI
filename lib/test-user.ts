@@ -1,5 +1,5 @@
 export const TEST_USER_EMAIL = "testuser@gmail.com"
-export const TEST_USER_ID = "ebee87df-5b7a-4077-98a0-c1322609e0a0"
+export const TEST_USER_ID = "2f927718-c143-46d4-8a3b-bae60ff47cd0"
 export const TEST_USER_OTP = "123456"
 
 // Mock user data for test user

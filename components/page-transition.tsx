@@ -22,9 +22,9 @@ const getTransitionVariants = (transitionType: string, os: string) => {
         transition: { duration: 0.24, ease: [0.4, 0.0, 0.2, 1] },
       },
       back: {
-        initial: { x: "30%", opacity: 0.8 },
+        initial: { x: "-30%", opacity: 0.8 },
         animate: { x: 0, opacity: 1 },
-        exit: { x: "-100%", opacity: 0 },
+        exit: { x: "100%", opacity: 0 },
         transition: { duration: 0.2, ease: [0.4, 0.0, 0.2, 1] },
       },
       modal: {

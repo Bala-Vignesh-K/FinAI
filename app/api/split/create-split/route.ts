@@ -51,6 +51,15 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (expenseError) {
+      if (expenseError.code === "23505" && expenseError.message?.includes("expenses_unique")) {
+        return NextResponse.json(
+          {
+            error:
+              "A transaction with the same description already exists for this date. Please change the description to continue.",
+          },
+          { status: 400 },
+        )
+      }
       console.error("Error creating split expense:", expenseError)
       return NextResponse.json({ error: "Failed to create split expense" }, { status: 500 })
     }

@@ -21,7 +21,6 @@ export class NotificationService {
 
   async requestPermission(): Promise<boolean> {
     if (typeof window === "undefined" || !("Notification" in window)) {
-      console.log("[v0] Browser does not support notifications")
       return false
     }
 
@@ -31,17 +30,14 @@ export class NotificationService {
     }
 
     if (Notification.permission === "denied") {
-      console.log("[v0] Notification permission denied")
       return false
     }
 
     try {
       const permission = await Notification.requestPermission()
       this.hasPermission = permission === "granted"
-      console.log("[v0] Notification permission:", permission)
       return this.hasPermission
     } catch (error) {
-      console.error("[v0] Error requesting notification permission:", error)
       return false
     }
   }
@@ -57,7 +53,6 @@ export class NotificationService {
     } = {},
   ) {
     if (typeof window === "undefined" || !this.hasPermission) {
-      console.log("[v0] No notification permission or not in browser, skipping notification")
       return null
     }
 
@@ -77,10 +72,8 @@ export class NotificationService {
         notification.close()
       }, 5000)
 
-      console.log("[v0] Browser notification shown:", title)
       return notification
     } catch (error) {
-      console.error("[v0] Error showing notification:", error)
       return null
     }
   }

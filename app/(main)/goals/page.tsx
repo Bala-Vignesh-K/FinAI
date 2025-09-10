@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft, RotateCcw } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
 import { SwipeableGoalCard } from "@/components/main/swipeable-goal-card"
@@ -370,13 +371,16 @@ export default function GoalsPage() {
   useEffect(() => {
     const setupPage = async () => {
       try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (user) {
-          setUserId(user.id)
-          await fetchGoals(user.id)
-          await fetchChatHistory(user.id)
+        const { data, error } = await getCurrentUser()
+        if (error) {
+          console.error("Error getting user:", error)
+          return
+        }
+
+        if (data?.user) {
+          setUserId(data.user.id)
+          await fetchGoals(data.user.id)
+          await fetchChatHistory(data.user.id)
         }
       } catch (error) {
         console.error("Error in setupPage:", error)

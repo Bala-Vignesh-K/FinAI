@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
 import { NotificationPopup } from "./notification-popup"
 import { createClient } from "@/lib/supabase/client"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 const getTimeBasedGreeting = () => {
   const hour = new Date().getHours()
@@ -24,7 +25,7 @@ export function DashboardHeader() {
     const fetchUnreadCount = async () => {
       const {
         data: { user },
-      } = await supabase.auth.getUser()
+      } = await getCurrentUser()
       if (!user) return
 
       const { data, error } = await supabase.from("nudges").select("id").eq("user_id", user.id).eq("is_read", false)
