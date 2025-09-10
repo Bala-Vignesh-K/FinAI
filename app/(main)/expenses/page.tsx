@@ -481,8 +481,10 @@ export default function InsightsPage() {
       }
     } catch (error) {
       console.error("[v0] Error refreshing transactions:", error)
-      console.log("[v0] Error type:", error.constructor.name)
-      console.log("[v0] Error message:", error.message)
+      if (error instanceof Error) {
+        console.log("[v0] Error type:", error.name)
+        console.log("[v0] Error message:", error.message)
+      }
       toast.error("Failed to refresh transactions. Please try again.")
     } finally {
       isRefreshingRef.current = false
@@ -858,7 +860,7 @@ export default function InsightsPage() {
                     variant="default"
                     size="default"
                     className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
-                    onClick={() => setIsPopupOpen(true)}
+                    onClick={() => { setChartSelectedCategory(null); setIsPopupOpen(true) }}
                   >
                     View all
                   </Button>
