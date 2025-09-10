@@ -396,7 +396,7 @@ export default function InsightsPage() {
       })
 
       // Calculate net total for percentage calculations
-      const netTotal = allRelevantExpenses.reduce((sum, exp) => {
+      const chartNetTotal = allRelevantExpenses.reduce((sum, exp) => {
         const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
         return sum + amount
       }, 0)
@@ -408,8 +408,8 @@ export default function InsightsPage() {
           value: Math.abs(value), // Display absolute value for chart segments
           color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
           percentage:
-            netTotal !== 0
-              ? Math.round((Math.abs(value) / Math.abs(netTotal)) * 100)
+            chartNetTotal !== 0
+              ? Math.round((Math.abs(value) / Math.abs(chartNetTotal)) * 100)
               : 0,
         }))
         .sort((a, b) => b.value - a.value)
