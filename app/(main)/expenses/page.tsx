@@ -169,6 +169,7 @@ export default function InsightsPage() {
   const [creditCardSpent, setCreditCardSpent] = useState(0)
   const [bankAccountSpent, setBankAccountSpent] = useState(0)
   const [totalCredit, setTotalCredit] = useState(0) // Added state for total credit transactions
+  const [investmentsSpent, setInvestmentsSpent] = useState(0)
 
   const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([])
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
@@ -353,6 +354,12 @@ export default function InsightsPage() {
 
       setCreditCardSpent(creditCardTotal)
       setBankAccountSpent(bankAccountTotal)
+
+      // Calculate Investments (debit-only) for current month, shown separately in metrics
+      const investmentsDebit = formattedExpenses
+        .filter((e) => isDebitTransaction(e.direction) && e.spend_category === "Investments")
+        .reduce((sum, e) => sum + (e.amount || 0), 0)
+      setInvestmentsSpent(investmentsDebit)
 
       // Calculate last month total (net: debits - credits, exclude non-spend categories)
       const lastMonthNetExpenses = (lastMonthExpenses || []).filter(
@@ -786,6 +793,12 @@ export default function InsightsPage() {
                       <TrendingUp className="h-4 w-4 text-green-500 inline-block mr-2" />
                       <span className="text-foreground font-semibold">
                         Total credit ₹{totalCredit.toLocaleString("en-IN")}
+                      </span>
+                      <span className="mx-6 text-muted-foreground">•</span>
+
+                      <TrendingUp className="h-4 w-4 text-blue-500 inline-block mr-2" />
+                      <span className="text-foreground font-semibold">
+                        Investments ₹{investmentsSpent.toLocaleString("en-IN")}
                       </span>
                       <span className="mx-6 text-muted-foreground">•</span>
                     </div>
