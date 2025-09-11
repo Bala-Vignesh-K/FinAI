@@ -122,12 +122,17 @@ export function AllTransactionsPopup({
 
   // Calculate dynamic total based on filtered expenses
   const dynamicTotal = useMemo(() => {
+    // If user filtered to type=credit, show positive sum of credits for readability
+    const creditOnly = typeFilter === "credit"
     return filteredExpenses.reduce((sum, exp) => {
-      // Apply net calculation: debits as positive, credits as negative
+      if (creditOnly) {
+        return sum + (exp.direction.toLowerCase() === "credit" ? (exp.amount || 0) : 0)
+      }
+      // Default: net calculation (debits positive, credits negative)
       const amount = exp.direction.toLowerCase() === "debit" ? (exp.amount || 0) : -(exp.amount || 0)
       return sum + amount
     }, 0)
-  }, [filteredExpenses])
+  }, [filteredExpenses, typeFilter])
 
   // Determine what total to display based on filter state
   const displayTotal = useMemo(() => {

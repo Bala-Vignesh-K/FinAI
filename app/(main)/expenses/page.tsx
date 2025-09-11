@@ -312,11 +312,13 @@ export default function InsightsPage() {
       setAllExpenses(formattedExpenses)
       setRecentExpenses(formattedExpenses.slice(0, 4))
 
-      // Calculate net spending: include both debits and credits (refunds), exclude Credit Repayment
+      // Calculate net spending: include both debits and credits (refunds), exclude categories that should not impact spend
       const netExpenses = formattedExpenses.filter(
         (e) =>
           VALID_CATEGORIES.includes(e.spend_category as any) &&
-          e.spend_category !== "Credit Repayment",
+          e.spend_category !== "Credit Repayment" &&
+          e.spend_category !== "Income" &&
+          e.spend_category !== "Investments",
       )
 
       const netTotal = netExpenses.reduce((sum, exp) => {
@@ -325,29 +327,40 @@ export default function InsightsPage() {
       }, 0)
       setTotalSpent(netTotal)
 
-      // Calculate credit card and bank account spending (net: debits - credits, excluding Credit Repayment)
+      // Calculate credit card and bank account spending (debit-only, excluding non-spend categories)
       const creditCardLast4Numbers = (bankAccounts || []).map((account) => account.credit_card_last4).filter(Boolean)
 
       let creditCardTotal = 0
       let bankAccountTotal = 0
 
-      netExpenses.forEach((expense) => {
-        const amount = isDebitTransaction(expense.direction) ? (expense.amount || 0) : -(expense.amount || 0)
-        if (expense.card_last4 && creditCardLast4Numbers.includes(expense.card_last4)) {
-          creditCardTotal += amount
-        } else {
-          bankAccountTotal += amount
-        }
-      })
+      formattedExpenses
+        .filter(
+          (e) =>
+            isDebitTransaction(e.direction) &&
+            VALID_CATEGORIES.includes(e.spend_category as any) &&
+            e.spend_category !== "Credit Repayment" &&
+            e.spend_category !== "Income" &&
+            e.spend_category !== "Investments",
+        )
+        .forEach((expense) => {
+          const amount = expense.amount || 0
+          if (expense.card_last4 && creditCardLast4Numbers.includes(expense.card_last4)) {
+            creditCardTotal += amount
+          } else {
+            bankAccountTotal += amount
+          }
+        })
 
       setCreditCardSpent(creditCardTotal)
       setBankAccountSpent(bankAccountTotal)
 
-      // Calculate last month total (net: debits - credits, excluding Credit Repayment)
+      // Calculate last month total (net: debits - credits, exclude non-spend categories)
       const lastMonthNetExpenses = (lastMonthExpenses || []).filter(
         (e) =>
           VALID_CATEGORIES.includes(e.spend_category as any) &&
-          e.spend_category !== "Credit Repayment",
+          e.spend_category !== "Credit Repayment" &&
+          e.spend_category !== "Income" &&
+          e.spend_category !== "Investments",
       )
       const lastMonthTotalAmount = lastMonthNetExpenses.reduce((sum, exp) => {
         const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
@@ -379,11 +392,13 @@ export default function InsightsPage() {
 
       const categoryTotals: { [key: string]: number } = {}
       
-      // Include both debits and credits (refunds), but exclude Credit Repayment
+      // Include both debits and credits (refunds) for chart, but exclude non-spend categories
       const allRelevantExpenses = formattedExpenses.filter(
         (e) => 
           VALID_CATEGORIES.includes(e.spend_category as any) &&
-          e.spend_category !== "Credit Repayment"
+          e.spend_category !== "Credit Repayment" &&
+          e.spend_category !== "Income" &&
+          e.spend_category !== "Investments"
       )
 
       allRelevantExpenses.forEach((exp) => {
