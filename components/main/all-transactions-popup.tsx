@@ -87,7 +87,6 @@ export function AllTransactionsPopup({
   const [accountFilter, setAccountFilter] = useState<string>("all")
   const [typeFilter, setTypeFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>(initialCategory || "all")
-  
   useEffect(() => {
     setCategoryFilter(initialCategory || "all")
   }, [initialCategory])
@@ -119,26 +118,6 @@ export function AllTransactionsPopup({
         return exp.spend_category === categoryFilter
       })
   }, [expenses, accountFilter, typeFilter, categoryFilter])
-
-  // Calculate dynamic total based on filtered expenses
-  const dynamicTotal = useMemo(() => {
-    // If user filtered to type=credit, show positive sum of credits for readability
-    const creditOnly = typeFilter === "credit"
-    return filteredExpenses.reduce((sum, exp) => {
-      if (creditOnly) {
-        return sum + (exp.direction.toLowerCase() === "credit" ? (exp.amount || 0) : 0)
-      }
-      // Default: net calculation (debits positive, credits negative)
-      const amount = exp.direction.toLowerCase() === "debit" ? (exp.amount || 0) : -(exp.amount || 0)
-      return sum + amount
-    }, 0)
-  }, [filteredExpenses, typeFilter])
-
-  // Determine what total to display based on filter state
-  const displayTotal = useMemo(() => {
-    // Always use dynamicTotal - it calculates the correct total based on current filters
-    return dynamicTotal
-  }, [dynamicTotal])
 
   const clearFilters = () => {
     setAccountFilter("all")
@@ -182,30 +161,11 @@ export function AllTransactionsPopup({
             <SheetDescription className="text-sm swipe-text-sweep">
               Swipe left on an item to edit or delete.
             </SheetDescription>
-            <div className="mt-1 text-sm font-medium">
-              {(() => {
-                const hasActiveFilters = accountFilter !== "all" || typeFilter !== "all" || categoryFilter !== "all"
-                
-                if (hasActiveFilters) {
-                  // Show filtered total when any filters are applied
-                  const filterLabels = []
-                  if (accountFilter !== "all") filterLabels.push("Account")
-                  if (typeFilter !== "all") filterLabels.push(typeFilter)
-                  if (categoryFilter !== "all") filterLabels.push(categoryFilter)
-                  
-                  return `Filtered Total (${filterLabels.join(", ")}): ₹${displayTotal.toLocaleString("en-IN")}`
-                } else if (categoryFilter !== "all" && categoryFilter !== initialCategory) {
-                  // Show category total when a different category is selected (not the initial one)
-                  return `Total for ${categoryFilter}: ₹${displayTotal.toLocaleString("en-IN")}`
-                } else if (initialCategory && categoryFilter === initialCategory) {
-                  // Show original category total when no filters and original category is still selected
-                  return `Total for ${initialCategory}: ₹${displayTotal.toLocaleString("en-IN")}`
-                } else {
-                  // Show overall total when no filters and no specific category
-                  return `Total Spending: ₹${displayTotal.toLocaleString("en-IN")}`
-                }
-              })()}
-            </div>
+            {initialCategory && (
+              <div className="mt-1 text-sm font-medium">
+                Total for {initialCategory}: ₹{(categoryTotal || 0).toLocaleString("en-IN")}
+              </div>
+            )}
           </SheetHeader>
 
           <div className="flex flex-col gap-2 mb-3">

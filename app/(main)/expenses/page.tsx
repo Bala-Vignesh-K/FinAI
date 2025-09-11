@@ -169,7 +169,6 @@ export default function InsightsPage() {
   const [creditCardSpent, setCreditCardSpent] = useState(0)
   const [bankAccountSpent, setBankAccountSpent] = useState(0)
   const [totalCredit, setTotalCredit] = useState(0) // Added state for total credit transactions
-  const [investmentsSpent, setInvestmentsSpent] = useState(0)
 
   const [insightsMessages, setInsightsMessages] = useState<ChatMessage[]>([])
   const [isInsightsLoading, setIsInsightsLoading] = useState(false)
@@ -313,77 +312,53 @@ export default function InsightsPage() {
       setAllExpenses(formattedExpenses)
       setRecentExpenses(formattedExpenses.slice(0, 4))
 
-      // Calculate net spending: include both debits and credits (refunds), exclude categories that should not impact spend
-      const netExpenses = formattedExpenses.filter(
+      // Filter for debit transactions only, excluding Credit Repayment
+      const debitExpenses = formattedExpenses.filter(
         (e) =>
+          isDebitTransaction(e.direction) &&
           VALID_CATEGORIES.includes(e.spend_category as any) &&
-          e.spend_category !== "Credit Repayment" &&
-          e.spend_category !== "Income" &&
-          e.spend_category !== "Investments",
+          e.spend_category !== "Credit Repayment",
       )
 
-      const netTotal = netExpenses.reduce((sum, exp) => {
-        const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
-        return sum + amount
-      }, 0)
-      setTotalSpent(netTotal)
+      const total = debitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
+      setTotalSpent(total)
 
-      // Calculate credit card and bank account spending (debit-only, excluding non-spend categories)
+      // Calculate credit card and bank account spending (also excluding Credit Repayment)
       const creditCardLast4Numbers = (bankAccounts || []).map((account) => account.credit_card_last4).filter(Boolean)
 
       let creditCardTotal = 0
       let bankAccountTotal = 0
 
-      formattedExpenses
-        .filter(
-          (e) =>
-            isDebitTransaction(e.direction) &&
-            VALID_CATEGORIES.includes(e.spend_category as any) &&
-            e.spend_category !== "Credit Repayment" &&
-            e.spend_category !== "Income" &&
-            e.spend_category !== "Investments",
-        )
-        .forEach((expense) => {
-          const amount = expense.amount || 0
-          if (expense.card_last4 && creditCardLast4Numbers.includes(expense.card_last4)) {
-            creditCardTotal += amount
-          } else {
-            bankAccountTotal += amount
-          }
-        })
+      debitExpenses.forEach((expense) => {
+        if (expense.card_last4 && creditCardLast4Numbers.includes(expense.card_last4)) {
+          creditCardTotal += expense.amount || 0
+        } else {
+          bankAccountTotal += expense.amount || 0
+        }
+      })
 
       setCreditCardSpent(creditCardTotal)
       setBankAccountSpent(bankAccountTotal)
 
-      // Calculate Investments (debit-only) for current month, shown separately in metrics
-      const investmentsDebit = formattedExpenses
-        .filter((e) => isDebitTransaction(e.direction) && e.spend_category === "Investments")
-        .reduce((sum, e) => sum + (e.amount || 0), 0)
-      setInvestmentsSpent(investmentsDebit)
-
-      // Calculate last month total (net: debits - credits, exclude non-spend categories)
-      const lastMonthNetExpenses = (lastMonthExpenses || []).filter(
+      // Calculate last month total (debit transactions only, excluding Credit Repayment)
+      const lastMonthDebitExpenses = (lastMonthExpenses || []).filter(
         (e) =>
+          isDebitTransaction(e.direction) &&
           VALID_CATEGORIES.includes(e.spend_category as any) &&
-          e.spend_category !== "Credit Repayment" &&
-          e.spend_category !== "Income" &&
-          e.spend_category !== "Investments",
+          e.spend_category !== "Credit Repayment",
       )
-      const lastMonthTotalAmount = lastMonthNetExpenses.reduce((sum, exp) => {
-        const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
-        return sum + amount
-      }, 0)
+      const lastMonthTotalAmount = lastMonthDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)
       setLastMonthTotal(lastMonthTotalAmount)
 
       // Calculate month-over-month change
       if (lastMonthTotalAmount > 0) {
-        const changeAmount = netTotal - lastMonthTotalAmount
+        const changeAmount = total - lastMonthTotalAmount
         const changePercentage = Math.abs((changeAmount / lastMonthTotalAmount) * 100)
         setMonthOverMonthChange({
           percentage: Math.round(changePercentage),
           isIncrease: changeAmount > 0,
         })
-      } else if (netTotal > 0) {
+      } else if (total > 0) {
         // If last month was 0 but current month has spending
         setMonthOverMonthChange({
           percentage: 100,
@@ -398,40 +373,26 @@ export default function InsightsPage() {
       }
 
       const categoryTotals: { [key: string]: number } = {}
-      
-      // Include both debits and credits (refunds) for chart, but exclude non-spend categories
-      const allRelevantExpenses = formattedExpenses.filter(
-        (e) => 
-          VALID_CATEGORIES.includes(e.spend_category as any) &&
-          e.spend_category !== "Credit Repayment" &&
-          e.spend_category !== "Income" &&
-          e.spend_category !== "Investments"
+      const allDebitExpenses = formattedExpenses.filter(
+        (e) => isDebitTransaction(e.direction) && VALID_CATEGORIES.includes(e.spend_category as any),
       )
 
-      allRelevantExpenses.forEach((exp) => {
+      allDebitExpenses.forEach((exp) => {
         const category = exp.spend_category
         if (VALID_CATEGORIES.includes(category as any)) {
-          // Add debits as positive, subtract credits (refunds) as negative
-          const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
-          categoryTotals[category] = (categoryTotals[category] || 0) + amount
+          categoryTotals[category] = (categoryTotals[category] || 0) + (exp.amount || 0)
         }
       })
 
-      // Calculate net total for percentage calculations
-      const chartNetTotal = allRelevantExpenses.reduce((sum, exp) => {
-        const amount = isDebitTransaction(exp.direction) ? (exp.amount || 0) : -(exp.amount || 0)
-        return sum + amount
-      }, 0)
-
       const newChartData = Object.entries(categoryTotals)
-        .filter(([, amount]) => amount !== 0) // Include both positive and negative amounts
+        .filter(([, amount]) => amount > 0)
         .map(([name, value]) => ({
           name,
-          value: Math.abs(value), // Display absolute value for chart segments
+          value,
           color: CATEGORY_COLORS[name] || CATEGORY_COLORS["Others"],
           percentage:
-            chartNetTotal !== 0
-              ? Math.round((Math.abs(value) / Math.abs(chartNetTotal)) * 100)
+            allDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0) > 0
+              ? Math.round((value / allDebitExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0)) * 100)
               : 0,
         }))
         .sort((a, b) => b.value - a.value)
@@ -503,10 +464,8 @@ export default function InsightsPage() {
       }
     } catch (error) {
       console.error("[v0] Error refreshing transactions:", error)
-      if (error instanceof Error) {
-        console.log("[v0] Error type:", error.name)
-        console.log("[v0] Error message:", error.message)
-      }
+      console.log("[v0] Error type:", error.constructor.name)
+      console.log("[v0] Error message:", error.message)
       toast.error("Failed to refresh transactions. Please try again.")
     } finally {
       isRefreshingRef.current = false
@@ -795,12 +754,6 @@ export default function InsightsPage() {
                         Total credit ₹{totalCredit.toLocaleString("en-IN")}
                       </span>
                       <span className="mx-6 text-muted-foreground">•</span>
-
-                      <TrendingUp className="h-4 w-4 text-blue-500 inline-block mr-2" />
-                      <span className="text-foreground font-semibold">
-                        Investments ₹{investmentsSpent.toLocaleString("en-IN")}
-                      </span>
-                      <span className="mx-6 text-muted-foreground">•</span>
                     </div>
                   ))}
                 </div>
@@ -888,7 +841,7 @@ export default function InsightsPage() {
                     variant="default"
                     size="default"
                     className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
-                    onClick={() => { setChartSelectedCategory(null); setIsPopupOpen(true) }}
+                    onClick={() => setIsPopupOpen(true)}
                   >
                     View all
                   </Button>
@@ -989,11 +942,8 @@ export default function InsightsPage() {
         categoryTotal={
           chartSelectedCategory
             ? allExpenses
-                .filter((e) => e.spend_category === chartSelectedCategory && e.spend_category !== "Credit Repayment")
-                .reduce((sum, e) => {
-                  const amount = isDebitTransaction(e.direction) ? (e.amount || 0) : -(e.amount || 0)
-                  return sum + amount
-                }, 0)
+                .filter((e) => e.spend_category === chartSelectedCategory && e.direction.toLowerCase() === "debit")
+                .reduce((sum, e) => sum + (e.amount || 0), 0)
             : undefined
         }
       />
