@@ -266,7 +266,7 @@ export default function FinAIPage() {
     [safeSend],
   )
   const handleInsightsChatSubmit = useCallback(
-    (message: string) => safeSend(message, "/api/insights-chat", setInsightsMessages, setIsInsightsLoading),
+    (message: string) => safeSend(message, "/api/expenses-chat", setInsightsMessages, setIsInsightsLoading),
     [safeSend],
   )
 
