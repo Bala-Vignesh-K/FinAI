@@ -393,7 +393,6 @@ export default function FinAIPage() {
     sessionStorage.setItem(key, "1")
 
     const t = setTimeout(() => {
-      console.log("[v0] Auto-sending message:", autoSendMessage)
       handleGeneralChatSubmit(autoSendMessage)
       window.history.replaceState({}, "", window.location.pathname)
     }, 500)

@@ -599,10 +599,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const initializeUser = async () => {
-      console.log("[v0] Dashboard: Initializing user")
       try {
         const result = await getCurrentUser()
-        console.log("[v0] Dashboard: getCurrentUser result:", result)
 
         if (result.error || !result.data?.user) {
           toast.error("Please log in to continue")
@@ -611,7 +609,6 @@ export default function DashboardPage() {
 
         const { user } = result.data
         if (user) {
-          console.log("[v0] Dashboard: User found:", user.id)
           setUserId(user.id)
           setUserCreatedAt(user.created_at)
           setIsNewUser(checkIfNewUser(user.created_at))
@@ -622,6 +619,7 @@ export default function DashboardPage() {
           fetchWeeklyTransactions(user.id) // Fetch weekly transaction data
           fetchSubscriptionStats(user.id)
           fetchGoalAllocations()
+          checkGmailIntegration(user.id)
 
           if (!hasRequestedPermission) {
             try {
@@ -634,7 +632,7 @@ export default function DashboardPage() {
           }
         }
       } catch (error) {
-        console.error("[v0] Dashboard: Error initializing user:", error)
+        console.error("Error initializing user:", error)
         toast.error("Please log in to continue")
       }
     }

@@ -30,7 +30,7 @@ export function BottomNavbar() {
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center justify-center py-2 px-3 rounded-lg transition-colors ${
-                isActive ? "text-money-green-500 bg-money-green-500/10" : "text-muted-foreground hover:text-foreground"
+                isActive ? "text-white bg-money-green-500" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Icon className="h-5 w-5 mb-1" />

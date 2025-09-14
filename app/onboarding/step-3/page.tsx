@@ -52,7 +52,6 @@ export default function GmailIntegrationPage() {
         }
 
         setIsAuthenticated(true)
-        console.log("User authenticated:", user.id)
       } catch (error) {
         console.error("Failed to check authentication:", error)
         router.push("/onboarding/step-2")

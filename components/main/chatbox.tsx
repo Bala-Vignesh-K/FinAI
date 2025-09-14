@@ -374,37 +374,20 @@ export function Chatbox({
   }
 
   const handleSend = async () => {
-    console.log("[v0] handleSend called")
     const now = Date.now()
 
-    console.log(
-      "[v0] Checks - inputValue:",
-      inputValue.trim(),
-      "isLoading:",
-      isLoading,
-      "sendingRef:",
-      sendingRef.current,
-      "timeDiff:",
-      now - lastSendTimeRef.current,
-    )
-
     if (inputValue.trim() === "" || isLoading || sendingRef.current || now - lastSendTimeRef.current < 1000) {
-      console.log("[v0] handleSend blocked by guards")
       return
     }
 
-    console.log("[v0] handleSend proceeding with message:", inputValue)
     sendingRef.current = true
     lastSendTimeRef.current = now
     const messageToSend = inputValue
     setInputValue("")
 
     try {
-      console.log("[v0] Calling onSendMessage with:", messageToSend)
       await onSendMessage(messageToSend)
-      console.log("[v0] onSendMessage completed")
     } finally {
-      console.log("[v0] Setting sendingRef to false")
       sendingRef.current = false
     }
   }
@@ -481,10 +464,7 @@ export function Chatbox({
           className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8 lg:h-12 lg:bg-background lg:border lg:border-input"
         />
         <Button
-          onClick={() => {
-            console.log("[v0] Send button clicked")
-            handleSend()
-          }}
+          onClick={handleSend}
           type="button"
           size="icon"
           disabled={isLoading || !inputValue.trim()}

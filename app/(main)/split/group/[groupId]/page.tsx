@@ -394,7 +394,7 @@ export default function GroupDetailPage() {
         <div className="grid grid-cols-3 gap-2 mb-4">
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-1 h-14 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
+            className="flex flex-col items-center gap-1 h-14 bg-transparent border-money-green-500 text-money-green-700 hover:bg-money-green-50 dark:hover:bg-money-green-950 hover:text-money-green-800 dark:hover:text-money-green-300 cred-button"
             onClick={() => setShowBalanceDialog(true)}
           >
             <Users className="h-4 w-4" />
@@ -409,7 +409,7 @@ export default function GroupDetailPage() {
           </Button>
           <Button
             variant="outline"
-            className="flex flex-col items-center gap-1 h-14 bg-transparent border-money-green-500 text-money-green-500 hover:bg-money-green-100 dark:hover:bg-money-green-950 hover:text-money-green-700 dark:hover:text-money-green-300 cred-button"
+            className="flex flex-col items-center gap-1 h-14 bg-transparent border-money-green-500 text-money-green-700 hover:bg-money-green-50 dark:hover:bg-money-green-950 hover:text-money-green-800 dark:hover:text-money-green-300 cred-button"
             onClick={() => router.push(`/split/group/${groupId}/settings`)}
           >
             <Settings className="h-4 w-4" />

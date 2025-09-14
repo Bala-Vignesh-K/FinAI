@@ -7,7 +7,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
-import { User, Mail, Calendar, Shield, Trash2, ArrowLeft, Settings } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { User, Mail, Calendar, Shield, Trash2, ArrowLeft, Settings, Edit2, Check, X } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 import { useRouter } from "next/navigation"
@@ -18,6 +19,7 @@ import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 
 interface UserProfile {
   full_name: string | null
+  mobile_number: string | null
   email: string | null
   created_at: string | null
 }
@@ -33,9 +35,69 @@ export default function ProfilePage() {
   const [gmailPopupSuccessState, setGmailPopupSuccessState] = useState(false)
   const [isConnecting, setIsConnecting] = useState(false)
   const [showLogoutPopup, setShowLogoutPopup] = useState(false)
+  const [editingFullName, setEditingFullName] = useState(false)
+  const [editingMobileNumber, setEditingMobileNumber] = useState(false)
+  const [tempFullName, setTempFullName] = useState("")
+  const [tempMobileNumber, setTempMobileNumber] = useState("")
   const supabase = createClient()
 
   const router = useRouter()
+
+  const updateUserProfile = async (field: "full_name" | "mobile_number", value: string) => {
+    if (!userId) return false
+
+    try {
+      const { error } = await supabase
+        .from("user_profiles")
+        .update({ [field]: value })
+        .eq("user_id", userId)
+
+      if (error) {
+        console.error(`Error updating ${field}:`, error)
+        return false
+      }
+
+      setProfile((prev) => (prev ? { ...prev, [field]: value } : null))
+      return true
+    } catch (error) {
+      console.error(`Error updating ${field}:`, error)
+      return false
+    }
+  }
+
+  const handleFullNameEdit = () => {
+    setTempFullName(profile?.full_name || "")
+    setEditingFullName(true)
+  }
+
+  const handleFullNameSave = async () => {
+    const success = await updateUserProfile("full_name", tempFullName)
+    if (success) {
+      setEditingFullName(false)
+    }
+  }
+
+  const handleFullNameCancel = () => {
+    setTempFullName("")
+    setEditingFullName(false)
+  }
+
+  const handleMobileNumberEdit = () => {
+    setTempMobileNumber(profile?.mobile_number || "")
+    setEditingMobileNumber(true)
+  }
+
+  const handleMobileNumberSave = async () => {
+    const success = await updateUserProfile("mobile_number", tempMobileNumber)
+    if (success) {
+      setEditingMobileNumber(false)
+    }
+  }
+
+  const handleMobileNumberCancel = () => {
+    setTempMobileNumber("")
+    setEditingMobileNumber(false)
+  }
 
   const checkGmailIntegration = async (currentUserId: string) => {
     try {
@@ -206,12 +268,13 @@ export default function ProfilePage() {
 
           const { data: profileData } = await supabase
             .from("user_profiles")
-            .select("full_name")
+            .select("full_name, mobile_number")
             .eq("user_id", user.id)
             .single()
 
           setProfile({
             full_name: profileData?.full_name || null,
+            mobile_number: profileData?.mobile_number || null,
             email: user.email || null,
             created_at: user.created_at || null,
           })
@@ -324,7 +387,55 @@ export default function ProfilePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-sm font-medium text-muted-foreground">Full Name</label>
-              <p className="text-sm">{profile?.full_name || "Not provided"}</p>
+              {editingFullName ? (
+                <div className="flex items-center space-x-2">
+                  <Input
+                    value={tempFullName}
+                    onChange={(e) => setTempFullName(e.target.value)}
+                    className="text-sm"
+                    placeholder="Enter full name"
+                  />
+                  <Button size="sm" variant="ghost" onClick={handleFullNameSave}>
+                    <Check className="h-4 w-4 text-green-600" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={handleFullNameCancel}>
+                    <X className="h-4 w-4 text-red-600" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <p className="text-sm">{profile?.full_name || "Not provided"}</p>
+                  <Button size="sm" variant="ghost" onClick={handleFullNameEdit}>
+                    <Edit2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-muted-foreground">Mobile Number</label>
+              {editingMobileNumber ? (
+                <div className="flex items-center space-x-2">
+                  <Input
+                    value={tempMobileNumber}
+                    onChange={(e) => setTempMobileNumber(e.target.value)}
+                    className="text-sm"
+                    placeholder="Enter mobile number"
+                  />
+                  <Button size="sm" variant="ghost" onClick={handleMobileNumberSave}>
+                    <Check className="h-4 w-4 text-green-600" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={handleMobileNumberCancel}>
+                    <X className="h-4 w-4 text-red-600" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <p className="text-sm">{profile?.mobile_number || "Not provided"}</p>
+                  <Button size="sm" variant="ghost" onClick={handleMobileNumberEdit}>
+                    <Edit2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium text-muted-foreground">Email Address</label>
