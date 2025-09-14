@@ -69,13 +69,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
 
       setCards(updatedCards)
 
-      const requiredFields = [
-        "cash_bank_total",
-        "pay_cycle_day",
-        "monthly_income_total",
-        "fixed_commitments_total",
-        "monthly_sip_total",
-      ]
+      const requiredFields = ["cash_bank_total", "monthly_income_total", "fixed_commitments_total", "monthly_sip_total"]
 
       const completedFieldsCount = requiredFields.filter((field) => {
         const value = financialBaselines[field]
@@ -136,9 +130,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
               </div>
               <div>
                 <h3 className="text-lg font-bold">Complete your setup</h3>
-                <p className="text-sm text-muted-foreground">
-                  You're {completionPercentage}% set up! Complete these steps to unlock smart insights.
-                </p>
+                <p className="text-sm text-muted-foreground">Complete these steps to unlock smart insights.</p>
               </div>
             </div>
           </div>
@@ -147,17 +139,25 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
             {cards.map((card) => (
               <div
                 key={card.id}
-                className={`p-3 rounded-lg border-2 cursor-pointer transition-all duration-300 ${
-                  card.completed
-                    ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
+                className={`relative overflow-hidden p-3 rounded-lg border-2 cursor-pointer transition-all duration-300 ${
+                  completionPercentage > 0
+                    ? "border-green-200 dark:border-green-800"
                     : "bg-muted/30 border-muted-foreground/20 hover:bg-muted/50 hover:border-muted-foreground/40"
                 }`}
                 onClick={() => handleCardClick(card)}
               >
-                <div className="flex items-center space-x-3">
+                <div
+                  className="absolute inset-0 bg-green-100 dark:bg-green-800/40 transition-all duration-500"
+                  style={{
+                    width: `${completionPercentage}%`,
+                    opacity: completionPercentage > 0 ? 1 : 0,
+                  }}
+                />
+
+                <div className="relative flex items-center space-x-3">
                   <div
                     className={`p-2.5 rounded-lg ${
-                      card.completed
+                      completionPercentage === 100
                         ? "bg-green-100 dark:bg-green-800/30 text-green-600 dark:text-green-400"
                         : "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
                     }`}
@@ -165,16 +165,24 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
                     {card.icon}
                   </div>
                   <div className="flex-1">
-                    <h4 className={`font-semibold ${card.completed ? "text-green-700 dark:text-green-300" : ""}`}>
+                    <h4
+                      className={`font-semibold ${completionPercentage === 100 ? "text-green-700 dark:text-green-300" : ""}`}
+                    >
                       {card.title}
                     </h4>
                     <p
-                      className={`text-sm ${card.completed ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}
+                      className={`text-sm ${
+                        completionPercentage === 100 ? "text-green-600 dark:text-green-400" : "text-muted-foreground"
+                      }`}
                     >
-                      {card.completed ? "Completed" : "Click to get started"}
+                      {completionPercentage === 100
+                        ? "Completed"
+                        : completionPercentage > 0
+                          ? `${completionPercentage}% completed`
+                          : "Click to get started"}
                     </p>
                   </div>
-                  {card.completed && (
+                  {completionPercentage === 100 && (
                     <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
                       <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
