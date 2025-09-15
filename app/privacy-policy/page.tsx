@@ -5,7 +5,7 @@ import Link from "next/link"
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-background p-2 sm:p-4">
+    <div className="min-h-screen bg-background p-2 sm:p-4 pt-12">
       <div className="max-w-4xl mx-auto">
         <div className="mb-6">
           <Button asChild variant="ghost" size="sm">
