@@ -121,16 +121,16 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Start typing a number..."
-                className="flex-1 h-8 text-sm rounded-xl"
+                className="flex-1 h-10 text-base rounded-xl"
               />
               <Button
                 size="icon"
                 onClick={search}
                 disabled={searching}
                 aria-label="Search users"
-                className="h-8 w-8 rounded-xl"
+                className="h-10 w-10 rounded-xl"
               >
-                {searching ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
+                {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               </Button>
             </div>
           </div>

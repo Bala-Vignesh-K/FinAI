@@ -9,9 +9,9 @@ export default function MainAppLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex min-h-screen flex-col pt-safe pt-12 pb-safe">
+    <div className="flex h-screen flex-col pt-safe pt-12 overflow-hidden">
       <GmailStatusChecker />
-      <main className="flex-1 pb-16">
+      <main className="flex-1 overflow-y-auto pb-16">
         <PageTransition>{children}</PageTransition>
       </main>
       <BottomNavbar />
