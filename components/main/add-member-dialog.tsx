@@ -118,7 +118,6 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
               <Input
                 id="mobile"
                 type="tel"
-                inputMode="numeric"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Start typing a number..."
