@@ -147,7 +147,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                   id="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="mt-1 h-8 text-xs rounded-xl"
+                  className="mt-1 h-8 text-sm rounded-xl"
                 />
               </div>
               <div>
@@ -159,7 +159,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 text-xs resize-none rounded-xl"
+                  className="mt-1 text-sm resize-none rounded-xl"
                   placeholder="What's this group for?"
                 />
               </div>
@@ -178,7 +178,7 @@ export function CreateGroupDialog({ isOpen, onClose, onGroupCreated }: Props) {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Start typing a number..."
-                    className="h-8 text-xs rounded-xl"
+                    className="h-8 text-sm rounded-xl"
                   />
                   <Button
                     onClick={search}

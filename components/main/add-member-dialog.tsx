@@ -122,7 +122,7 @@ export function AddMemberDialog({ isOpen, onClose, groupId, onMemberAdded }: Pro
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Start typing a number..."
-                className="flex-1 h-8 text-xs rounded-xl"
+                className="flex-1 h-8 text-sm rounded-xl"
               />
               <Button
                 size="icon"
