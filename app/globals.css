@@ -94,6 +94,22 @@
   .sheet-close-button {
     top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
   }
+
+  /* More specific targeting for Sheet close button to fix status bar overlap */
+  [data-radix-sheet-content] button[data-radix-sheet-close] {
+    top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
+    position: absolute !important;
+    right: 1rem !important;
+    z-index: 50 !important;
+  }
+
+  /* Additional fallback selector for Sheet close button */
+  .sheet-content button[aria-label="Close"] {
+    top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
+    position: absolute !important;
+    right: 1rem !important;
+    z-index: 50 !important;
+  }
 }
 
 /* CRED-inspired card styling for both themes */
