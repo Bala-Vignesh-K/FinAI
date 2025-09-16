@@ -110,6 +110,11 @@
     right: 1rem !important;
     z-index: 50 !important;
   }
+
+  /* Hide the default absolute X from shadcn/radix */
+  [data-radix-dialog-content] > button[data-radix-dialog-close] {
+    display: none !important;
+  }
 }
 
 /* CRED-inspired card styling for both themes */

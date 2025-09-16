@@ -2,9 +2,9 @@
 import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet"
 import { Badge } from "@/components/ui/badge"
-import { Bell, TrendingUp, Target, Lightbulb, ShoppingCart, Loader2 } from "lucide-react"
+import { Bell, TrendingUp, Target, Lightbulb, ShoppingCart, Loader2, X } from "lucide-react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { notificationService } from "@/lib/notifications"
@@ -155,32 +155,40 @@ export function NotificationPopup({
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md pt-16">
+      <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md pt-[calc(env(safe-area-inset-top,0px)+16px)]">
         <SheetHeader>
-          <div className="flex flex-col gap-2">
-            <SheetTitle className="flex items-center gap-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
               <Bell className="h-5 w-5" />
-              Notifications
+              <SheetTitle>Notifications</SheetTitle>
               {unreadCount > 0 && (
                 <Badge variant="destructive" className="bg-[#036704]/20 hover:bg-[#025a03]">
                   {unreadCount}
                 </Badge>
               )}
-            </SheetTitle>
-            <div className="flex justify-between items-center">
-              <SheetDescription className="flex-1">
-                Stay updated with your financial insights and goals.
-              </SheetDescription>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={markAllAsRead}
-                disabled={unreadCount === 0}
-                className="ml-2 shrink-0"
-              >
-                Mark all read
-              </Button>
             </div>
+
+            <SheetClose asChild>
+              <button
+                aria-label="Close"
+                className="rounded-full p-2 border border-border text-muted-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </SheetClose>
+          </div>
+
+          <div className="flex justify-between items-center mt-2">
+            <SheetDescription className="flex-1">Stay updated with your financial insights and goals.</SheetDescription>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={markAllAsRead}
+              disabled={unreadCount === 0}
+              className="ml-2 shrink-0"
+            >
+              Mark all read
+            </Button>
           </div>
         </SheetHeader>
 
