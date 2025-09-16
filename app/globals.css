@@ -84,6 +84,16 @@
   .pb-safe {
     padding-bottom: var(--safe-bottom);
   }
+
+  /* Fix for notification sheet close button overlapping with mobile status bar */
+  [data-radix-dialog-content] button[data-radix-dialog-close] {
+    top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
+  }
+
+  /* Alternative selector for Sheet close button */
+  .sheet-close-button {
+    top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
+  }
 }
 
 /* CRED-inspired card styling for both themes */
