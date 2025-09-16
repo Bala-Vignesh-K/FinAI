@@ -155,7 +155,7 @@ export function NotificationPopup({
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md">
+      <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md pt-16">
         <SheetHeader>
           <div className="flex flex-col gap-2">
             <SheetTitle className="flex items-center gap-2">
