@@ -155,7 +155,7 @@ export function NotificationPopup({
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="right" className="pt-[calc(env(safe-area-inset-top,0px)+1rem)] p-4 sm:p-6 w-full sm:max-w-md">
+      <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md pt-safe">
         <SheetHeader>
           <div className="flex flex-col gap-2">
             <SheetTitle className="flex items-center gap-2">
