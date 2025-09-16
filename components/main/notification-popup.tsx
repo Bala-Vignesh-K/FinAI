@@ -155,7 +155,13 @@ export function NotificationPopup({
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="right" className="p-4 sm:p-6 w-full sm:max-w-md pt-[calc(env(safe-area-inset-top,0px)+16px)]">
+      <SheetContent
+        side="right"
+        hideClose
+        className="
+          px-4 sm:px-6 pt-safe pt-12 pb-0 w-full sm:max-w-md
+        "
+      >
         <SheetHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -192,7 +198,7 @@ export function NotificationPopup({
           </div>
         </SheetHeader>
 
-        <div className="mt-6 space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto">
+        <div className="mt-6 space-y-4 max-h-[calc(100vh-120px)] overflow-y-auto pb-4">
           {isLoading ? (
             <div className="flex justify-center items-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

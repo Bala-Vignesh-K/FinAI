@@ -785,6 +785,29 @@ export default function DashboardPage() {
     })
   }
 
+  const calculateNextPaymentDate = (lastUsedDate: string | null) => {
+    if (!lastUsedDate || lastUsedDate === null || lastUsedDate === "null") {
+      return "Not available"
+    }
+
+    const lastUsed = new Date(lastUsedDate)
+
+    // Check if the date is invalid (including Unix epoch)
+    if (isNaN(lastUsed.getTime()) || lastUsed.getFullYear() === 1970) {
+      return "Not available"
+    }
+
+    // Add 30 days to the last used date
+    const nextPayment = new Date(lastUsed)
+    nextPayment.setDate(nextPayment.getDate() + 30)
+
+    return nextPayment.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })
+  }
+
   const calculateMonthsToGoal = (dueDate: string): number => {
     const currentDate = new Date()
     const targetDate = new Date(dueDate)
@@ -1244,7 +1267,9 @@ export default function DashboardPage() {
                                     <Calendar className="h-4 w-4 text-muted-foreground" />
                                     <div>
                                       <p className="text-muted-foreground">Next Payment</p>
-                                      <p className="font-medium">{formatSubscriptionDate(subscription.next_date)}</p>
+                                      <p className="font-medium">
+                                        {calculateNextPaymentDate(subscription.last_use_date)}
+                                      </p>
                                     </div>
                                   </div>
 
