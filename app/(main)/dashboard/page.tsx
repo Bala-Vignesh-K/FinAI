@@ -118,6 +118,7 @@ export default function DashboardPage() {
   const [loadingSubscriptions, setLoadingSubscriptions] = useState(false)
   const [showSubscriptionsPopup, setShowSubscriptionsPopup] = useState(false)
   const [goalAllocations, setGoalAllocations] = useState<GoalAllocation[]>([])
+  const [hasAnyGoals, setHasAnyGoals] = useState(false)
   const [partialAllocation, setPartialAllocation] = useState<PartialAllocationState>({
     goalId: null,
     isOpen: false,
@@ -436,6 +437,8 @@ export default function DashboardPage() {
         console.error("Error fetching goal allocations:", error)
         return
       }
+
+      setHasAnyGoals(data.length > 0)
 
       const currentMonth = new Date().toISOString().slice(0, 7) // YYYY-MM format
 
@@ -1144,8 +1147,17 @@ export default function DashboardPage() {
                         <Target className="text-purple-400" />
                       </div>
                       <div>
-                        <p className="font-semibold">All Goals Up to Date</p>
-                        <p className="text-sm text-muted-foreground">Great job on your allocations!</p>
+                        {hasAnyGoals ? (
+                          <>
+                            <p className="font-semibold">All Goals Up to Date</p>
+                            <p className="text-sm text-muted-foreground">Great job on your allocations!</p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="font-semibold">No Goals Created</p>
+                            <p className="text-sm text-muted-foreground">Create your first goal to start saving!</p>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
