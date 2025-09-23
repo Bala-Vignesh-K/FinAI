@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
 import { Send, Loader2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -336,9 +336,34 @@ export function Chatbox({
   const scrollAreaRef = useRef<HTMLDivElement>(null)
   const sendingRef = useRef(false)
   const lastSendTimeRef = useRef(0)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const adjustTextareaHeight = () => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+
+    textarea.style.height = "auto"
+
+    const lineHeight = 24
+    const maxLines = 4
+    const minHeight = lineHeight + 16
+    const maxHeight = lineHeight * maxLines + 16
+
+    const newHeight = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight)
+    textarea.style.height = `${newHeight}px`
+
+    if (textarea.scrollHeight > maxHeight) {
+      textarea.style.overflowY = "auto"
+    } else {
+      textarea.style.overflowY = "hidden"
+    }
+  }
 
   useEffect(() => {
-    // Scroll to bottom when new messages are added
+    adjustTextareaHeight()
+  }, [inputValue])
+
+  useEffect(() => {
     if (scrollAreaRef.current) {
       const scrollElement = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]")
       if (scrollElement) {
@@ -348,7 +373,6 @@ export function Chatbox({
   }, [messages])
 
   useEffect(() => {
-    // Scroll to bottom on initial load
     const timer = setTimeout(() => {
       if (scrollAreaRef.current) {
         const scrollElement = scrollAreaRef.current.querySelector("[data-radix-scroll-area-viewport]")
@@ -367,7 +391,6 @@ export function Chatbox({
     const scrollElement = event.currentTarget
     const scrollTop = scrollElement.scrollTop
 
-    // Load more when scrolled to top (within 100px)
     if (scrollTop <= 100) {
       onLoadMore()
     }
@@ -392,12 +415,16 @@ export function Chatbox({
     }
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const isComposing = (e.nativeEvent as any).isComposing
     if (e.key === "Enter" && !e.shiftKey && !isComposing) {
       e.preventDefault()
       if (!sendingRef.current) handleSend()
     }
+  }
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInputValue(e.target.value)
   }
 
   return (
@@ -454,21 +481,29 @@ export function Chatbox({
         </div>
       </ScrollArea>
 
-      <div className="flex items-center gap-2 border-t p-2 bg-muted/20 lg:fixed lg:bottom-0 lg:left-0 lg:right-0 lg:z-10 lg:bg-background/95 lg:backdrop-blur-sm lg:border-t lg:p-8 lg:mb-8">
-        <Input
+      <div className="flex items-end gap-2 border-t p-2 bg-muted/20 lg:fixed lg:bottom-0 lg:left-0 lg:right-0 lg:z-10 lg:bg-background/95 lg:backdrop-blur-sm lg:border-t lg:p-8 lg:mb-8">
+        <Textarea
+          ref={textareaRef}
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
+          onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={isLoading}
-          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 h-8 lg:h-12 lg:bg-background lg:border lg:border-input"
+          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 min-h-[32px] max-h-[120px] resize-none lg:bg-background lg:border lg:border-input"
+          style={{
+            height: "32px",
+            lineHeight: "24px",
+            paddingTop: "4px",
+            paddingBottom: "4px",
+          }}
+          rows={1}
         />
         <Button
           onClick={handleSend}
           type="button"
           size="icon"
           disabled={isLoading || !inputValue.trim()}
-          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 lg:h-12 lg:w-12"
+          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 lg:h-12 lg:w-12 flex-shrink-0"
         >
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin lg:h-5 lg:w-5" />

@@ -87,6 +87,8 @@ export default function FinAIPage() {
   const autoSendRanRef = useRef(false)
   const searchParams = useSearchParams()
 
+  const BOTTOM_SAFE_PX = 104 // navbar height + FAB + buffer
+
   const newId = () =>
     typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`
 
@@ -469,7 +471,7 @@ export default function FinAIPage() {
   const activeAI = chatTypes.find((chat) => chat.id === activeChat)
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5rem)]">
+    <div className="flex flex-col h-[100dvh]">
       {/* Header */}
       <div className="flex items-center justify-between p-2 sm:p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -550,7 +552,13 @@ export default function FinAIPage() {
       </div>
 
       {/* Chat Area */}
-      <div className="flex-grow min-h-0 p-2 sm:p-4">
+      <div
+        className="flex-grow min-h-0 p-2 sm:p-4"
+        style={{
+          // Reserve space for the bottom navbar + floating action button + iOS safe area
+          paddingBottom: `calc(${BOTTOM_SAFE_PX}px + env(safe-area-inset-bottom))`,
+        }}
+      >
         <Chatbox
           messages={getCurrentMessages()}
           onSendMessage={getCurrentHandler()}

@@ -797,3 +797,17 @@
   /* Made hover border more subtle by reducing from 25% to 18% opacity */
   border-color: hsl(0 0% 18%);
 }
+
+/* Added slow spin animation for the light ring effect */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 4s linear infinite;
+}
