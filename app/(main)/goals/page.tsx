@@ -420,21 +420,16 @@ export default function GoalsPage() {
     <>
       {celebratingGoal && <GoalCelebration goalName={celebratingGoal} onComplete={() => setCelebratingGoal(null)} />}
 
-      {/* Fixed header (viewport) */}
-      <div className="fixed inset-x-0 top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto px-2 sm:px-4 py-4">
-          <div className="flex items-center justify-between">
+      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
+        <div className="flex-grow overflow-y-auto mb-4">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-4">
             <div>
               <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
               <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Main container */}
-      <div className="container mx-auto p-2 sm:p-4 pt-20 sm:pt-24 flex flex-col min-h-[calc(100vh-5rem)] relative">
-        <div className="flex-grow overflow-y-auto mb-4">
           {/* Connection Error Alert */}
           {connectionError && (
             <Alert className="mb-4 border-yellow-200 bg-yellow-50 dark:bg-yellow-900/30">
@@ -587,8 +582,6 @@ export default function GoalsPage() {
           </div>
         )}
       </div>
-
-      {/* Dialogs */}
       <ViewGoalDialog isOpen={!!viewingGoal} onClose={handleViewDialogClose} goal={viewingGoal} />
       <EditGoalDialog
         isOpen={!!editingGoal}
