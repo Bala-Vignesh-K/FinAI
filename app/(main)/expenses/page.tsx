@@ -676,43 +676,8 @@ export default function InsightsPage() {
 
   return (
     <>
-      {/* Fixed header */}
-      <div className="fixed inset-x-0 top-0 z-50 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto px-1 sm:px-4 py-3">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
-              <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
-            </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="flex-1 sm:flex-none sm:w-48">
-                <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
-              </div>
-              <Button
-                onClick={handleRefreshTransactions}
-                disabled={isRefreshing}
-                size="sm"
-                className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none"
-              >
-                {isRefreshing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    Fetching
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    Update Expenses
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Main container with top padding */}
-      <div className="container mx-auto p-1 sm:p-4 pt-24 sm:pt-28 flex flex-col h-[calc(100vh-5rem)] relative">
+      <div className="container mx-auto p-1 sm:p-4 flex flex-col min-h-[calc(100vh-5rem)] relative">
         {loading ? (
           <div className="flex-grow flex items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
@@ -720,6 +685,42 @@ export default function InsightsPage() {
         ) : (
           <>
             <div className="flex-1 overflow-y-auto">
+              {/* Sticky header as first child inside scroller */}
+              <div className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+                <div className="container mx-auto px-1 sm:px-4 py-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                      <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
+                      <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
+                    </div>
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <div className="flex-1 sm:flex-none sm:w-48">
+                        <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
+                      </div>
+                      <Button
+                        onClick={handleRefreshTransactions}
+                        disabled={isRefreshing}
+                        size="sm"
+                        className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none"
+                      >
+                        {isRefreshing ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            Fetching
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                            Update Expenses
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* existing content continues */}
               <div className="space-y-3 mb-4">
                 <div className="relative h-12 overflow-hidden bg-gradient-to-r from-background via-muted/20 to-background border mb-6 -mx-1 sm:-mx-4">
                   <div className="flowing-text-container">
