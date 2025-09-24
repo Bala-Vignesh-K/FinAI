@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { createPortal } from "react-dom"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -84,6 +85,41 @@ const checkAndResetMonthlyGoals = async (supabase: any, currentUserId: string) =
   } catch (error) {
     console.error("Error in checkAndResetMonthlyGoals:", error)
   }
+}
+
+const useMounted = () => {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  return mounted
+}
+
+const GoalsPalFloating = ({ isChatOpen, onOpenChat }: { isChatOpen: boolean; onOpenChat: () => void }) => {
+  const mounted = useMounted()
+
+  if (!mounted || isChatOpen) return null
+
+  return createPortal(
+    <div
+      className="fixed bottom-24 right-4 z-[80] flex items-center space-x-2"
+      style={{
+        bottom: `max(8rem, calc(8rem + env(safe-area-inset-bottom)))`,
+        right: `max(1rem, calc(1rem + env(safe-area-inset-right)))`,
+      }}
+    >
+      <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+        GoalsPal
+      </span>
+      <Button
+        size="icon"
+        className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+        onClick={onOpenChat}
+      >
+        <Bot className="h-7 w-7 text-white" />
+        <span className="sr-only">Open Goals AI</span>
+      </Button>
+    </div>,
+    document.body,
+  )
 }
 
 export default function GoalsPage() {
@@ -420,16 +456,21 @@ export default function GoalsPage() {
     <>
       {celebratingGoal && <GoalCelebration goalName={celebratingGoal} onComplete={() => setCelebratingGoal(null)} />}
 
-      <div className="container mx-auto p-2 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex-grow overflow-y-auto mb-4">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-4">
+      {/* Fixed header (viewport) */}
+      <div className="fixed inset-x-0 top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="container mx-auto px-2 sm:px-4 py-4">
+          <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold cred-heading">Financial Goals</h1>
               <p className="text-sm text-muted-foreground">Track your progress towards financial freedom</p>
             </div>
           </div>
+        </div>
+      </div>
 
+      {/* Main container */}
+      <div className="container mx-auto p-2 sm:p-4 pt-20 sm:pt-24 flex flex-col min-h-[calc(100vh-5rem)] relative">
+        <div className="flex-grow overflow-y-auto mb-4">
           {/* Connection Error Alert */}
           {connectionError && (
             <Alert className="mb-4 border-yellow-200 bg-yellow-50 dark:bg-yellow-900/30">
@@ -541,47 +582,38 @@ export default function GoalsPage() {
             )}
           </div>
         </div>
-
-        {/* Chatbox Area */}
-        {!isChatOpen ? (
-          <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
-            <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
-              GoalsPal
-            </span>
-            <Button
-              size="icon"
-              className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
-              onClick={() => setIsChatOpen(true)}
-            >
-              <Bot className="h-7 w-7 text-white" />
-              <span className="sr-only">Open Goals AI</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-            <div className="relative h-full">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsChatOpen(false)}
-                className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
-              >
-                <ChevronDown className="h-5 w-5" />
-                <span className="sr-only">Close Chat</span>
-              </Button>
-              <Chatbox
-                messages={messages}
-                onSendMessage={handleChatSubmit}
-                isLoading={isChatLoading}
-                placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
-                onLoadMore={loadMoreMessages}
-                hasMore={pagination.hasMore}
-                isLoadingMore={pagination.isLoading}
-              />
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Floating button and chat overlay */}
+      <GoalsPalFloating isChatOpen={isChatOpen} onOpenChat={() => setIsChatOpen(true)} />
+
+      {/* Chat overlay */}
+      {isChatOpen && (
+        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+          <div className="relative h-full">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsChatOpen(false)}
+              className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+            >
+              <ChevronDown className="h-5 w-5" />
+              <span className="sr-only">Close Chat</span>
+            </Button>
+            <Chatbox
+              messages={messages}
+              onSendMessage={handleChatSubmit}
+              isLoading={isChatLoading}
+              placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
+              onLoadMore={loadMoreMessages}
+              hasMore={pagination.hasMore}
+              isLoadingMore={pagination.isLoading}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Dialogs */}
       <ViewGoalDialog isOpen={!!viewingGoal} onClose={handleViewDialogClose} goal={viewingGoal} />
       <EditGoalDialog
         isOpen={!!editingGoal}

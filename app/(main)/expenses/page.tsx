@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import { createPortal } from "react-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Chatbox } from "@/components/main/chatbox"
@@ -144,6 +145,42 @@ interface PaginationState {
   hasMore: boolean
   isLoading: boolean
   offset: number
+}
+
+const useMounted = () => {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  return mounted
+}
+
+const InsightsPalFloating = ({ isChatOpen, onOpenChat }: { isChatOpen: boolean; onOpenChat: () => void }) => {
+  const mounted = useMounted()
+
+  if (!mounted || isChatOpen) return null
+
+  return createPortal(
+    <div
+      className="fixed bottom-24 right-4 z-[80] flex items-center space-x-2"
+      style={{
+        bottom: `max(8rem, calc(8rem + env(safe-area-inset-bottom)))`,
+        right: `max(1rem, calc(1rem + env(safe-area-inset-right)))`,
+      }}
+    >
+      <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+        InsightsPal
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onOpenChat}
+        className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+      >
+        <Bot className="h-7 w-7 text-white" />
+        <span className="sr-only">Open Insights AI</span>
+      </Button>
+    </div>,
+    document.body,
+  )
 }
 
 export default function InsightsPage() {
@@ -897,49 +934,38 @@ export default function InsightsPage() {
                 </Card>
               </div>
             </div>
-
-            {!isChatOpen ? (
-              <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
-                <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
-                  InsightsPal
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setIsChatOpen(true)}
-                  className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
-                >
-                  <Bot className="h-7 w-7 text-white" />
-                  <span className="sr-only">Open Insights AI</span>
-                </Button>
-              </div>
-            ) : (
-              <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-                <div className="relative h-full">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setIsChatOpen(false)}
-                    className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
-                  >
-                    <ChevronDown className="h-5 w-5" />
-                    <span className="sr-only">Close Chat</span>
-                  </Button>
-                  <Chatbox
-                    messages={insightsMessages}
-                    onSendMessage={handleInsightsChatSubmit}
-                    isLoading={isInsightsLoading}
-                    placeholder="Ask about your spending habits..."
-                    onLoadMore={loadMoreMessages}
-                    hasMore={pagination.hasMore}
-                    isLoadingMore={pagination.isLoading}
-                  />
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>
+
+      <InsightsPalFloating isChatOpen={isChatOpen} onOpenChat={() => setIsChatOpen(true)} />
+
+      {/* Chat overlay */}
+      {isChatOpen && (
+        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+          <div className="relative h-full">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsChatOpen(false)}
+              className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+            >
+              <ChevronDown className="h-5 w-5" />
+              <span className="sr-only">Close Chat</span>
+            </Button>
+            <Chatbox
+              messages={insightsMessages}
+              onSendMessage={handleInsightsChatSubmit}
+              isLoading={isInsightsLoading}
+              placeholder="Ask about your spending habits..."
+              onLoadMore={loadMoreMessages}
+              hasMore={pagination.hasMore}
+              isLoadingMore={pagination.isLoading}
+            />
+          </div>
+        </div>
+      )}
+
       <AllTransactionsPopup
         isOpen={isPopupOpen}
         onClose={() => setIsPopupOpen(false)}
