@@ -2,7 +2,6 @@
 
 import type React from "react"
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
-import { createPortal } from "react-dom"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -85,44 +84,6 @@ const checkAndResetMonthlyGoals = async (supabase: any, currentUserId: string) =
   } catch (error) {
     console.error("Error in checkAndResetMonthlyGoals:", error)
   }
-}
-
-// Renders only on the client (prevents SSR mismatch)
-function useMounted() {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-  return mounted
-}
-
-function GoalsPalFloating({
-  hidden,
-  onOpen,
-}: {
-  hidden: boolean
-  onOpen: () => void
-}) {
-  const mounted = useMounted()
-  if (!mounted || hidden) return null
-
-  return createPortal(
-    <div
-      className="fixed z-[80] bottom-6 right-4 sm:bottom-8 sm:right-6 flex items-center gap-2"
-      // Fallback bottom/right via classes; inline styles add safe-area if supported.
-      style={{
-        bottom: "calc(1.5rem + env(safe-area-inset-bottom))",
-        right: "calc(1rem + env(safe-area-inset-right))",
-      }}
-    >
-      <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
-        GoalsPal
-      </span>
-      <Button size="icon" onClick={onOpen} className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600">
-        <Bot className="h-7 w-7 text-white" />
-        <span className="sr-only">Open Goals AI</span>
-      </Button>
-    </div>,
-    document.body,
-  )
 }
 
 export default function GoalsPage() {
@@ -585,36 +546,47 @@ export default function GoalsPage() {
             )}
           </div>
         </div>
-      </div>
 
-      {/* Chatbox Area */}
-      {isChatOpen && (
-        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-          <div className="relative h-full">
+        {/* Chatbox Area */}
+        {!isChatOpen ? (
+          <div className="fixed bottom-20 right-4 z-40 flex items-center space-x-2">
+            <span className="text-sm font-medium bg-background/80 backdrop-blur-sm px-3 py-2 rounded-full shadow-lg">
+              GoalsPal
+            </span>
             <Button
-              variant="ghost"
               size="icon"
-              onClick={() => setIsChatOpen(false)}
-              className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+              className="rounded-full h-14 w-14 shadow-lg bg-green-500 hover:bg-green-600"
+              onClick={() => setIsChatOpen(true)}
             >
-              <ChevronDown className="h-5 w-5" />
-              <span className="sr-only">Close Chat</span>
+              <Bot className="h-7 w-7 text-white" />
+              <span className="sr-only">Open Goals AI</span>
             </Button>
-            <Chatbox
-              messages={messages}
-              onSendMessage={handleChatSubmit}
-              isLoading={isChatLoading}
-              placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
-              onLoadMore={loadMoreMessages}
-              hasMore={pagination.hasMore}
-              isLoadingMore={pagination.isLoading}
-            />
           </div>
-        </div>
-      )}
-
-      {/* GoalsPal Floating Button */}
-      <GoalsPalFloating hidden={isChatOpen} onOpen={() => setIsChatOpen(true)} />
+        ) : (
+          <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+            <div className="relative h-full">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsChatOpen(false)}
+                className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
+              >
+                <ChevronDown className="h-5 w-5" />
+                <span className="sr-only">Close Chat</span>
+              </Button>
+              <Chatbox
+                messages={messages}
+                onSendMessage={handleChatSubmit}
+                isLoading={isChatLoading}
+                placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
+                onLoadMore={loadMoreMessages}
+                hasMore={pagination.hasMore}
+                isLoadingMore={pagination.isLoading}
+              />
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Dialogs */}
       <ViewGoalDialog isOpen={!!viewingGoal} onClose={handleViewDialogClose} goal={viewingGoal} />
