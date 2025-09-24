@@ -68,21 +68,21 @@ export function BottomNavbar() {
   }
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-background/95 border-t border-border/50 backdrop-blur-xl z-50 pb-safe pb-4">
+    <div className="fixed bottom-0 left-0 right-0 bg-background/95 border-t border-border/50 backdrop-blur-xl z-50 pb-safe pb-8">
       <div
         className="flex items-end h-16 px-2 sm:px-4 relative"
         style={{ minHeight: "calc(4rem + var(--safe-bottom))" }}
       >
-        <div className="flex-1 flex justify-end pr-12 sm:pr-16 md:pr-24 lg:pr-32 xl:pr-40">
-          <div className="flex items-center space-x-4 sm:space-x-6 md:space-x-8 lg:space-x-12 xl:space-x-16">
+        <div className="flex-1 flex justify-end pr-12 sm:pr-16 md:pr-20">
+          <div className="flex items-center space-x-4 sm:space-x-6">
             {leftNavItems.map((item) => renderNavItem(item))}
           </div>
         </div>
 
         <div className="absolute left-1/2 transform -translate-x-1/2">{renderNavItem(centerNavItem, true)}</div>
 
-        <div className="flex-1 flex justify-start pl-12 sm:pl-16 md:pl-24 lg:pl-32 xl:pl-40">
-          <div className="flex items-center space-x-4 sm:space-x-6 md:space-x-8 lg:space-x-12 xl:space-x-16">
+        <div className="flex-1 flex justify-start pl-12 sm:pl-16 md:pl-20">
+          <div className="flex items-center space-x-4 sm:space-x-6">
             {rightNavItems.map((item) => renderNavItem(item))}
           </div>
         </div>
