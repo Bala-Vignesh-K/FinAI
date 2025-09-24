@@ -676,215 +676,225 @@ export default function InsightsPage() {
 
   return (
     <>
-      <div className="container mx-auto p-1 sm:p-4 flex flex-col h-[calc(100vh-5rem)] relative">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-          <div>
-            <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
-            <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
-          </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="flex-1 sm:flex-none sm:w-48">
-              <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
+      {/* Fixed header */}
+      <div className="fixed inset-x-0 top-0 z-50 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="container mx-auto px-1 sm:px-4 py-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold cred-heading">Spending Insights</h1>
+              <p className="text-sm text-muted-foreground">Your spending patterns for {selectedMonthName}</p>
             </div>
-            <Button
-              onClick={handleRefreshTransactions}
-              disabled={isRefreshing}
-              size="sm"
-              className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none"
-            >
-              {isRefreshing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Fetching
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Update Expenses
-                </>
-              )}
-            </Button>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex-1 sm:flex-none sm:w-48">
+                <MonthPicker selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
+              </div>
+              <Button
+                onClick={handleRefreshTransactions}
+                disabled={isRefreshing}
+                size="sm"
+                className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none"
+              >
+                {isRefreshing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    Fetching
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Update Expenses
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
+      </div>
 
+      {/* Main container with top padding */}
+      <div className="container mx-auto p-1 sm:p-4 pt-24 sm:pt-28 flex flex-col h-[calc(100vh-5rem)] relative">
         {loading ? (
           <div className="flex-grow flex items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
           </div>
         ) : (
           <>
-            <div className="space-y-3 overflow-y-auto flex-grow mb-4 pr-2">
-              <div className="relative h-12 overflow-hidden bg-gradient-to-r from-background via-muted/20 to-background border mb-6 -mx-1 sm:-mx-4">
-                <div className="flowing-text-container">
-                  {[...Array(3)].map((_, setIndex) => (
-                    <div key={setIndex} className="flowing-text-set">
-                      <Receipt className="h-4 w-4 text-red-500 inline-block mr-2" />
-                      <span className="text-foreground font-semibold">
-                        Total spent ₹{totalSpent.toLocaleString("en-IN")}
-                      </span>
-                      <span className="mx-4 text-muted-foreground">•</span>
+            <div className="flex-1 overflow-y-auto">
+              <div className="space-y-3 mb-4">
+                <div className="relative h-12 overflow-hidden bg-gradient-to-r from-background via-muted/20 to-background border mb-6 -mx-1 sm:-mx-4">
+                  <div className="flowing-text-container">
+                    {[...Array(3)].map((_, setIndex) => (
+                      <div key={setIndex} className="flowing-text-set">
+                        <Receipt className="h-4 w-4 text-red-500 inline-block mr-2" />
+                        <span className="text-foreground font-semibold">
+                          Total spent ₹{totalSpent.toLocaleString("en-IN")}
+                        </span>
+                        <span className="mx-4 text-muted-foreground">•</span>
 
-                      {monthOverMonthChange?.isIncrease ? (
-                        <TrendingUp className="h-4 w-4 text-red-500 inline-block mr-2" />
-                      ) : (
-                        <TrendingDown className="h-4 w-4 text-green-500 inline-block mr-2" />
-                      )}
-                      <span className="text-foreground font-semibold">
-                        vs last month{" "}
-                        {monthOverMonthChange
-                          ? `${monthOverMonthChange.isIncrease ? "+" : "-"}${monthOverMonthChange.percentage}%`
-                          : "--%"}
-                      </span>
-                      <span className="mx-4 text-muted-foreground">•</span>
+                        {monthOverMonthChange?.isIncrease ? (
+                          <TrendingUp className="h-4 w-4 text-red-500 inline-block mr-2" />
+                        ) : (
+                          <TrendingDown className="h-4 w-4 text-green-500 inline-block mr-2" />
+                        )}
+                        <span className="text-foreground font-semibold">
+                          vs last month{" "}
+                          {monthOverMonthChange
+                            ? `${monthOverMonthChange.isIncrease ? "+" : "-"}${monthOverMonthChange.percentage}%`
+                            : "--%"}
+                        </span>
+                        <span className="mx-4 text-muted-foreground">•</span>
 
-                      <CreditCard className="h-4 w-4 text-blue-500 inline-block mr-2" />
-                      <span className="text-foreground font-semibold">
-                        Total debit via credit cards ₹{creditCardSpent.toLocaleString("en-IN")}
-                      </span>
-                      <span className="mx-4 text-muted-foreground">•</span>
+                        <CreditCard className="h-4 w-4 text-blue-500 inline-block mr-2" />
+                        <span className="text-foreground font-semibold">
+                          Total debit via credit cards ₹{creditCardSpent.toLocaleString("en-IN")}
+                        </span>
+                        <span className="mx-4 text-muted-foreground">•</span>
 
-                      <Building2 className="h-4 w-4 text-green-500 inline-block mr-2" />
-                      <span className="text-foreground font-semibold">
-                        Total debit from bank accounts ₹{bankAccountSpent.toLocaleString("en-IN")}
-                      </span>
-                      <span className="mx-4 text-muted-foreground">•</span>
+                        <Building2 className="h-4 w-4 text-green-500 inline-block mr-2" />
+                        <span className="text-foreground font-semibold">
+                          Total debit from bank accounts ₹{bankAccountSpent.toLocaleString("en-IN")}
+                        </span>
+                        <span className="mx-4 text-muted-foreground">•</span>
 
-                      <TrendingUp className="h-4 w-4 text-green-500 inline-block mr-2" />
-                      <span className="text-foreground font-semibold">
-                        Total credit ₹{totalCredit.toLocaleString("en-IN")}
-                      </span>
-                      <span className="mx-6 text-muted-foreground">•</span>
-                    </div>
-                  ))}
+                        <TrendingUp className="h-4 w-4 text-green-500 inline-block mr-2" />
+                        <span className="text-foreground font-semibold">
+                          Total credit ₹{totalCredit.toLocaleString("en-IN")}
+                        </span>
+                        <span className="mx-6 text-muted-foreground">•</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <Card className="cred-card">
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between text-lg font-semibold cred-heading">
-                    <div className="flex items-center gap-2">
-                      <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
-                    </div>
-                    <div className="relative">
-                      <button
-                        onClick={() => setShowCategoryTooltip(!showCategoryTooltip)}
-                        className="p-1 rounded-full hover:bg-muted/50 transition-colors"
-                        aria-label="Category breakdown information"
-                      >
-                        <Info className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
-                      </button>
-                      {showCategoryTooltip && (
-                        <>
-                          <div className="fixed inset-0 z-[5]" onClick={() => setShowCategoryTooltip(false)} />
-                          <div className="absolute top-8 right-0 z-10 w-80 p-3 bg-popover border border-border rounded-lg shadow-lg animate-in fade-in-0 zoom-in-95 duration-200">
-                            <p className="text-sm text-popover-foreground leading-relaxed">
-                              This chart sums all your debit outflows, including credit card bill payments and any
-                              debits later cancelled or refunded. Refunds show up separately as credits.
-                            </p>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {chartData.length > 0 ? (
-                    <>
-                      <DoughnutChart
-                        data={chartData}
-                        onSegmentClick={(name) => {
-                          setChartSelectedCategory(name)
-                          setIsPopupOpen(true)
-                        }}
-                        showLegend={false}
-                      />
-                      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {chartData.map((item) => {
-                          const IconComponent = CATEGORY_ICONS[item.name] || MoreHorizontal
-                          return (
-                            <div
-                              key={item.name}
-                              role="button"
-                              aria-label={`View ${item.name} transactions`}
-                              className={`text-center p-3 rounded-xl border border-border/50 bg-muted/20 hover:bg-muted/30 transition-colors transition-transform active:scale-[0.99] shadow-sm ${
-                                chartSelectedCategory === item.name ? "ring-1 ring-money-green-400/40" : ""
-                              }`}
-                              onClick={() => {
-                                setChartSelectedCategory(item.name)
-                                setIsPopupOpen(true)
-                              }}
-                            >
-                              <div className="flex items-center justify-center mb-2">
-                                <IconComponent className="w-5 h-5" style={{ color: item.color }} />
-                              </div>
-                              <p className="text-sm font-medium">{item.name}</p>
-                              <p className="text-xs text-muted-foreground amount-display">
-                                ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                <Card className="cred-card">
+                  <CardHeader>
+                    <CardTitle className="flex items-center justify-between text-lg font-semibold cred-heading">
+                      <div className="flex items-center gap-2">
+                        <PieChart className="h-5 w-5 text-green-500" /> Category Breakdown
+                      </div>
+                      <div className="relative">
+                        <button
+                          onClick={() => setShowCategoryTooltip(!showCategoryTooltip)}
+                          className="p-1 rounded-full hover:bg-muted/50 transition-colors"
+                          aria-label="Category breakdown information"
+                        >
+                          <Info className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+                        </button>
+                        {showCategoryTooltip && (
+                          <>
+                            <div className="fixed inset-0 z-[5]" onClick={() => setShowCategoryTooltip(false)} />
+                            <div className="absolute top-8 right-0 z-10 w-80 p-3 bg-popover border border-border rounded-lg shadow-lg animate-in fade-in-0 zoom-in-95 duration-200">
+                              <p className="text-sm text-popover-foreground leading-relaxed">
+                                This chart sums all your debit outflows, including credit card bill payments and any
+                                debits later cancelled or refunded. Refunds show up separately as credits.
                               </p>
                             </div>
-                          )
-                        })}
+                          </>
+                        )}
                       </div>
-                    </>
-                  ) : (
-                    <div className="text-center py-12 text-muted-foreground">
-                      <p>No spending data for this month.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card className="cred-card">
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
-                  <Button
-                    variant="default"
-                    size="default"
-                    className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
-                    onClick={() => setIsPopupOpen(true)}
-                  >
-                    View all
-                  </Button>
-                </CardHeader>
-                <CardContent className="space-y-2 p-2">
-                  {recentExpenses.length > 0 ? (
-                    recentExpenses.map((expense) => {
-                      const IconComponent = CATEGORY_ICONS[expense.spend_category] || MoreHorizontal
-                      return (
-                        <div
-                          key={expense.id}
-                          className="flex items-center justify-between p-3 mx-1 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
-                        >
-                          <div className="flex items-center space-x-3">
-                            <div className="p-2 bg-background rounded-lg shadow-sm flex items-center justify-center">
-                              <IconComponent
-                                className="h-4 w-4"
-                                style={{ color: CATEGORY_COLORS[expense.spend_category] || CATEGORY_COLORS["Others"] }}
-                              />
-                            </div>
-                            <div>
-                              <p className="font-semibold text-sm">{expense.category}</p>
-                              <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p
-                              className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
-                            >
-                              ₹{expense.amount.toLocaleString("en-IN")}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
-                          </div>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {chartData.length > 0 ? (
+                      <>
+                        <DoughnutChart
+                          data={chartData}
+                          onSegmentClick={(name) => {
+                            setChartSelectedCategory(name)
+                            setIsPopupOpen(true)
+                          }}
+                          showLegend={false}
+                        />
+                        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {chartData.map((item) => {
+                            const IconComponent = CATEGORY_ICONS[item.name] || MoreHorizontal
+                            return (
+                              <div
+                                key={item.name}
+                                role="button"
+                                aria-label={`View ${item.name} transactions`}
+                                className={`text-center p-3 rounded-xl border border-border/50 bg-muted/20 hover:bg-muted/30 transition-colors transition-transform active:scale-[0.99] shadow-sm ${
+                                  chartSelectedCategory === item.name ? "ring-1 ring-money-green-400/40" : ""
+                                }`}
+                                onClick={() => {
+                                  setChartSelectedCategory(item.name)
+                                  setIsPopupOpen(true)
+                                }}
+                              >
+                                <div className="flex items-center justify-center mb-2">
+                                  <IconComponent className="w-5 h-5" style={{ color: item.color }} />
+                                </div>
+                                <p className="text-sm font-medium">{item.name}</p>
+                                <p className="text-xs text-muted-foreground amount-display">
+                                  ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
+                                </p>
+                              </div>
+                            )
+                          })}
                         </div>
-                      )
-                    })
-                  ) : (
-                    <div className="text-center py-8 text-muted-foreground">
-                      <p>No recent transactions for this month.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                      </>
+                    ) : (
+                      <div className="text-center py-12 text-muted-foreground">
+                        <p>No spending data for this month.</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="cred-card">
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
+                    <Button
+                      variant="default"
+                      size="default"
+                      className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
+                      onClick={() => setIsPopupOpen(true)}
+                    >
+                      View all
+                    </Button>
+                  </CardHeader>
+                  <CardContent className="space-y-2 p-2">
+                    {recentExpenses.length > 0 ? (
+                      recentExpenses.map((expense) => {
+                        const IconComponent = CATEGORY_ICONS[expense.spend_category] || MoreHorizontal
+                        return (
+                          <div
+                            key={expense.id}
+                            className="flex items-center justify-between p-3 mx-1 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                          >
+                            <div className="flex items-center space-x-3">
+                              <div className="p-2 bg-background rounded-lg shadow-sm flex items-center justify-center">
+                                <IconComponent
+                                  className="h-4 w-4"
+                                  style={{
+                                    color: CATEGORY_COLORS[expense.spend_category] || CATEGORY_COLORS["Others"],
+                                  }}
+                                />
+                              </div>
+                              <div>
+                                <p className="font-semibold text-sm">{expense.category}</p>
+                                <p className="text-xs text-muted-foreground">{getAccountInfo(expense)}</p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p
+                                className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
+                              >
+                                ₹{expense.amount.toLocaleString("en-IN")}
+                              </p>
+                              <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
+                            </div>
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <p>No recent transactions for this month.</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             </div>
 
             {!isChatOpen ? (
