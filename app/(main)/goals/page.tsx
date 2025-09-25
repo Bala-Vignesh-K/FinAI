@@ -6,7 +6,7 @@ import { createPortal } from "react-dom"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { TrendingUp, PiggyBank, ChevronDown, AlertCircle, Bot, ArrowLeft, RotateCcw } from "lucide-react"
+import { TrendingUp, PiggyBank, AlertCircle, Bot, ArrowLeft, RotateCcw } from "lucide-react"
 import { Chatbox } from "@/components/main/chatbox"
 import { createClient } from "@/lib/supabase/client"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
@@ -588,30 +588,24 @@ export default function GoalsPage() {
       <GoalsPalFloating isChatOpen={isChatOpen} onOpenChat={() => setIsChatOpen(true)} />
 
       {/* Chat overlay */}
-      {isChatOpen && (
-        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm p-2 sm:p-4 pt-12 pb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-          <div className="relative h-full">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsChatOpen(false)}
-              className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
-            >
-              <ChevronDown className="h-5 w-5" />
-              <span className="sr-only">Close Chat</span>
-            </Button>
-            <Chatbox
-              messages={messages}
-              onSendMessage={handleChatSubmit}
-              isLoading={isChatLoading}
-              placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
-              onLoadMore={loadMoreMessages}
-              hasMore={pagination.hasMore}
-              isLoadingMore={pagination.isLoading}
-            />
-          </div>
-        </div>
-      )}
+      {isChatOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
+            <div className="h-full pb-20">
+              <Chatbox
+                messages={messages}
+                onSendMessage={handleChatSubmit}
+                isLoading={isChatLoading}
+                placeholder="e.g., 'I want to save ₹50,000 for a new phone in 6 months'"
+                onLoadMore={loadMoreMessages}
+                hasMore={pagination.hasMore}
+                isLoadingMore={pagination.isLoading}
+                onClose={() => setIsChatOpen(false)}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Dialogs */}
       <ViewGoalDialog isOpen={!!viewingGoal} onClose={handleViewDialogClose} goal={viewingGoal} />

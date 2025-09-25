@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
-import { Send, Loader2 } from "lucide-react"
+import { Send, Loader2, ChevronDown } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ChatTable } from "@/components/ui/chat-table"
 
@@ -49,6 +49,7 @@ interface ChatboxProps {
   onLoadMore?: () => void
   hasMore?: boolean
   isLoadingMore?: boolean
+  onClose?: () => void
 }
 
 // Unicode-safe base64 helper functions
@@ -331,6 +332,7 @@ export function Chatbox({
   onLoadMore,
   hasMore = false,
   isLoadingMore = false,
+  onClose,
 }: ChatboxProps) {
   const [inputValue, setInputValue] = useState("")
   const scrollAreaRef = useRef<HTMLDivElement>(null)
@@ -429,7 +431,16 @@ export function Chatbox({
 
   return (
     <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
-      <ScrollArea className="flex-1 p-2 lg:pb-32" ref={scrollAreaRef} onScrollCapture={handleScroll}>
+      {onClose && (
+        <div className="flex justify-end p-2 border-b bg-muted/10">
+          <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-full hover:bg-muted/50">
+            <ChevronDown className="h-5 w-5" />
+            <span className="sr-only">Close chat</span>
+          </Button>
+        </div>
+      )}
+
+      <ScrollArea className="flex-1 p-2" ref={scrollAreaRef} onScrollCapture={handleScroll}>
         <div className="space-y-4">
           {hasMore && (
             <div className="flex justify-center py-2">
@@ -481,7 +492,7 @@ export function Chatbox({
         </div>
       </ScrollArea>
 
-      <div className="flex items-end gap-2 border-t p-2 bg-muted/20 lg:fixed lg:bottom-0 lg:left-0 lg:right-0 lg:z-10 lg:bg-background/95 lg:backdrop-blur-sm lg:border-t lg:p-8 lg:mb-8">
+      <div className="flex items-end gap-2 border-t p-2 bg-muted/20">
         <Textarea
           ref={textareaRef}
           value={inputValue}
@@ -489,7 +500,7 @@ export function Chatbox({
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={isLoading}
-          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 min-h-[32px] max-h-[120px] resize-none lg:bg-background lg:border lg:border-input"
+          className="flex-1 border-0 bg-background/50 focus-visible:ring-1 focus-visible:ring-green-500 min-h-[32px] max-h-[120px] resize-none"
           style={{
             height: "32px",
             lineHeight: "24px",
@@ -503,13 +514,9 @@ export function Chatbox({
           type="button"
           size="icon"
           disabled={isLoading || !inputValue.trim()}
-          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 lg:h-12 lg:w-12 flex-shrink-0"
+          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 flex-shrink-0"
         >
-          {isLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin lg:h-5 lg:w-5" />
-          ) : (
-            <Send className="h-4 w-4 lg:h-5 lg:w-5" />
-          )}
+          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           <span className="sr-only">Send message</span>
         </Button>
       </div>
