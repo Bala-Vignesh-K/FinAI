@@ -4,9 +4,7 @@ import type React from "react"
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { Chatbox } from "@/components/main/chatbox"
-import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
-import { Bot, Target, BarChart3, AlertTriangle, Menu } from "lucide-react"
+import { Bot } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useSearchParams } from "next/navigation"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
@@ -31,8 +29,6 @@ const chatTypes = [
     icon: <Bot className="h-5 w-5" />,
     description: "General financial guidance",
   },
-  { id: "goals", name: "GoalsPal", icon: <Target className="h-5 w-5" />, description: "Financial goal planning" },
-  { id: "insights", name: "InsightsPal", icon: <BarChart3 className="h-5 w-5" />, description: "Spending analysis" },
 ]
 
 export default function FinAIPage() {
@@ -474,76 +470,7 @@ export default function FinAIPage() {
     <div className="flex flex-col h-[100dvh]">
       {/* Header */}
       <div className="flex items-center justify-between p-2 sm:p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
-        <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="rounded-full hover:bg-muted/50">
-              <Menu className="h-5 w-5" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-80 p-0">
-            <div className="flex flex-col h-full bg-background">
-              {/* Sidebar Header */}
-              <div className="p-4 border-b border-border/50">
-                <div className="flex items-center space-x-3">
-                  <div className="circular-icon w-10 h-10">
-                    <Bot className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold cred-heading">MoneyPal</h2>
-                    <p className="text-xs text-muted-foreground">Your AI companion</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* AI Models Section */}
-              <div className="p-4 space-y-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-3">AI Assistants</h3>
-                  <div className="space-y-2">
-                    {chatTypes.map((chat) => (
-                      <Button
-                        key={chat.id}
-                        variant={activeChat === chat.id ? "default" : "ghost"}
-                        className={`w-full justify-start h-auto p-3 ${
-                          activeChat === chat.id ? "bg-green-500 hover:bg-green-600 text-white" : "hover:bg-muted/50"
-                        }`}
-                        onClick={() => {
-                          setActiveChat(chat.id)
-                          setSidebarOpen(false)
-                        }}
-                      >
-                        <div className="flex items-center space-x-3">
-                          {chat.icon}
-                          <div className="text-left">
-                            <p className="font-medium text-sm">{chat.name}</p>
-                            <p className="text-xs opacity-70">{chat.description}</p>
-                          </div>
-                        </div>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Disclaimer */}
-              <div className="mt-auto p-4 border-t border-border/50">
-                <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800/50 rounded-lg">
-                  <div className="flex items-start space-x-2">
-                    <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
-                    <div className="text-xs text-yellow-700 dark:text-yellow-300">
-                      <p className="font-medium mb-1">Important Disclaimer</p>
-                      <p>
-                        MoneyPal provides general financial education and guidance only. This is not personalized
-                        investment advice, tax advice, or professional financial planning. Always consult with qualified
-                        financial advisors for investment decisions and major financial planning.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </SheetContent>
-        </Sheet>
+        <div className="w-10" /> {/* Spacer for centering */}
         <div className="text-center">
           <h1 className="text-lg font-bold cred-heading">{activeAI?.name}</h1>
           <p className="text-xs text-muted-foreground">{activeAI?.description}</p>

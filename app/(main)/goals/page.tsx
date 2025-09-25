@@ -457,7 +457,7 @@ export default function GoalsPage() {
       {celebratingGoal && <GoalCelebration goalName={celebratingGoal} onComplete={() => setCelebratingGoal(null)} />}
 
       {/* Fixed header (viewport) */}
-      <div className="fixed inset-x-0 top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="fixed inset-x-0 top-0 z-40 bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-2 sm:px-4 py-4">
           <div className="flex items-center justify-between">
             <div>
