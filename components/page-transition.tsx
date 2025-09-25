@@ -143,7 +143,10 @@ export default function PageTransition({ children, className = "" }: PageTransit
   }, [])
 
   useEffect(() => {
-    setPreviousPath(pathname)
+    // Store current pathname as previous before it changes
+    return () => {
+      setPreviousPath(pathname)
+    }
   }, [pathname])
 
   const transitionType = getTransitionType(pathname, previousPath)
