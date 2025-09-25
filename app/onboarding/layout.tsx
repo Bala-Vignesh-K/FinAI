@@ -1,6 +1,5 @@
 import type React from "react"
 import { ThemeToggle } from "@/components/theme-toggle-button"
-import PageTransition from "@/components/page-transition"
 
 export default function OnboardingLayout({
   children,
@@ -12,9 +11,7 @@ export default function OnboardingLayout({
       <div className="absolute top-4 right-4 pt-safe">
         <ThemeToggle />
       </div>
-      <div className="w-full max-w-md">
-        <PageTransition>{children}</PageTransition>
-      </div>
+      <div className="w-full max-w-md">{children}</div>
     </div>
   )
 }
