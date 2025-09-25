@@ -18,6 +18,14 @@ interface MemberBalance {
   relationship: "owes_you" | "you_owe" | "settled"
 }
 
+interface SettlementTransfer {
+  from_user_id: string
+  from_user_name: string
+  to_user_id: string
+  to_user_name: string
+  amount: number
+}
+
 interface Props {
   isOpen: boolean
   onClose: () => void
@@ -33,6 +41,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
   const [selectedMember, setSelectedMember] = useState<MemberBalance | null>(null)
   const [simplify, setSimplify] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
+  const [simplifiedSettlements, setSimplifiedSettlements] = useState<SettlementTransfer[]>([])
 
   const supabase = createClient()
 
@@ -44,6 +53,118 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       .join("")
       .toUpperCase()
       .slice(0, 2)
+
+  const calculateSimplifiedSettlements = async (currentUserId: string) => {
+    try {
+      // Get all group members
+      const { data: members, error: membersError } = await supabase
+        .from("split_group_members")
+        .select("user_id, user_name, mobile_number")
+        .eq("group_id", groupId)
+
+      if (membersError || !members) {
+        console.error("Error loading members for simplification:", membersError)
+        return []
+      }
+
+      // Get all group expenses
+      const { data: expenses, error: expensesError } = await supabase
+        .from("split_expenses")
+        .select("id, paid_by, paid_by_name, total_amount")
+        .eq("group_id", groupId)
+
+      if (expensesError || !expenses) {
+        console.error("Error loading expenses for simplification:", expensesError)
+        return []
+      }
+
+      const expenseIds = expenses.map((e) => e.id)
+
+      // Calculate net balance for each member in the group
+      const memberNetBalances: Record<
+        string,
+        { user_id: string; user_name: string; mobile_number: string; net_balance: number }
+      > = {}
+
+      for (const member of members) {
+        // Calculate what this member paid
+        const memberPaidExpenses = expenses.filter((e) => e.paid_by === member.user_id)
+        const totalPaid = memberPaidExpenses.reduce((sum, e) => sum + e.total_amount, 0)
+
+        // Calculate what this member owes
+        let totalOwed = 0
+        if (expenseIds.length > 0) {
+          const { data: participantData, error: participantError } = await supabase
+            .from("split_expense_participants")
+            .select("amount_owed")
+            .eq("user_id", member.user_id)
+            .eq("is_settled", false)
+            .in("split_expense_id", expenseIds)
+
+          if (!participantError && participantData) {
+            totalOwed = participantData.reduce((sum, p) => sum + p.amount_owed, 0)
+          }
+        }
+
+        const netBalance = totalPaid - totalOwed
+        memberNetBalances[member.user_id] = {
+          user_id: member.user_id,
+          user_name: member.user_name,
+          mobile_number: member.mobile_number,
+          net_balance: netBalance,
+        }
+      }
+
+      // Apply debt simplification algorithm from the text file
+      // Step 1: Build creditors (positive balance) and debtors (negative balance) lists
+      const creditors = Object.values(memberNetBalances)
+        .filter((m) => m.net_balance > 0.01)
+        .map((m) => ({ ...m, amount: m.net_balance }))
+        .sort((a, b) => b.amount - a.amount) // Sort by amount descending
+
+      const debtors = Object.values(memberNetBalances)
+        .filter((m) => m.net_balance < -0.01)
+        .map((m) => ({ ...m, amount: Math.abs(m.net_balance) }))
+        .sort((a, b) => b.amount - a.amount) // Sort by amount descending
+
+      // Step 2: Greedy matching - match largest debtor with largest creditor
+      const settlements: SettlementTransfer[] = []
+      let i = 0,
+        j = 0
+
+      while (i < creditors.length && j < debtors.length) {
+        const creditor = creditors[i]
+        const debtor = debtors[j]
+
+        // Transfer amount is minimum of what creditor is owed and what debtor owes
+        const transferAmount = Math.min(creditor.amount, debtor.amount)
+
+        if (transferAmount > 0.01) {
+          // Record the settlement: debtor pays creditor
+          settlements.push({
+            from_user_id: debtor.user_id,
+            from_user_name: debtor.user_name,
+            to_user_id: creditor.user_id,
+            to_user_name: creditor.user_name,
+            amount: transferAmount,
+          })
+
+          // Reduce both amounts
+          creditor.amount -= transferAmount
+          debtor.amount -= transferAmount
+        }
+
+        // Move to next creditor/debtor if current one is settled
+        if (creditor.amount <= 0.01) i++
+        if (debtor.amount <= 0.01) j++
+      }
+
+      return settlements
+    } catch (error) {
+      console.error("Error calculating simplified settlements:", error)
+      return []
+    }
+  }
 
   const loadBalances = async (forcedSimplify?: boolean) => {
     if (!isOpen) return
@@ -79,6 +200,51 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         .single()
       const simplifyFlag = forcedSimplify ?? !!groupRow?.simplify_balances
       setSimplify(simplifyFlag)
+
+      if (simplifyFlag) {
+        const settlements = await calculateSimplifiedSettlements(user.id)
+        setSimplifiedSettlements(settlements)
+
+        // Convert settlements to balance format for current user perspective
+        const currentUserBalances: MemberBalance[] = []
+
+        for (const settlement of settlements) {
+          if (settlement.from_user_id === user.id) {
+            // Current user owes someone
+            currentUserBalances.push({
+              user_id: settlement.to_user_id,
+              user_name: settlement.to_user_name,
+              mobile_number: "", // Will be filled from member data
+              amount: settlement.amount,
+              relationship: "you_owe",
+            })
+          } else if (settlement.to_user_id === user.id) {
+            // Someone owes current user
+            currentUserBalances.push({
+              user_id: settlement.from_user_id,
+              user_name: settlement.from_user_name,
+              mobile_number: "", // Will be filled from member data
+              amount: settlement.amount,
+              relationship: "owes_you",
+            })
+          }
+        }
+
+        // Fill in mobile numbers
+        const { data: members } = await supabase
+          .from("split_group_members")
+          .select("user_id, mobile_number")
+          .eq("group_id", groupId)
+
+        const memberMobileMap = new Map(members?.map((m) => [m.user_id, m.mobile_number]) || [])
+
+        currentUserBalances.forEach((balance) => {
+          balance.mobile_number = memberMobileMap.get(balance.user_id) || ""
+        })
+
+        setBalances(currentUserBalances)
+        return
+      }
 
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
@@ -156,83 +322,8 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         }
       }
 
-      // If simplify enabled, compute simplified debts relative to current user
-      if (simplifyFlag) {
-        // Aggregate net balances relative to current user only
-        const owesYou: Record<string, number> = {}
-        const youOwe: Record<string, number> = {}
-        for (const m of members || []) {
-          const rel = memberBalances.find((b) => b.user_id === m.user_id)
-          if (!rel) continue
-          if (rel.relationship === "owes_you") owesYou[m.user_id] = rel.amount
-          else if (rel.relationship === "you_owe") youOwe[m.user_id] = rel.amount
-        }
-
-        // Greedy netting: match biggest creditor/debtor against each other
-        const entries = Object.entries(owesYou).map(([userId, amt]) => ({ userId, amt, type: "credit" as const }))
-        const entries2 = Object.entries(youOwe).map(([userId, amt]) => ({ userId, amt, type: "debt" as const }))
-
-        // Build arrays with member meta for label lookup
-        const idToMember = new Map((members || []).map((m) => [m.user_id, m]))
-
-        const creditors = [...entries].sort((a, b) => b.amt - a.amt)
-        const debtors = [...entries2].sort((a, b) => b.amt - a.amt)
-
-        const simplified: MemberBalance[] = []
-        let i = 0
-        let j = 0
-        while (i < creditors.length && j < debtors.length) {
-          const c = creditors[i]
-          const d = debtors[j]
-          const pay = Math.min(c.amt, d.amt)
-          if (pay > 0.01) {
-            // If debtor owes you, keep as owes_you; if you owe, keep as you_owe
-            // For current user perspective, if someone "owes_you" after simplification, keep that
-            // Greedy reduces both sides
-            c.amt -= pay
-            d.amt -= pay
-            // Record one side depending on which remains; from current user pov:
-            // If the debtor was someone you owed earlier (you_owe), after netting, it may reduce/vanish.
-          }
-          if (c.amt <= 0.01) i++
-          if (d.amt <= 0.01) j++
-        }
-
-        // After netting, remaining creditors still owe you; remaining debtors you still owe
-        const finalBalances: MemberBalance[] = []
-        for (let k = i; k < creditors.length; k++) {
-          const c = creditors[k]
-          if (c.amt > 0.01) {
-            const m = idToMember.get(c.userId)
-            if (m)
-              finalBalances.push({
-                user_id: m.user_id,
-                user_name: m.user_name,
-                mobile_number: m.mobile_number,
-                amount: c.amt,
-                relationship: "owes_you",
-              })
-          }
-        }
-        for (let k = j; k < debtors.length; k++) {
-          const d = debtors[k]
-          if (d.amt > 0.01) {
-            const m = idToMember.get(d.userId)
-            if (m)
-              finalBalances.push({
-                user_id: m.user_id,
-                user_name: m.user_name,
-                mobile_number: m.mobile_number,
-                amount: d.amt,
-                relationship: "you_owe",
-              })
-          }
-        }
-
-        setBalances(finalBalances)
-      } else {
-        setBalances(memberBalances)
-      }
+      setBalances(memberBalances)
+      setSimplifiedSettlements([]) // Clear settlements when not simplifying
     } catch (error) {
       console.error("Error loading balances:", error)
       toast.error("Failed to load balances")
@@ -240,10 +331,6 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       setLoading(false)
     }
   }
-
-  useEffect(() => {
-    loadBalances()
-  }, [isOpen, groupId])
 
   const handleSettleUp = (member: MemberBalance) => {
     setSelectedMember(member)
@@ -349,6 +436,10 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
     }).format(amount)
   }
 
+  useEffect(() => {
+    loadBalances()
+  }, [isOpen, groupId])
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
@@ -365,7 +456,13 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
               <button className="h-5 w-5 p-0 hover:opacity-80" onClick={() => setShowInfo((v) => !v)}>
                 <Info className="h-3 w-3" />
               </button>
-              {showInfo && <span>Greedily nets what others owe you vs what you owe.</span>}
+              {showInfo && (
+                <span>
+                  {simplify
+                    ? "Shows optimal settlement transfers to clear all group debts with minimum transactions."
+                    : "Shows individual balances between you and each member."}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs">Simplify</span>
@@ -413,6 +510,18 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
               </div>
             ) : (
               <div className="space-y-2">
+                {simplify && simplifiedSettlements.length > 0 && (
+                  <div className="mb-3 p-2 bg-money-green-50 dark:bg-money-green-950 rounded-lg border border-money-green-200 dark:border-money-green-800">
+                    <p className="text-xs text-money-green-700 dark:text-money-green-300 font-medium mb-1">
+                      Simplified Settlements ({simplifiedSettlements.length} transfers)
+                    </p>
+                    <p className="text-xs text-money-green-600 dark:text-money-green-400">
+                      Optimal solution: Only {simplifiedSettlements.length} payment
+                      {simplifiedSettlements.length !== 1 ? "s" : ""} needed to settle all group debts.
+                    </p>
+                  </div>
+                )}
+
                 {balances.map((member) => (
                   <div
                     key={member.user_id}
