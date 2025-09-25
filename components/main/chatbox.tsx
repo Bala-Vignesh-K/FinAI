@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
-import { Send, Loader2, ChevronDown } from "lucide-react"
+import { Loader2, ChevronDown } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ChatTable } from "@/components/ui/chat-table"
 
@@ -430,14 +430,17 @@ export function Chatbox({
   }
 
   return (
-    <Card className="flex h-full flex-col cred-card bg-transparent border-0 shadow-none">
+    <Card className="flex h-full flex-col cred-card bg-background border shadow-2xl rounded-t-2xl relative">
       {onClose && (
-        <div className="flex justify-end p-2 border-b bg-muted/10">
-          <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-full hover:bg-muted/50">
-            <ChevronDown className="h-5 w-5" />
-            <span className="sr-only">Close chat</span>
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          className="absolute top-2 right-2 z-10 h-8 w-8 rounded-md hover:bg-muted/70 bg-muted/60 dark:bg-gray-700/80 dark:hover:bg-gray-600/80 backdrop-blur-sm shadow-sm"
+        >
+          <ChevronDown className="h-5 w-5" />
+          <span className="sr-only">Close chat</span>
+        </Button>
       )}
 
       <ScrollArea className="flex-1 p-2" ref={scrollAreaRef} onScrollCapture={handleScroll}>
@@ -514,9 +517,21 @@ export function Chatbox({
           type="button"
           size="icon"
           disabled={isLoading || !inputValue.trim()}
-          className="cred-button bg-green-500 hover:bg-green-600 text-white h-8 w-8 flex-shrink-0"
+          className="h-10 w-10 rounded-full bg-black hover:bg-gray-800 text-white dark:bg-white dark:hover:bg-gray-100 dark:text-black border border-gray-200 dark:border-gray-300 shadow-sm flex-shrink-0 transition-all duration-200 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          {isLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+            </svg>
+          )}
           <span className="sr-only">Send message</span>
         </Button>
       </div>

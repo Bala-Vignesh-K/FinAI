@@ -590,8 +590,8 @@ export default function GoalsPage() {
       {/* Chat overlay */}
       {isChatOpen &&
         createPortal(
-          <div className="fixed inset-0 z-[100] animate-in fade-in-0 slide-in-from-bottom-10 duration-300">
-            <div className="h-full pb-20">
+          <div className="fixed inset-0 z-[100] animate-in fade-in-0 slide-in-from-bottom-10 duration-300 px-2">
+            <div className="h-full pt-16 pb-28 overflow-hidden">
               <Chatbox
                 messages={messages}
                 onSendMessage={handleChatSubmit}
