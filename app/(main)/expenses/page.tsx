@@ -459,8 +459,6 @@ export default function InsightsPage() {
 
     try {
       const apiUrl = `/api/extract-since-last`
-      console.log("[v0] Making POST request to:", apiUrl)
-      console.log("[v0] Request body: user_id as URL parameter")
 
       const response = await fetch(apiUrl, {
         method: "POST",
@@ -471,37 +469,22 @@ export default function InsightsPage() {
         body: JSON.stringify({ user_id: userId }),
       })
 
-      console.log("[v0] Response status:", response.status)
-      console.log("[v0] Response ok:", response.ok)
-      console.log("[v0] Response headers:", Object.fromEntries(response.headers.entries()))
-
       if (!response.ok) {
-        console.log("[v0] Response not ok, status:", response.status)
         const errorText = await response.text()
-        console.log("[v0] Error response body:", errorText)
         toast.error("Failed to refresh transactions. Please try again.")
         return
       }
 
       const data = await response.json()
-      console.log("[v0] Response body (full):", JSON.stringify(data, null, 2))
-      console.log("[v0] Response success value:", data.success)
-      console.log("[v0] Response user_id:", data.user_id)
-      console.log("[v0] Response emails_processed:", data.emails_processed)
-      console.log("[v0] Response transactions_found:", data.transactions_found)
-      console.log("[v0] Response transactions_stored:", data.transactions_stored)
 
       if (data.success === true) {
         toast.success("Transactions refreshed successfully!")
         await fetchInsightsData(userId)
       } else {
-        console.log("[v0] API returned success: false")
         toast.error("Failed to refresh transactions. Please try again.")
       }
     } catch (error) {
-      console.error("[v0] Error refreshing transactions:", error)
-      console.log("[v0] Error type:", error.constructor.name)
-      console.log("[v0] Error message:", error.message)
+      console.error("Error refreshing transactions:", error)
       toast.error("Failed to refresh transactions. Please try again.")
     } finally {
       isRefreshingRef.current = false
@@ -565,18 +548,14 @@ export default function InsightsPage() {
         body: JSON.stringify({ user_id: userId, message: message }),
       })
 
-      console.log("[v0] Response status:", response.status)
-      console.log("[v0] Response ok:", response.ok)
-
       if (!response.ok) throw new Error("API request failed")
 
       const data = await response.json()
-      console.log("[v0] Response data:", data)
 
       const aiReply: ChatMessage = { id: (Date.now() + 1).toString(), text: data.reply, sender: "ai" }
       setInsightsMessages((prev) => [...prev, aiReply])
     } catch (error) {
-      console.error("[v0] Error in insights chat:", error)
+      console.error("Error in insights chat:", error)
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         text: "Sorry, I couldn't process that. Please try again.",

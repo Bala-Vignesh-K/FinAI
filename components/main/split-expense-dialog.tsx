@@ -685,7 +685,7 @@ export function SplitExpenseDialog({
                 <Button
                   variant="outline"
                   onClick={() => setStage("pick-group")}
-                  className="w-full justify-start border-money-green-200 hover:bg-money-green-50 h-8 text-xs"
+                  className="w-full justify-start border-money-green-200 hover:bg-money-green-50 h-10 text-base"
                 >
                   <Users className="h-3 w-3 mr-2" />
                   Select Group
@@ -693,7 +693,7 @@ export function SplitExpenseDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label htmlFor="description" className="text-xs">
                   Description
@@ -703,7 +703,7 @@ export function SplitExpenseDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Enter expense description"
-                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs"
+                  className="border-money-green-200 focus:border-money-green-500 h-10 text-base"
                 />
               </div>
               <div>
@@ -716,7 +716,7 @@ export function SplitExpenseDialog({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="border-money-green-200 focus:border-money-green-500 h-8 text-xs [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="border-money-green-200 focus:border-money-green-500 h-10 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{ MozAppearance: "textfield" }}
                 />
               </div>
@@ -728,13 +728,13 @@ export function SplitExpenseDialog({
                   Date
                 </Label>
                 <div className="relative min-w-0">
-                  <Calendar className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                  <Calendar className="absolute left-2 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="date"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full pl-7 border-money-green-200 focus:border-money-green-500 h-8 text-xs appearance-none"
+                    className="w-full pl-8 border-money-green-200 focus:border-money-green-500 h-10 text-base appearance-none"
                   />
                 </div>
               </div>
@@ -743,7 +743,7 @@ export function SplitExpenseDialog({
                   Paid by
                 </Label>
                 <Select value={paidBy} onValueChange={setPaidBy}>
-                  <SelectTrigger className="w-full min-w-0 border-money-green-200 focus:border-money-green-500 h-8 text-xs">
+                  <SelectTrigger className="w-full min-w-0 border-money-green-200 focus:border-money-green-500 h-10 text-base">
                     <SelectValue placeholder="Select who paid" />
                   </SelectTrigger>
                   <SelectContent>
@@ -765,7 +765,7 @@ export function SplitExpenseDialog({
                     key={method}
                     variant={splitMethod === method ? "default" : "outline"}
                     onClick={() => handleSplitMethodChange(method as any)}
-                    className={`flex-1 h-7 text-xs ${
+                    className={`flex-1 h-8 text-xs ${
                       splitMethod === method
                         ? "bg-money-green-500 hover:bg-money-green-600"
                         : "border-money-green-200 hover:bg-money-green-50"
@@ -819,7 +819,7 @@ export function SplitExpenseDialog({
                             onFocus={(e) => {
                               e.target.select()
                             }}
-                            className="w-14 text-right border-money-green-200 focus:border-money-green-500 h-6 text-xs [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-16 text-right border-money-green-200 focus:border-money-green-500 h-8 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
                             step="1"
                             disabled={splitMethod === "equal"}
