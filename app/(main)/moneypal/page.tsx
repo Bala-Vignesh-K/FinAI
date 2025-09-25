@@ -4,11 +4,13 @@ import type React from "react"
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { Chatbox } from "@/components/main/chatbox"
-import { Bot } from "lucide-react"
+import { Bot, Info, AlertTriangle } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useSearchParams } from "next/navigation"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 import { toast } from "sonner"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Button } from "@/components/ui/button"
 
 interface ChatMessage {
   id: string
@@ -467,25 +469,39 @@ export default function FinAIPage() {
   const activeAI = chatTypes.find((chat) => chat.id === activeChat)
 
   return (
-    <div className="flex flex-col h-[100dvh]">
+    <div className="flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between p-2 sm:p-4 border-b border-border/50 bg-background/95 backdrop-blur-xl">
+      <div className="flex items-center justify-between p-2 sm:p-4 bg-background/95 backdrop-blur-xl flex-shrink-0">
         <div className="w-10" /> {/* Spacer for centering */}
         <div className="text-center">
           <h1 className="text-lg font-bold cred-heading">{activeAI?.name}</h1>
           <p className="text-xs text-muted-foreground">{activeAI?.description}</p>
         </div>
-        <div className="w-10" /> {/* Spacer for centering */}
+        <div className="w-10 flex justify-end">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
+                <Info className="h-3 w-3 text-muted-foreground" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-3 text-xs" align="end">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="h-3 w-3 text-amber-500 mt-0.5 flex-shrink-0" />
+                <div>
+                  <p className="font-medium text-xs mb-1">Important Disclaimer</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    MoneyPal provides general financial education and guidance only. This is not personalized investment
+                    advice, tax advice, or professional financial planning.
+                  </p>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
 
       {/* Chat Area */}
-      <div
-        className="flex-grow min-h-0 p-2 sm:p-4"
-        style={{
-          // Reserve space for the bottom navbar + floating action button + iOS safe area
-          paddingBottom: `calc(${BOTTOM_SAFE_PX}px + env(safe-area-inset-bottom))`,
-        }}
-      >
+      <div className="p-2 sm:p-4 overflow-hidden" style={{ height: "calc(100dvh - 80px - 120px)" }}>
         <Chatbox
           messages={getCurrentMessages()}
           onSendMessage={getCurrentHandler()}
