@@ -31,6 +31,7 @@ import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
 import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
 import { notificationService } from "@/lib/notifications"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
+import { NotificationTest } from "@/components/notification-test"
 
 interface RecentExpense {
   id: string
@@ -624,15 +625,8 @@ export default function DashboardPage() {
           fetchGoalAllocations()
           checkGmailIntegration(user.id)
 
-          if (!hasRequestedPermission) {
-            try {
-              await notificationService.requestPermission()
-              setHasRequestedPermission(true)
-            } catch (error) {
-              console.error("Failed to request notification permission:", error)
-              setHasRequestedPermission(true) // Mark as requested even if failed
-            }
-          }
+          // Note: Push notification permission is now handled by the PushNotificationsProvider
+          setHasRequestedPermission(true)
         }
       } catch (error) {
         console.error("Error initializing user:", error)
@@ -855,6 +849,14 @@ export default function DashboardPage() {
       <div className="container mx-auto p-2 sm:p-4 pt-2 space-y-4">
         {/* Onboarding Banner */}
         {userId && <OnboardingBanner userId={userId} />}
+
+        {/* Push Notifications Test - Show for testing */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold cred-heading">Push Notifications Test</h2>
+          </div>
+          <NotificationTest />
+        </div>
 
         {/* Spending Summary Section */}
         {userId && (

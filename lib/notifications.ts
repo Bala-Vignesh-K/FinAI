@@ -1,104 +1,165 @@
-export class NotificationService {
-  private static instance: NotificationService
-  private hasPermission = false
+import { createClient } from '@/lib/supabase/client';
 
-  private constructor() {
-    this.checkPermission()
-  }
+export interface NotificationData {
+  title: string;
+  body: string;
+  type?: string;
+  data?: Record<string, any>;
+}
+
+export class NotificationService {
+  private static instance: NotificationService;
+  private supabase = createClient();
 
   static getInstance(): NotificationService {
     if (!NotificationService.instance) {
-      NotificationService.instance = new NotificationService()
+      NotificationService.instance = new NotificationService();
     }
-    return NotificationService.instance
+    return NotificationService.instance;
   }
 
-  private checkPermission() {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      this.hasPermission = Notification.permission === "granted"
-    }
-  }
-
-  async requestPermission(): Promise<boolean> {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      return false
-    }
-
-    if (Notification.permission === "granted") {
-      this.hasPermission = true
-      return true
-    }
-
-    if (Notification.permission === "denied") {
-      return false
-    }
-
+  /**
+   * Send notification to a specific user
+   */
+  async sendToUser(userId: string, notification: NotificationData): Promise<boolean> {
     try {
-      const permission = await Notification.requestPermission()
-      this.hasPermission = permission === "granted"
-      return this.hasPermission
+      const response = await fetch('/api/push-notifications/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId,
+          ...notification,
+        }),
+      });
+
+      return response.ok;
     } catch (error) {
-      return false
+      console.error('Error sending notification:', error);
+      return false;
     }
   }
 
-  showNotification(
-    title: string,
-    options: {
-      body?: string
-      icon?: string
-      badge?: string
-      tag?: string
-      data?: any
-    } = {},
-  ) {
-    if (typeof window === "undefined" || !this.hasPermission) {
-      return null
-    }
-
+  /**
+   * Send notification to current user
+   */
+  async sendToCurrentUser(notification: NotificationData): Promise<boolean> {
     try {
-      const notification = new Notification(title, {
-        body: options.body,
-        icon: options.icon || "/favicon.ico",
-        badge: options.badge || "/favicon.ico",
-        tag: options.tag,
-        data: options.data,
-        requireInteraction: false,
-        silent: false,
-      })
+      const { data: { user } } = await this.supabase.auth.getUser();
+      
+      if (!user) {
+        console.error('No authenticated user found');
+        return false;
+      }
 
-      // Auto-close after 5 seconds
-      setTimeout(() => {
-        notification.close()
-      }, 5000)
-
-      return notification
+      return this.sendToUser(user.id, notification);
     } catch (error) {
-      return null
+      console.error('Error getting current user:', error);
+      return false;
     }
   }
 
-  showNudgeNotification(nudge: {
-    headline: string
-    sub_copy: string
-    emoji?: string | null
-    type: string
-  }) {
-    const title = `${nudge.emoji || "💰"} ${nudge.headline}`
-    this.showNotification(title, {
-      body: nudge.sub_copy,
-      tag: `nudge-${nudge.type}`,
-      data: { type: "nudge", nudgeType: nudge.type },
-    })
+  /**
+   * Send notification to multiple users
+   */
+  async sendToMultipleUsers(userIds: string[], notification: NotificationData): Promise<boolean> {
+    const results = await Promise.all(
+      userIds.map(userId => this.sendToUser(userId, notification))
+    );
+
+    return results.every(result => result);
   }
 
-  showEmailProcessedNotification() {
-    this.showNotification("📧 Transactions Fetched!", {
-      body: "Your email transactions have been successfully processed and are now available in your dashboard.",
-      tag: "emails-processed",
-      data: { type: "email-processed" },
-    })
+  /**
+   * Send expense-related notifications
+   */
+  async notifyExpenseAdded(expenseData: {
+    amount: number;
+    category: string;
+    description: string;
+    userId: string;
+  }): Promise<boolean> {
+    return this.sendToUser(expenseData.userId, {
+      title: 'New Expense Added',
+      body: `$${expenseData.amount} for ${expenseData.category} - ${expenseData.description}`,
+      type: 'expense_added',
+      data: {
+        amount: expenseData.amount,
+        category: expenseData.category,
+        description: expenseData.description,
+      },
+    });
+  }
+
+  /**
+   * Send goal-related notifications
+   */
+  async notifyGoalProgress(goalData: {
+    goalName: string;
+    progress: number;
+    target: number;
+    userId: string;
+  }): Promise<boolean> {
+    const percentage = Math.round((goalData.progress / goalData.target) * 100);
+    
+    return this.sendToUser(goalData.userId, {
+      title: 'Goal Progress Update',
+      body: `${goalData.goalName}: ${percentage}% complete ($${goalData.progress}/${goalData.target})`,
+      type: 'goal_progress',
+      data: {
+        goalName: goalData.goalName,
+        progress: goalData.progress,
+        target: goalData.target,
+        percentage,
+      },
+    });
+  }
+
+  /**
+   * Send split expense notifications
+   */
+  async notifySplitExpense(splitData: {
+    amount: number;
+    description: string;
+    splitWith: string[];
+    userId: string;
+  }): Promise<boolean> {
+    return this.sendToUser(splitData.userId, {
+      title: 'Split Expense Created',
+      body: `$${splitData.amount} split with ${splitData.splitWith.length} people - ${splitData.description}`,
+      type: 'split_expense',
+      data: {
+        amount: splitData.amount,
+        description: splitData.description,
+        splitWith: splitData.splitWith,
+      },
+    });
+  }
+
+  /**
+   * Send budget alert notifications
+   */
+  async notifyBudgetAlert(budgetData: {
+    category: string;
+    spent: number;
+    budget: number;
+    percentage: number;
+    userId: string;
+  }): Promise<boolean> {
+    return this.sendToUser(budgetData.userId, {
+      title: 'Budget Alert',
+      body: `${budgetData.category} budget: ${budgetData.percentage}% used ($${budgetData.spent}/${budgetData.budget})`,
+      type: 'budget_alert',
+      data: {
+        category: budgetData.category,
+        spent: budgetData.spent,
+        budget: budgetData.budget,
+        percentage: budgetData.percentage,
+      },
+    });
   }
 }
 
-export const notificationService = typeof window !== "undefined" ? NotificationService.getInstance() : null
+// Export singleton instance
+export const notificationService = NotificationService.getInstance();
