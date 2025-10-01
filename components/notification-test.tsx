@@ -16,13 +16,23 @@ export function NotificationTest() {
     
     setIsLoading(true);
     try {
+      // Get current user ID from Supabase
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) {
+        console.error('No authenticated user found');
+        return;
+      }
+
       const response = await fetch('/api/push-notifications/send', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          userId: 'current-user', // You'll need to get the actual user ID
+          userId: user.id,
           title: 'Test Notification',
           body: 'This is a test push notification from MoneyPal!',
           type: 'test',
