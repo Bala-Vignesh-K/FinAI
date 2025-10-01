@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     initializeFirebaseAdmin();
 
     const messaging = getMessaging();
-    const results = [];
+    const results: Array<{ token: string; success: boolean; messageId?: string; error?: string }>=[];
 
     // Send notification to all tokens for the user
     for (const tokenData of tokens) {
@@ -97,18 +97,19 @@ export async function POST(request: NextRequest) {
           apns: {
             payload: {
               aps: {
+                alert: { title, body },
                 sound: 'default',
                 badge: 1,
               },
             },
           },
-        };
+        } as any;
 
         const response = await messaging.send(message);
         results.push({ token: tokenData.fcm_token, success: true, messageId: response });
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error sending to token:', tokenData.fcm_token, error);
-        results.push({ token: tokenData.fcm_token, success: false, error: error.message });
+        results.push({ token: tokenData.fcm_token, success: false, error: error?.message || String(error) });
       }
     }
 

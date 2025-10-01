@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { toast } from 'sonner';
 
 export interface PushNotificationState {
   isSupported: boolean;
@@ -146,6 +147,11 @@ export const usePushNotifications = () => {
     // Handle notification received while app is in foreground
     // You can show a toast, update UI, etc.
     console.log('Notification received in foreground:', notification);
+    const title = notification?.title || notification?.notification?.title || 'Notification';
+    const body = notification?.body || notification?.notification?.body || '';
+    try {
+      toast(title, { description: body });
+    } catch {}
   };
 
   const handleNotificationAction = (notification: any) => {
