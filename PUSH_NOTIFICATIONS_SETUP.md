@@ -36,11 +36,11 @@ This guide will walk you through setting up push notifications for your MoneyPal
 
 Add these environment variables to your Vercel deployment and local `.env.local`:
 
-```env
+\`\`\`env
 FIREBASE_PROJECT_ID=your-project-id
 FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYour private key here\n-----END PRIVATE KEY-----\n"
 FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your-project-id.iam.gserviceaccount.com
-```
+\`\`\`
 
 ### Getting Firebase Service Account Key:
 1. Go to Firebase Console → Project Settings → Service Accounts
@@ -52,10 +52,10 @@ FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your-project-id.iam.gserviceaccoun
 
 Run the SQL script to create the FCM tokens table:
 
-```sql
+\`\`\`sql
 -- Run this in your Supabase SQL editor
 -- File: scripts/create-fcm-tokens-table.sql
-```
+\`\`\`
 
 ## Step 4: Android Configuration
 
@@ -65,7 +65,7 @@ The following files have been updated:
 - `android/app/src/main/AndroidManifest.xml` - Added push notification permissions
 
 ### 4.2 Build and Test Android
-```bash
+\`\`\`bash
 # Build your Next.js app
 pnpm run build
 
@@ -74,7 +74,7 @@ pnpm exec cap copy android
 
 # Open in Android Studio
 pnpm exec cap open android
-```
+\`\`\`
 
 ## Step 5: iOS Configuration
 
@@ -92,7 +92,7 @@ pnpm exec cap open android
 ### 5.3 Update AppDelegate.swift
 Add these methods to your `AppDelegate.swift`:
 
-```swift
+\`\`\`swift
 import Firebase
 
 func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -102,7 +102,7 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
     NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
 }
-```
+\`\`\`
 
 ## Step 6: Testing Push Notifications
 
@@ -121,7 +121,7 @@ func application(_ application: UIApplication, didFailToRegisterForRemoteNotific
 ### 6.3 Test via API
 You can also test by calling your API endpoint:
 
-```bash
+\`\`\`bash
 curl -X POST https://moneypal.co.in/api/push-notifications/send \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_AUTH_TOKEN" \
@@ -131,7 +131,7 @@ curl -X POST https://moneypal.co.in/api/push-notifications/send \
     "body": "This is a test push notification",
     "type": "test"
   }'
-```
+\`\`\`
 
 ## Step 7: Troubleshooting
 
@@ -172,15 +172,15 @@ curl -X POST https://moneypal.co.in/api/push-notifications/send \
 ## API Endpoints
 
 ### Register Token
-```
+\`\`\`
 POST /api/push-notifications/register-token
 {
   "token": "fcm-token-here"
 }
-```
+\`\`\`
 
 ### Send Notification
-```
+\`\`\`
 POST /api/push-notifications/send
 {
   "userId": "user-id",
@@ -189,7 +189,7 @@ POST /api/push-notifications/send
   "data": { "key": "value" },
   "type": "notification-type"
 }
-```
+\`\`\`
 
 ## Next Steps
 
