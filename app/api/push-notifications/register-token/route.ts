@@ -24,22 +24,51 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Store or update the FCM token for the user
-    const { error: upsertError } = await supabase
+    // Ensure only one token per user: if token changed, replace existing
+    const { data: existing, error: selectError } = await supabase
       .from('user_fcm_tokens')
-      .upsert({
-        user_id: user.id,
-        fcm_token: token,
-        platform: 'mobile', // You can detect platform from request headers if needed
-        updated_at: new Date().toISOString()
-      });
+      .select('id,fcm_token')
+      .eq('user_id', user.id);
 
-    if (upsertError) {
-      console.error('Error storing FCM token:', upsertError);
+    if (selectError) {
+      console.error('Error reading existing FCM tokens:', selectError);
       return NextResponse.json(
-        { error: 'Failed to store token' },
+        { error: 'Failed to read existing tokens' },
         { status: 500 }
       );
+    }
+
+    const alreadySame = (existing || []).some((row: any) => row.fcm_token === token);
+    if (!alreadySame) {
+      // Remove other rows for this user, then insert the current token
+      const { error: deleteError } = await supabase
+        .from('user_fcm_tokens')
+        .delete()
+        .eq('user_id', user.id);
+
+      if (deleteError) {
+        console.error('Error clearing old FCM tokens:', deleteError);
+        return NextResponse.json(
+          { error: 'Failed to clear old tokens' },
+          { status: 500 }
+        );
+      }
+
+      const { error: insertError } = await supabase
+        .from('user_fcm_tokens')
+        .insert({
+          user_id: user.id,
+          fcm_token: token,
+          platform: 'mobile',
+        });
+
+      if (insertError) {
+        console.error('Error inserting FCM token:', insertError);
+        return NextResponse.json(
+          { error: 'Failed to store token' },
+          { status: 500 }
+        );
+      }
     }
 
     return NextResponse.json({ success: true });
