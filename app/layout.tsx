@@ -9,6 +9,7 @@ import { Analytics } from "@vercel/analytics/react"
 import { Suspense } from "react"
 import { DeepLinkInitializer } from "@/components/deep-link-initializer"
 import { SessionBootstrap } from "@/components/session-bootstrap"
+import { PushNotificationsProvider } from "@/components/push-notifications-provider"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -33,10 +34,12 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange={false}>
             <GmailAuthProvider>
-              <DeepLinkInitializer />
-              <SessionBootstrap />
-              {children}
-              <Toaster />
+              <PushNotificationsProvider>
+                <DeepLinkInitializer />
+                <SessionBootstrap />
+                {children}
+                <Toaster />
+              </PushNotificationsProvider>
             </GmailAuthProvider>
           </ThemeProvider>
         </Suspense>
