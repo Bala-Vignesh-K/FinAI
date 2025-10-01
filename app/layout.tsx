@@ -9,7 +9,6 @@ import { Analytics } from "@vercel/analytics/react"
 import { Suspense } from "react"
 import { DeepLinkInitializer } from "@/components/deep-link-initializer"
 import { SessionBootstrap } from "@/components/session-bootstrap"
-import { PushNotificationsProvider } from "@/components/push-notifications-provider"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -17,6 +16,9 @@ export const metadata: Metadata = {
   title: "MoneyPal - Your Personal Finance Assistant",
   description: "Manage your finances with AI-powered insights and recommendations",
   generator: "v0.app",
+  icons: {
+    icon: "/moneypal-logo.png",
+  },
 }
 
 export default function RootLayout({
@@ -34,12 +36,10 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange={false}>
             <GmailAuthProvider>
-              <PushNotificationsProvider>
-                <DeepLinkInitializer />
-                <SessionBootstrap />
-                {children}
-                <Toaster />
-              </PushNotificationsProvider>
+              <DeepLinkInitializer />
+              <SessionBootstrap />
+              {children}
+              <Toaster />
             </GmailAuthProvider>
           </ThemeProvider>
         </Suspense>

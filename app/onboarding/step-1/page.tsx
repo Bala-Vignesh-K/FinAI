@@ -1,7 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card"
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -41,7 +41,9 @@ export default function WelcomePage() {
   return (
     <Card className="w-full">
       <CardHeader className="pb-2 sm:pb-3">
-        <CardTitle className="text-center text-xl sm:text-2xl font-bold text-black dark:text-white">MoneyPal</CardTitle>
+        <div className="flex justify-center">
+          <img src="/moneypal-logo.png" alt="MoneyPal" className="w-36 sm:w-44 h-auto -mb-12 sm:-mb-14" />
+        </div>
         <CardDescription className="text-center text-sm sm:text-base">
           Your AI personal finance assistant
         </CardDescription>
