@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { PushNotifications, Token, PushNotificationSchema, ActionPerformed } from '@capacitor/push-notifications';
 import { Capacitor } from '@capacitor/core';
 
 export interface PushNotificationState {
@@ -26,60 +25,74 @@ export const usePushNotifications = () => {
       return;
     }
 
-    // Request permission to use push notifications
-    PushNotifications.requestPermissions().then(result => {
-      if (result.receive === 'granted') {
-        // Register with the push notification service
-        PushNotifications.register();
-      } else {
+    // Dynamically import Capacitor plugins to avoid SSR issues
+    const initializePushNotifications = async () => {
+      try {
+        const { PushNotifications } = await import('@capacitor/push-notifications');
+        
+        // Request permission to use push notifications
+        const result = await PushNotifications.requestPermissions();
+        if (result.receive === 'granted') {
+          // Register with the push notification service
+          await PushNotifications.register();
+        } else {
+          setState(prev => ({ 
+            ...prev, 
+            error: 'Push notification permission denied' 
+          }));
+        }
+
+        // Listen for registration success
+        PushNotifications.addListener('registration', (token: any) => {
+          console.log('Push registration success, token:', token.value);
+          setState(prev => ({ 
+            ...prev, 
+            isRegistered: true, 
+            token: token.value,
+            error: null 
+          }));
+          
+          // Send token to your server
+          sendTokenToServer(token.value);
+        });
+
+        // Listen for registration errors
+        PushNotifications.addListener('registrationError', (error: any) => {
+          console.error('Error on registration:', error);
+          setState(prev => ({ 
+            ...prev, 
+            error: `Registration error: ${error.message}` 
+          }));
+        });
+
+        // Listen for incoming push notifications
+        PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
+          console.log('Push received:', notification);
+          // Handle the received notification (e.g., show in-app notification)
+          handleNotificationReceived(notification);
+        });
+
+        // Listen for push notification actions
+        PushNotifications.addListener('pushNotificationActionPerformed', (notification: any) => {
+          console.log('Push action performed:', notification);
+          // Handle the action performed (e.g., navigate to specific screen)
+          handleNotificationAction(notification);
+        });
+
+        // Cleanup listeners on unmount
+        return () => {
+          PushNotifications.removeAllListeners();
+        };
+      } catch (error) {
+        console.error('Error initializing push notifications:', error);
         setState(prev => ({ 
           ...prev, 
-          error: 'Push notification permission denied' 
+          error: `Failed to initialize push notifications: ${error}` 
         }));
       }
-    });
-
-    // Listen for registration success
-    PushNotifications.addListener('registration', (token: Token) => {
-      console.log('Push registration success, token:', token.value);
-      setState(prev => ({ 
-        ...prev, 
-        isRegistered: true, 
-        token: token.value,
-        error: null 
-      }));
-      
-      // Send token to your server
-      sendTokenToServer(token.value);
-    });
-
-    // Listen for registration errors
-    PushNotifications.addListener('registrationError', (error: any) => {
-      console.error('Error on registration:', error);
-      setState(prev => ({ 
-        ...prev, 
-        error: `Registration error: ${error.message}` 
-      }));
-    });
-
-    // Listen for incoming push notifications
-    PushNotifications.addListener('pushNotificationReceived', (notification: PushNotificationSchema) => {
-      console.log('Push received:', notification);
-      // Handle the received notification (e.g., show in-app notification)
-      handleNotificationReceived(notification);
-    });
-
-    // Listen for push notification actions
-    PushNotifications.addListener('pushNotificationActionPerformed', (notification: ActionPerformed) => {
-      console.log('Push action performed:', notification);
-      // Handle the action performed (e.g., navigate to specific screen)
-      handleNotificationAction(notification);
-    });
-
-    // Cleanup listeners on unmount
-    return () => {
-      PushNotifications.removeAllListeners();
     };
+
+    initializePushNotifications();
   }, []);
 
   const sendTokenToServer = async (token: string) => {

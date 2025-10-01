@@ -625,15 +625,8 @@ export default function DashboardPage() {
           fetchGoalAllocations()
           checkGmailIntegration(user.id)
 
-          if (!hasRequestedPermission) {
-            try {
-              await notificationService.requestPermission()
-              setHasRequestedPermission(true)
-            } catch (error) {
-              console.error("Failed to request notification permission:", error)
-              setHasRequestedPermission(true) // Mark as requested even if failed
-            }
-          }
+          // Note: Push notification permission is now handled by the PushNotificationsProvider
+          setHasRequestedPermission(true)
         }
       } catch (error) {
         console.error("Error initializing user:", error)
@@ -857,15 +850,13 @@ export default function DashboardPage() {
         {/* Onboarding Banner */}
         {userId && <OnboardingBanner userId={userId} />}
 
-        {/* Push Notifications Test - Only show in development */}
-        {process.env.NODE_ENV === 'development' && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold cred-heading">Push Notifications Test</h2>
-            </div>
-            <NotificationTest />
+        {/* Push Notifications Test - Show for testing */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold cred-heading">Push Notifications Test</h2>
           </div>
-        )}
+          <NotificationTest />
+        </div>
 
         {/* Spending Summary Section */}
         {userId && (

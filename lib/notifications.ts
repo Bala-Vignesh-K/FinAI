@@ -45,14 +45,19 @@ export class NotificationService {
    * Send notification to current user
    */
   async sendToCurrentUser(notification: NotificationData): Promise<boolean> {
-    const { data: { user } } = await this.supabase.auth.getUser();
-    
-    if (!user) {
-      console.error('No authenticated user found');
+    try {
+      const { data: { user } } = await this.supabase.auth.getUser();
+      
+      if (!user) {
+        console.error('No authenticated user found');
+        return false;
+      }
+
+      return this.sendToUser(user.id, notification);
+    } catch (error) {
+      console.error('Error getting current user:', error);
       return false;
     }
-
-    return this.sendToUser(user.id, notification);
   }
 
   /**
