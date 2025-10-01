@@ -25,9 +25,21 @@ export const usePushNotifications = () => {
       return;
     }
 
-    // Dynamically import Capacitor plugins to avoid SSR issues
+    // Wait for Supabase session before initializing push
     const initializePushNotifications = async () => {
       try {
+        const { createClient } = await import('@/lib/supabase/client');
+        const supabase = createClient();
+
+        // Poll for session up to ~5s to avoid racing login
+        let attempts = 0;
+        while (attempts < 10) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session) break;
+          await new Promise(r => setTimeout(r, 500));
+          attempts += 1;
+        }
+
         const { PushNotifications } = await import('@capacitor/push-notifications');
         
         // Request permission to use push notifications
@@ -97,13 +109,23 @@ export const usePushNotifications = () => {
 
   const sendTokenToServer = async (token: string) => {
     try {
-      // TODO: Replace with your actual API endpoint
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+
+      // Ensure user exists; retry briefly if needed
+      let userId: string | null = null;
+      for (let i = 0; i < 6; i++) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) { userId = user.id; break; }
+        await new Promise(r => setTimeout(r, 500));
+      }
+
       const response = await fetch('/api/push-notifications/register-token', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ token, userId }),
       });
 
       if (!response.ok) {
@@ -120,13 +142,13 @@ export const usePushNotifications = () => {
     }
   };
 
-  const handleNotificationReceived = (notification: PushNotificationSchema) => {
+  const handleNotificationReceived = (notification: any) => {
     // Handle notification received while app is in foreground
     // You can show a toast, update UI, etc.
     console.log('Notification received in foreground:', notification);
   };
 
-  const handleNotificationAction = (notification: ActionPerformed) => {
+  const handleNotificationAction = (notification: any) => {
     // Handle notification tap/action
     // You can navigate to specific screens based on notification data
     console.log('Notification action performed:', notification);
@@ -137,7 +159,10 @@ export const usePushNotifications = () => {
     // Expose methods for manual token refresh if needed
     refreshToken: () => {
       if (state.isSupported) {
-        PushNotifications.register();
+        // dynamic import to avoid SSR/global issues
+        import('@capacitor/push-notifications').then(({ PushNotifications }) => {
+          PushNotifications.register();
+        }).catch(() => {});
       }
     },
   };
