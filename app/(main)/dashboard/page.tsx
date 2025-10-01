@@ -29,7 +29,6 @@ import type React from "react"
 import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup"
 import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
 import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
-import { notificationService } from "@/lib/notifications"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 // import { NotificationTest } from "@/components/notification-test"
 
@@ -1210,7 +1209,7 @@ export default function DashboardPage() {
         )}
 
         {subscriptionStats && subscriptionStats.active_subscriptions > 0 && (
-          <div className="space-y-3 pb-8">
+          <div className="space-y-3 pb-24">
             <Card className="cred-card">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">

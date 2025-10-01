@@ -692,7 +692,7 @@ export default function InsightsPage() {
   return (
     <>
       {/* Main container with top padding */}
-      <div className="container mx-auto p-1 sm:p-4 flex flex-col min-h-[calc(100vh-5rem)] relative">
+      <div className="container mx-auto p-1 sm:p-4 flex flex-col min-h-[calc(100vh-5rem)] relative pb-24">
         {loading ? (
           <div className="flex-grow flex items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />

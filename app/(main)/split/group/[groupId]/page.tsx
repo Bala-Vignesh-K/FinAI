@@ -418,7 +418,7 @@ export default function GroupDetailPage() {
         </div>
 
         {/* Group Expenses */}
-        <Card className="cred-card">
+        <Card className="cred-card mb-24">
           <CardHeader className="pb-2 px-2">
             <CardTitle className="flex items-center justify-between px-2">
               <div className="flex items-center gap-2">

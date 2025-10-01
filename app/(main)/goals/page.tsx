@@ -469,7 +469,7 @@ export default function GoalsPage() {
       </div>
 
       {/* Main container */}
-      <div className="container mx-auto p-2 sm:p-4 pt-20 sm:pt-24 flex flex-col min-h-[calc(100vh-5rem)] relative">
+      <div className="container mx-auto p-2 sm:p-4 pt-20 sm:pt-24 flex flex-col min-h-[calc(100vh-5rem)] relative pb-24">
         <div className="flex-grow overflow-y-auto mb-4">
           {/* Connection Error Alert */}
           {connectionError && (

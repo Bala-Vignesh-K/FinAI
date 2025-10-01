@@ -350,7 +350,7 @@ export default function SplitPage() {
         </div>
 
         {/* Groups List */}
-        <Card className="cred-card">
+        <Card className="cred-card mb-24">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Users className="h-4 w-4 text-money-green-500" />
