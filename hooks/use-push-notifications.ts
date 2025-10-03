@@ -58,6 +58,16 @@ export const usePushNotifications = () => {
         // Listen for registration success
         PushNotifications.addListener('registration', (token: any) => {
           console.log('Push registration success, token:', token.value);
+          console.log('Platform:', Capacitor.getPlatform());
+          
+          // For iOS, we need to wait for the FCM token instead of using the APNs token
+          if (Capacitor.getPlatform() === 'ios') {
+            console.log('iOS detected - waiting for FCM token instead of APNs token');
+            // Don't send the APNs token, wait for FCM token
+            return;
+          }
+          
+          // For Android, use the token directly (it's already FCM)
           setState(prev => ({ 
             ...prev, 
             isRegistered: true, 
@@ -65,9 +75,32 @@ export const usePushNotifications = () => {
             error: null 
           }));
           
-          // Send token to your server
-          sendTokenToServer(token.value);
+          // Send token to your server with platform info
+          sendTokenToServer(token.value, Capacitor.getPlatform());
         });
+        
+        // For iOS, listen for FCM token from native side
+        if (Capacitor.getPlatform() === 'ios') {
+          const handleFCMToken = (event: any) => {
+            const fcmToken = event.detail;
+            console.log('iOS FCM token received from native:', fcmToken);
+            setState(prev => ({ 
+              ...prev, 
+              isRegistered: true, 
+              token: fcmToken,
+              error: null 
+            }));
+            sendTokenToServer(fcmToken, 'ios');
+          };
+          
+          // Listen for the custom FCM token notification
+          document.addEventListener('FCMTokenReceived', handleFCMToken);
+          
+          // Cleanup listener
+          return () => {
+            document.removeEventListener('FCMTokenReceived', handleFCMToken);
+          };
+        }
 
         // Listen for registration errors
         PushNotifications.addListener('registrationError', (error: any) => {
@@ -108,7 +141,7 @@ export const usePushNotifications = () => {
     initializePushNotifications();
   }, []);
 
-  const sendTokenToServer = async (token: string) => {
+  const sendTokenToServer = async (token: string, platform: string) => {
     try {
       const { createClient } = await import('@/lib/supabase/client');
       const supabase = createClient();
@@ -126,7 +159,7 @@ export const usePushNotifications = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ token, userId }),
+        body: JSON.stringify({ token, userId, platform }),
       });
 
       if (!response.ok) {
