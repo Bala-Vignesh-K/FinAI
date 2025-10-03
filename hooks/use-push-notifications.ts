@@ -60,9 +60,12 @@ export const usePushNotifications = () => {
           console.log('Push registration success, token:', token.value);
           console.log('Platform:', Capacitor.getPlatform());
           
-          // For iOS, we need to wait for the FCM token instead of using the APNs token
-          if (Capacitor.getPlatform() === 'ios') {
-            console.log('iOS detected - waiting for FCM token instead of APNs token');
+          // Check if we're on iOS (including mobile platform)
+          const platform = Capacitor.getPlatform();
+          const isIOS = platform === 'ios' || platform === 'mobile';
+          
+          if (isIOS) {
+            console.log('iOS detected (platform:', platform, ') - waiting for FCM token instead of APNs token');
             // Don't send the APNs token, wait for FCM token
             return;
           }
@@ -76,11 +79,14 @@ export const usePushNotifications = () => {
           }));
           
           // Send token to your server with platform info
-          sendTokenToServer(token.value, Capacitor.getPlatform());
+          sendTokenToServer(token.value, platform);
         });
         
-        // For iOS, listen for FCM token from native side
-        if (Capacitor.getPlatform() === 'ios') {
+        // For iOS (including mobile platform), listen for FCM token from native side
+        const platform = Capacitor.getPlatform();
+        const isIOS = platform === 'ios' || platform === 'mobile';
+        
+        if (isIOS) {
           const handleFCMToken = (event: any) => {
             const fcmToken = event.detail;
             console.log('iOS FCM token received from native:', fcmToken);
