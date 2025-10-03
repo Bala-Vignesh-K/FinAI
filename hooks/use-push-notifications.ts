@@ -90,6 +90,7 @@ export const usePushNotifications = () => {
           const handleFCMToken = (event: any) => {
             const fcmToken = event.detail;
             console.log('iOS FCM token received from native:', fcmToken);
+            console.log('Sending FCM token to server...');
             setState(prev => ({ 
               ...prev, 
               isRegistered: true, 
@@ -102,6 +103,7 @@ export const usePushNotifications = () => {
           // Set up global callback for FCM token
           (window as any).fcmTokenCallback = (token: string) => {
             console.log('iOS FCM token received via callback:', token);
+            console.log('Sending FCM token to server via callback...');
             setState(prev => ({ 
               ...prev, 
               isRegistered: true, 
@@ -168,6 +170,8 @@ export const usePushNotifications = () => {
 
   const sendTokenToServer = async (token: string, platform: string) => {
     try {
+      console.log('sendTokenToServer called with:', { token: token.substring(0, 20) + '...', platform });
+      
       const { createClient } = await import('@/lib/supabase/client');
       const supabase = createClient();
 
@@ -179,6 +183,8 @@ export const usePushNotifications = () => {
         await new Promise(r => setTimeout(r, 500));
       }
 
+      console.log('User ID:', userId);
+
       const response = await fetch('/api/push-notifications/register-token', {
         method: 'POST',
         headers: {
@@ -187,11 +193,16 @@ export const usePushNotifications = () => {
         body: JSON.stringify({ token, userId, platform }),
       });
 
+      console.log('Server response status:', response.status);
+
       if (!response.ok) {
-        throw new Error('Failed to register token');
+        const errorText = await response.text();
+        console.error('Server error response:', errorText);
+        throw new Error(`Failed to register token: ${errorText}`);
       }
 
-      console.log('Token registered successfully');
+      const result = await response.json();
+      console.log('Token registered successfully:', result);
     } catch (error) {
       console.error('Error registering token:', error);
       setState(prev => ({ 
