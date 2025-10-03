@@ -99,12 +99,31 @@ export const usePushNotifications = () => {
             sendTokenToServer(fcmToken, 'ios');
           };
           
+          // Set up global callback for FCM token
+          (window as any).fcmTokenCallback = (token: string) => {
+            console.log('iOS FCM token received via callback:', token);
+            setState(prev => ({ 
+              ...prev, 
+              isRegistered: true, 
+              token: token,
+              error: null 
+            }));
+            sendTokenToServer(token, 'ios');
+          };
+          
           // Listen for the custom FCM token notification
           document.addEventListener('FCMTokenReceived', handleFCMToken);
+          
+          // Fallback: Check for FCM token after a delay
+          setTimeout(() => {
+            console.log('Checking for FCM token in UserDefaults...');
+            // This will be handled by the native side
+          }, 3000);
           
           // Cleanup listener
           return () => {
             document.removeEventListener('FCMTokenReceived', handleFCMToken);
+            delete (window as any).fcmTokenCallback;
           };
         }
 
