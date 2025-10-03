@@ -90,8 +90,9 @@ export async function POST(request: NextRequest) {
           },
           android: {
             notification: {
-              icon: 'ic_notification', // You can customize this
+              icon: 'ic_notification',
               color: '#000000',
+              channel_id: 'default',
             },
           },
           apns: {
