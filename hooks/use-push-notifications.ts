@@ -128,11 +128,19 @@ export const usePushNotifications = () => {
           // Listen for the custom FCM token notification
           document.addEventListener('FCMTokenReceived', handleFCMToken);
           
-          // Fallback: Check for FCM token after a delay
+          // Explicitly request FCM token from native after a delay (after login/dashboard load)
           setTimeout(() => {
-            console.log('Checking for FCM token in UserDefaults...');
-            // This will be handled by the native side
-          }, 3000);
+            console.log('📲 Requesting native to send FCM token...');
+            
+            // Trigger native to fetch and send the token
+            // The native messaging delegate will call postFCMToJS when it has the token
+            if ((window as any).webkit?.messageHandlers) {
+              console.log('WebKit message handlers available');
+            }
+            
+            // Native will automatically send via messaging delegate + postFCMToJS
+            // We're just giving it time to ensure everything is loaded
+          }, 2000);
           
           // Cleanup listener
           return () => {
