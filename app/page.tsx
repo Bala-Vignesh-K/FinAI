@@ -2,10 +2,10 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useNavigate } from '@remix-run/react';
+import { useRouter } from 'next/navigation';
 
 export default function HomePage() {
-  const navigate = useNavigate();
+  const router = useRouter();
 
   useEffect(() => {
     // Check if onboarding is completed
@@ -13,10 +13,10 @@ export default function HomePage() {
     
     if (!hasCompletedOnboarding) {
       // First time user - show onboarding
-      navigate('/onboarding/step-1', { replace: true });
+      router.replace('/onboarding/step-1');
     }
     // If onboarding is completed, AppInitializer will handle routing to dashboard or login
-  }, [navigate]);
+  }, [router]);
 
   // Show nothing while redirecting
   return null;

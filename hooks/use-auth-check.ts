@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from '@remix-run/react';
+import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 
 export function useAuthCheck() {
   const [isChecking, setIsChecking] = useState(true);
-  const navigate = useNavigate();
+  const router = useRouter();
   const isMobile = Capacitor.isNativePlatform();
 
   useEffect(() => {
@@ -34,23 +34,23 @@ export function useAuthCheck() {
         if (session) {
           // User is logged in
           console.log('✅ User authenticated, routing to dashboard');
-          navigate('/dashboard', { replace: true });
+          router.replace('/dashboard');
         } else if (!hasCompletedOnboarding) {
           // First time user - let them go through onboarding
           console.log('📱 First time user, allowing onboarding flow');
           // Don't navigate, let them go through onboarding naturally
           if (window.location.pathname === '/') {
-            navigate('/onboarding/step-1', { replace: true });
+            router.replace('/onboarding/step-1');
           }
         } else if (!session && hasCompletedOnboarding) {
           // Returning user who is logged out - go to login
           console.log('🔓 Returning user logged out, routing to login');
-          navigate('/login', { replace: true });
+          router.replace('/login');
         }
       } catch (error) {
         console.error('Auth check failed:', error);
         // On error, default to landing page
-        navigate('/', { replace: true });
+        router.replace('/');
       } finally {
         setIsChecking(false);
         
@@ -69,7 +69,7 @@ export function useAuthCheck() {
     };
 
     checkAuth();
-  }, [navigate, isMobile]);
+  }, [router, isMobile]);
 
   return { isChecking };
 }
