@@ -43,30 +43,16 @@ export const usePushNotifications = () => {
 
         const { PushNotifications } = await import('@capacitor/push-notifications');
         
-        // Request permission to use push notifications
-        const result = await PushNotifications.requestPermissions();
-        if (result.receive === 'granted') {
-          // Register with the push notification service
-          await PushNotifications.register();
-        } else {
-          setState(prev => ({ 
-            ...prev, 
-            error: 'Push notification permission denied' 
-          }));
-        }
-
-        // Listen for registration success
+        // 1) Add listeners FIRST to avoid race conditions
         PushNotifications.addListener('registration', (token: any) => {
           console.log('Push registration success, token:', token.value);
           console.log('Platform:', Capacitor.getPlatform());
           
-          // Check if we're on iOS (including mobile platform)
-          const platform = Capacitor.getPlatform();
-          const isIOS = platform === 'ios' || platform === 'mobile';
+          const platform = Capacitor.getPlatform(); // 'ios' | 'android' | 'web'
           
-          if (isIOS) {
-            console.log('iOS detected (platform:', platform, ') - waiting for FCM token instead of APNs token');
-            // Don't send the APNs token, wait for FCM token
+          if (platform === 'ios') {
+            console.log('iOS detected - ignoring APNs token, waiting for FCM token');
+            // Ignore APNs; wait for FCM from native
             return;
           }
           
@@ -81,10 +67,36 @@ export const usePushNotifications = () => {
           // Send token to your server with platform info
           sendTokenToServer(token.value, platform);
         });
+
+        PushNotifications.addListener('registrationError', (error: any) => {
+          console.error('Push registration error:', error);
+          setState(prev => ({ 
+            ...prev, 
+            error: `Registration error: ${error.message}` 
+          }));
+        });
+
+        PushNotifications.addListener('pushNotificationReceived', handleNotificationReceived);
+        PushNotifications.addListener('pushNotificationActionPerformed', (notification: any) => {
+          console.log('Push action performed:', notification);
+          handleNotificationAction(notification);
+        });
         
-        // For iOS (including mobile platform), listen for FCM token from native side
+        // 2) Request permission and register AFTER listeners are set up
+        const result = await PushNotifications.requestPermissions();
+        if (result.receive === 'granted') {
+          await PushNotifications.register();
+        } else {
+          setState(prev => ({ 
+            ...prev, 
+            error: 'Push notification permission denied' 
+          }));
+          return;
+        }
+        
+        // For iOS, listen for FCM token from native side
         const platform = Capacitor.getPlatform();
-        const isIOS = platform === 'ios' || platform === 'mobile';
+        const isIOS = platform === 'ios';
         
         if (isIOS) {
           const handleFCMToken = (event: any) => {
@@ -129,28 +141,6 @@ export const usePushNotifications = () => {
           };
         }
 
-        // Listen for registration errors
-        PushNotifications.addListener('registrationError', (error: any) => {
-          console.error('Error on registration:', error);
-          setState(prev => ({ 
-            ...prev, 
-            error: `Registration error: ${error.message}` 
-          }));
-        });
-
-        // Listen for incoming push notifications
-        PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
-          console.log('Push received:', notification);
-          // Handle the received notification (e.g., show in-app notification)
-          handleNotificationReceived(notification);
-        });
-
-        // Listen for push notification actions
-        PushNotifications.addListener('pushNotificationActionPerformed', (notification: any) => {
-          console.log('Push action performed:', notification);
-          // Handle the action performed (e.g., navigate to specific screen)
-          handleNotificationAction(notification);
-        });
 
         // Cleanup listeners on unmount
         return () => {
