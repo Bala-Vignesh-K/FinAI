@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
-import { SplashScreen } from '@capacitor/splash-screen';
 
 export function useAuthCheck() {
   const [isChecking, setIsChecking] = useState(true);
@@ -54,17 +53,8 @@ export function useAuthCheck() {
       } finally {
         setIsChecking(false);
         
-        // Hide splash screen after routing decision
-        if (isMobile) {
-          setTimeout(async () => {
-            try {
-              await SplashScreen.hide({ fadeOutDuration: 300 });
-              console.log('✅ Splash screen hidden');
-            } catch (error) {
-              console.error('Error hiding splash:', error);
-            }
-          }, 100);
-        }
+        // Splash screen will auto-hide after 1 second (configured in capacitor.config.ts)
+        // No need to manually hide it anymore
       }
     };
 
