@@ -10,11 +10,11 @@ export function AppInitializer({ children }: { children: React.ReactNode }) {
     // Show nothing while checking (splash screen is visible on mobile)
     // For web, show a clean loading screen with just the logo
     return (
-      <div className="fixed inset-0 bg-black flex items-center justify-center">
+      <div className="fixed inset-0 flex items-center justify-center" style={{ backgroundColor: '#bbbda0' }}>
         <img 
-          src="/MoneyPal_new_logo.png" 
+          src="/app-icon-new.png" 
           alt="MoneyPal" 
-          className="w-64 h-64 animate-pulse"
+          className="w-96 h-96"
         />
       </div>
     );
