@@ -1,8 +1,8 @@
-// Landing page - AppInitializer handles all routing logic
-// This page just shows nothing while AppInitializer determines where to route
+// This page can redirect to the onboarding flow or dashboard if already onboarded.
+// For now, let's redirect to onboarding.
+import { redirect } from "next/navigation"
+
 export default function HomePage() {
-  // AppInitializer (in layout.tsx) will handle routing based on:
-  // - Session status (logged in or not)
-  // - Onboarding completion (first time or returning user)
-  return null;
+  redirect("/onboarding/step-1")
+  return null // Or a loading spinner
 }

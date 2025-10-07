@@ -29,7 +29,6 @@ import type React from "react"
 import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup"
 import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
 import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
-import { usePushNotifications } from "@/hooks/use-push-notifications"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 // import { NotificationTest } from "@/components/notification-test"
 
@@ -108,9 +107,6 @@ export default function DashboardPage() {
   const [loadingAccounts, setLoadingAccounts] = useState(true)
   const [activeCardIndex, setActiveCardIndex] = useState(0)
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(true)
-  
-  // Initialize push notifications for FCM token refresh
-  const pushNotifications = usePushNotifications()
   const [totalDebit, setTotalDebit] = useState(0)
   const [totalCredit, setTotalCredit] = useState(0)
   const [showGmailPopup, setShowGmailPopup] = useState(false)
@@ -337,17 +333,6 @@ export default function DashboardPage() {
 
     return () => clearInterval(interval)
   }, [bankAccounts.length, isAutoAdvancing])
-
-  // Monitor FCM token status
-  useEffect(() => {
-    if (pushNotifications.isSupported) {
-      console.log('FCM Token Status:', {
-        isRegistered: pushNotifications.isRegistered,
-        token: pushNotifications.token ? `${pushNotifications.token.substring(0, 20)}...` : null,
-        error: pushNotifications.error
-      })
-    }
-  }, [pushNotifications.isRegistered, pushNotifications.token, pushNotifications.error])
 
   const handleCardClick = (index: number) => {
     setActiveCardIndex(index)

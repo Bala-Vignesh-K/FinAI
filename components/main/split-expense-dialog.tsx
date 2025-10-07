@@ -242,6 +242,46 @@ export function SplitExpenseDialog({
     loadGroupMembers(gid)
   }, [isOpen, selectedGroup, selectedGroupId])
 
+  useEffect(() => {
+    // Only recalculate if we have participants and an amount
+    if (participants.length === 0 || !amount) return
+
+    const totalAmount = Number.parseFloat(amount) || 0
+
+    if (splitMethod === "equal") {
+      // Recalculate equal split
+      const selectedParticipants = participants.filter((p) => p.isSelected)
+      const amountPerPerson = selectedParticipants.length > 0 ? totalAmount / selectedParticipants.length : 0
+
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          amount: p.isSelected ? amountPerPerson : 0,
+        })),
+      )
+    } else if (splitMethod === "percent") {
+      // Recalculate amounts based on existing percentages
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          amount: p.isSelected ? (totalAmount * p.percentage) / 100 : 0,
+        })),
+      )
+    } else if (splitMethod === "shares") {
+      // Recalculate amounts based on existing shares
+      const selectedParticipants = participants.filter((p) => p.isSelected)
+      const totalShares = selectedParticipants.reduce((sum, p) => sum + p.shares, 0)
+
+      setParticipants((prev) =>
+        prev.map((p) => ({
+          ...p,
+          amount: p.isSelected && totalShares > 0 ? (totalAmount * p.shares) / totalShares : 0,
+        })),
+      )
+    }
+    // Note: For "amount" split method, we don't auto-recalculate as users manually enter amounts
+  }, [amount, splitMethod])
+
   const loadCurrentUser = async () => {
     const {
       data: { user },

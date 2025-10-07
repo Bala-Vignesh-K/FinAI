@@ -150,9 +150,7 @@ export default function ProfilePage() {
   const handleSignOut = async () => {
     try {
       await supabase.auth.signOut()
-      // Don't clear onboarding_completed - user has already seen onboarding
-      // Just redirect to login page for returning users
-      router.push("/login")
+      router.push("/onboarding/step-1")
     } catch (error) {
       console.error("Error signing out:", error)
     }

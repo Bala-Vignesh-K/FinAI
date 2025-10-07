@@ -10,7 +10,6 @@ import { Suspense } from "react"
 import { DeepLinkInitializer } from "@/components/deep-link-initializer"
 import { SessionBootstrap } from "@/components/session-bootstrap"
 import { PushNotificationsProvider } from "@/components/push-notifications-provider"
-import { AppInitializer } from "@/components/app-initializer"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -41,9 +40,7 @@ export default function RootLayout({
               <PushNotificationsProvider>
                 <DeepLinkInitializer />
                 <SessionBootstrap />
-                <AppInitializer>
-                  {children}
-                </AppInitializer>
+                {children}
                 <Toaster />
               </PushNotificationsProvider>
             </GmailAuthProvider>

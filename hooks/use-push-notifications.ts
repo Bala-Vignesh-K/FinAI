@@ -43,20 +43,21 @@ export const usePushNotifications = () => {
 
         const { PushNotifications } = await import('@capacitor/push-notifications');
         
-        // 1) Add listeners FIRST to avoid race conditions
+        // Request permission to use push notifications
+        const result = await PushNotifications.requestPermissions();
+        if (result.receive === 'granted') {
+          // Register with the push notification service
+          await PushNotifications.register();
+        } else {
+          setState(prev => ({ 
+            ...prev, 
+            error: 'Push notification permission denied' 
+          }));
+        }
+
+        // Listen for registration success
         PushNotifications.addListener('registration', (token: any) => {
           console.log('Push registration success, token:', token.value);
-          console.log('Platform:', Capacitor.getPlatform());
-          
-          const platform = Capacitor.getPlatform(); // 'ios' | 'android' | 'web'
-          
-          if (platform === 'ios') {
-            console.log('iOS detected - ignoring APNs token, waiting for FCM token');
-            // Ignore APNs; wait for FCM from native
-            return;
-          }
-          
-          // For Android, use the token directly (it's already FCM)
           setState(prev => ({ 
             ...prev, 
             isRegistered: true, 
@@ -64,91 +65,32 @@ export const usePushNotifications = () => {
             error: null 
           }));
           
-          // Send token to your server with platform info
-          sendTokenToServer(token.value, platform);
+          // Send token to your server
+          sendTokenToServer(token.value);
         });
 
+        // Listen for registration errors
         PushNotifications.addListener('registrationError', (error: any) => {
-          console.error('Push registration error:', error);
+          console.error('Error on registration:', error);
           setState(prev => ({ 
             ...prev, 
             error: `Registration error: ${error.message}` 
           }));
         });
 
-        PushNotifications.addListener('pushNotificationReceived', handleNotificationReceived);
+        // Listen for incoming push notifications
+        PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
+          console.log('Push received:', notification);
+          // Handle the received notification (e.g., show in-app notification)
+          handleNotificationReceived(notification);
+        });
+
+        // Listen for push notification actions
         PushNotifications.addListener('pushNotificationActionPerformed', (notification: any) => {
           console.log('Push action performed:', notification);
+          // Handle the action performed (e.g., navigate to specific screen)
           handleNotificationAction(notification);
         });
-        
-        // 2) Request permission and register AFTER listeners are set up
-        const result = await PushNotifications.requestPermissions();
-        if (result.receive === 'granted') {
-          await PushNotifications.register();
-        } else {
-          setState(prev => ({ 
-            ...prev, 
-            error: 'Push notification permission denied' 
-          }));
-          return;
-        }
-        
-        // For iOS, listen for FCM token from native side
-        const platform = Capacitor.getPlatform();
-        const isIOS = platform === 'ios';
-        
-        if (isIOS) {
-          const handleFCMToken = (event: any) => {
-            const fcmToken = event.detail;
-            console.log('iOS FCM token received from native:', fcmToken);
-            console.log('Sending FCM token to server...');
-            setState(prev => ({ 
-              ...prev, 
-              isRegistered: true, 
-              token: fcmToken,
-              error: null 
-            }));
-            sendTokenToServer(fcmToken, 'ios');
-          };
-          
-          // Set up global callback for FCM token
-          (window as any).fcmTokenCallback = (token: string) => {
-            console.log('iOS FCM token received via callback:', token);
-            console.log('Sending FCM token to server via callback...');
-            setState(prev => ({ 
-              ...prev, 
-              isRegistered: true, 
-              token: token,
-              error: null 
-            }));
-            sendTokenToServer(token, 'ios');
-          };
-          
-          // Listen for the custom FCM token notification
-          document.addEventListener('FCMTokenReceived', handleFCMToken);
-          
-          // Explicitly request FCM token from native after a delay (after login/dashboard load)
-          setTimeout(() => {
-            console.log('📲 Requesting native to send FCM token...');
-            
-            // Trigger native to fetch and send the token
-            // The native messaging delegate will call postFCMToJS when it has the token
-            if ((window as any).webkit?.messageHandlers) {
-              console.log('WebKit message handlers available');
-            }
-            
-            // Native will automatically send via messaging delegate + postFCMToJS
-            // We're just giving it time to ensure everything is loaded
-          }, 2000);
-          
-          // Cleanup listener
-          return () => {
-            document.removeEventListener('FCMTokenReceived', handleFCMToken);
-            delete (window as any).fcmTokenCallback;
-          };
-        }
-
 
         // Cleanup listeners on unmount
         return () => {
@@ -166,10 +108,8 @@ export const usePushNotifications = () => {
     initializePushNotifications();
   }, []);
 
-  const sendTokenToServer = async (token: string, platform: string) => {
+  const sendTokenToServer = async (token: string) => {
     try {
-      console.log('sendTokenToServer called with:', { token: token.substring(0, 20) + '...', platform });
-      
       const { createClient } = await import('@/lib/supabase/client');
       const supabase = createClient();
 
@@ -181,26 +121,19 @@ export const usePushNotifications = () => {
         await new Promise(r => setTimeout(r, 500));
       }
 
-      console.log('User ID:', userId);
-
       const response = await fetch('/api/push-notifications/register-token', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ token, userId, platform }),
+        body: JSON.stringify({ token, userId }),
       });
 
-      console.log('Server response status:', response.status);
-
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Server error response:', errorText);
-        throw new Error(`Failed to register token: ${errorText}`);
+        throw new Error('Failed to register token');
       }
 
-      const result = await response.json();
-      console.log('Token registered successfully:', result);
+      console.log('Token registered successfully');
     } catch (error) {
       console.error('Error registering token:', error);
       setState(prev => ({ 
