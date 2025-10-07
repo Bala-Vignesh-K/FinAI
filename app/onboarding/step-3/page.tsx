@@ -10,6 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { isMobileApp } from "@/lib/platform-config"
 import { MobileOAuthHandler } from "@/components/main/mobile-oauth-handler"
+import { ThemeToggle } from "@/components/theme-toggle-button"
 
 export default function GmailIntegrationPage() {
   const [isConnected, setIsConnected] = useState(false)
@@ -205,7 +206,10 @@ export default function GmailIntegrationPage() {
   return (
     <>
       <Card className="w-full">
-        <CardHeader className="text-center">
+        <CardHeader className="text-center relative">
+          <div className="absolute top-4 right-4">
+            <ThemeToggle />
+          </div>
           <div className="flex justify-center mb-4">
             <div className="p-3 bg-money-green-100 dark:bg-money-green-900/30 rounded-full">
               <Mail className="h-8 w-8 text-money-green-600" />

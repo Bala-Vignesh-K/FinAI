@@ -337,7 +337,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="container mx-auto p-2 sm:p-4 max-w-4xl space-y-6">
+    <div className="container mx-auto p-2 sm:p-4 max-w-4xl space-y-6 pb-24">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard")} className="flex items-center">

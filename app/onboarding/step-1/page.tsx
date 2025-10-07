@@ -6,6 +6,7 @@ import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useEffect, useState } from "react"
+import { ThemeToggle } from "@/components/theme-toggle-button"
 
 export default function WelcomePage() {
   const router = useRouter()
@@ -40,7 +41,10 @@ export default function WelcomePage() {
 
   return (
     <Card className="w-full">
-      <CardHeader className="pb-2 sm:pb-3">
+      <CardHeader className="pb-2 sm:pb-3 relative">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
         <div className="flex justify-center">
           <img src="/moneypal-logo.png" alt="MoneyPal" className="w-36 sm:w-44 h-auto -mb-12 sm:-mb-14" />
         </div>

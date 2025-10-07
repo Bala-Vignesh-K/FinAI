@@ -5,7 +5,6 @@ import type React from "react"
 import { useEffect, useState, useRef } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { ArrowDownCircle, PlusCircle, Loader2, CreditCard, Building2 } from "lucide-react"
@@ -41,7 +40,7 @@ export function SelectExpenseDialog({ isOpen, onClose, onSelected }: SelectExpen
   const [loadingMore, setLoadingMore] = useState(false)
   const [expenses, setExpenses] = useState<ExpenseRow[]>([])
   const [hasMore, setHasMore] = useState(true)
-  const scrollAreaRef = useRef<HTMLDivElement>(null)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!isOpen) {
@@ -154,18 +153,18 @@ export function SelectExpenseDialog({ isOpen, onClose, onSelected }: SelectExpen
         if (!open) onClose()
       }}
     >
-      <DialogContent className="max-w-md mx-auto bg-background max-h-[90vh] overflow-y-auto p-0">
-        <DialogHeader className="px-4 pt-4 pb-2">
+      <DialogContent className="max-w-md mx-auto bg-background max-h-[90vh] overflow-hidden p-0 flex flex-col">
+        <DialogHeader className="px-4 pt-4 pb-2 flex-shrink-0">
           <DialogTitle className="text-base">Choose an Expense to Split</DialogTitle>
         </DialogHeader>
 
-        <div className="px-4 pb-3">
+        <div className="px-4 pb-3 flex-shrink-0">
           <Button className="w-full bg-money-green-500 hover:bg-money-green-600" onClick={handleAddNewExpense}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add new expense
           </Button>
         </div>
 
-        <ScrollArea className="px-2 pb-4" ref={scrollAreaRef} onScroll={handleScroll}>
+        <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-2 pb-4">
           {loading ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-6 w-6 animate-spin text-money-green-500" />
@@ -207,7 +206,7 @@ export function SelectExpenseDialog({ isOpen, onClose, onSelected }: SelectExpen
               )}
             </div>
           )}
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   )

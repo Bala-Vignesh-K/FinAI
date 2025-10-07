@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { useState } from "react"
+import { ThemeToggle } from "@/components/theme-toggle-button"
 
 export default function AllSetPage() {
   const router = useRouter()
@@ -49,6 +50,9 @@ export default function AllSetPage() {
   return (
     <Card className="w-full">
       <CardHeader className="relative">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
         <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4 h-8 w-8">
           <Link href="/onboarding/step-3">
             <ArrowLeft className="h-4 w-4" />

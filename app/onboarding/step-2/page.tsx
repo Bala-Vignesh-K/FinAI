@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { checkUserGmailIntegration, saveUserProfile } from "./actions"
 import Link from "next/link"
+import { ThemeToggle } from "@/components/theme-toggle-button"
 
 // Simple OTP input component to avoid chunk loading issues
 function OTPInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -201,6 +202,9 @@ export default function EmailOTPPage() {
   return (
     <Card className="w-full">
       <CardHeader className="relative text-center">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
         <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4 h-8 w-8">
           <Link href="/onboarding/step-1">
             <ArrowLeft className="h-4 w-4" />
