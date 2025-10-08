@@ -56,7 +56,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
 
   const calculateSimplifiedSettlements = async (currentUserId: string) => {
     try {
-      // Get all group members
+      // Load members
       const { data: members, error: membersError } = await supabase
         .from("split_group_members")
         .select("user_id, user_name, mobile_number")
@@ -67,96 +67,95 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         return []
       }
 
-      // Get all group expenses
+      // Handy lookups
+      const memberById = new Map(members.map((m) => [m.user_id, m]))
+
+      // Load expenses (id + payer)
       const { data: expenses, error: expensesError } = await supabase
         .from("split_expenses")
-        .select("id, paid_by, paid_by_name, total_amount")
+        .select("id, paid_by, paid_by_name")
         .eq("group_id", groupId)
 
-      if (expensesError || !expenses) {
-        console.error("Error loading expenses for simplification:", expensesError)
+      if (expensesError || !expenses || expenses.length === 0) return []
+
+      const expenseMap = new Map(expenses.map((e) => [e.id, e]))
+      const expenseIds = expenses.map((e) => e.id)
+
+      // Load all UNSETTLED participant rows for these expenses (single query)
+      const { data: parts, error: partsError } = await supabase
+        .from("split_expense_participants")
+        .select("split_expense_id, user_id, amount_owed, is_settled")
+        .eq("is_settled", false)
+        .in("split_expense_id", expenseIds)
+
+      if (partsError || !parts) {
+        console.error("Error loading participants for simplification:", partsError)
         return []
       }
 
-      const expenseIds = expenses.map((e) => e.id)
+      // Compute net balances from unsettled flows only
+      const net: Record<string, number> = {}
+      for (const m of members) net[m.user_id] = 0
 
-      // Calculate net balance for each member in the group
-      const memberNetBalances: Record<
-        string,
-        { user_id: string; user_name: string; mobile_number: string; net_balance: number }
-      > = {}
+      for (const p of parts) {
+        const exp = expenseMap.get(p.split_expense_id)
+        if (!exp) continue
+        const payerId = exp.paid_by
+        const participantId = p.user_id
+        const amt = Number(p.amount_owed) || 0
 
-      for (const member of members) {
-        // Calculate what this member paid
-        const memberPaidExpenses = expenses.filter((e) => e.paid_by === member.user_id)
-        const totalPaid = memberPaidExpenses.reduce((sum, e) => sum + e.total_amount, 0)
+        // Ignore self share: no transfer is needed payer->payer
+        if (participantId === payerId) continue
 
-        // Calculate what this member owes
-        let totalOwed = 0
-        if (expenseIds.length > 0) {
-          const { data: participantData, error: participantError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed")
-            .eq("user_id", member.user_id)
-            .eq("is_settled", false)
-            .in("split_expense_id", expenseIds)
-
-          if (!participantError && participantData) {
-            totalOwed = participantData.reduce((sum, p) => sum + p.amount_owed, 0)
-          }
-        }
-
-        const netBalance = totalPaid - totalOwed
-        memberNetBalances[member.user_id] = {
-          user_id: member.user_id,
-          user_name: member.user_name,
-          mobile_number: member.mobile_number,
-          net_balance: netBalance,
-        }
+        net[participantId] = (net[participantId] ?? 0) - amt
+        net[payerId] = (net[payerId] ?? 0) + amt
       }
 
-      // Apply debt simplification algorithm from the text file
-      // Step 1: Build creditors (positive balance) and debtors (negative balance) lists
-      const creditors = Object.values(memberNetBalances)
-        .filter((m) => m.net_balance > 0.01)
-        .map((m) => ({ ...m, amount: m.net_balance }))
-        .sort((a, b) => b.amount - a.amount) // Sort by amount descending
+      // Build creditors / debtors and run greedy matcher
+      const EPS = 0.01
 
-      const debtors = Object.values(memberNetBalances)
-        .filter((m) => m.net_balance < -0.01)
-        .map((m) => ({ ...m, amount: Math.abs(m.net_balance) }))
-        .sort((a, b) => b.amount - a.amount) // Sort by amount descending
+      const creditors = Object.entries(net)
+        .filter(([, v]) => v > EPS)
+        .map(([id, v]) => ({
+          user_id: id,
+          user_name: memberById.get(id)?.user_name ?? "",
+          mobile_number: memberById.get(id)?.mobile_number ?? "",
+          amount: v,
+        }))
+        .sort((a, b) => b.amount - a.amount)
 
-      // Step 2: Greedy matching - match largest debtor with largest creditor
+      const debtors = Object.entries(net)
+        .filter(([, v]) => v < -EPS)
+        .map(([id, v]) => ({
+          user_id: id,
+          user_name: memberById.get(id)?.user_name ?? "",
+          mobile_number: memberById.get(id)?.mobile_number ?? "",
+          amount: Math.abs(v),
+        }))
+        .sort((a, b) => b.amount - a.amount)
+
       const settlements: SettlementTransfer[] = []
       let i = 0,
         j = 0
 
       while (i < creditors.length && j < debtors.length) {
-        const creditor = creditors[i]
-        const debtor = debtors[j]
+        const c = creditors[i]
+        const d = debtors[j]
+        const pay = Math.min(c.amount, d.amount)
 
-        // Transfer amount is minimum of what creditor is owed and what debtor owes
-        const transferAmount = Math.min(creditor.amount, debtor.amount)
-
-        if (transferAmount > 0.01) {
-          // Record the settlement: debtor pays creditor
+        if (pay > EPS) {
           settlements.push({
-            from_user_id: debtor.user_id,
-            from_user_name: debtor.user_name,
-            to_user_id: creditor.user_id,
-            to_user_name: creditor.user_name,
-            amount: transferAmount,
+            from_user_id: d.user_id,
+            from_user_name: d.user_name,
+            to_user_id: c.user_id,
+            to_user_name: c.user_name,
+            amount: Math.round(pay), // or keep decimals if you prefer
           })
-
-          // Reduce both amounts
-          creditor.amount -= transferAmount
-          debtor.amount -= transferAmount
+          c.amount -= pay
+          d.amount -= pay
         }
-
-        // Move to next creditor/debtor if current one is settled
-        if (creditor.amount <= 0.01) i++
-        if (debtor.amount <= 0.01) j++
+        if (c.amount <= EPS) i++
+        if (d.amount <= EPS) j++
       }
 
       return settlements
@@ -205,44 +204,47 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         const settlements = await calculateSimplifiedSettlements(user.id)
         setSimplifiedSettlements(settlements)
 
-        // Convert settlements to balance format for current user perspective
-        const currentUserBalances: MemberBalance[] = []
+        // Convert settlements to current-user-facing balances (aggregate per member)
+        const currentUserBalancesMap = new Map<string, MemberBalance>()
 
-        for (const settlement of settlements) {
-          if (settlement.from_user_id === user.id) {
-            // Current user owes someone
-            currentUserBalances.push({
-              user_id: settlement.to_user_id,
-              user_name: settlement.to_user_name,
-              mobile_number: "", // Will be filled from member data
-              amount: settlement.amount,
+        for (const s of settlements) {
+          if (s.from_user_id === user.id) {
+            const key = s.to_user_id
+            const prev = currentUserBalancesMap.get(key)
+            const nextAmt = (prev?.amount ?? 0) + s.amount
+            currentUserBalancesMap.set(key, {
+              user_id: s.to_user_id,
+              user_name: s.to_user_name,
+              mobile_number: "", // fill below
+              amount: nextAmt,
               relationship: "you_owe",
             })
-          } else if (settlement.to_user_id === user.id) {
-            // Someone owes current user
-            currentUserBalances.push({
-              user_id: settlement.from_user_id,
-              user_name: settlement.from_user_name,
-              mobile_number: "", // Will be filled from member data
-              amount: settlement.amount,
+          } else if (s.to_user_id === user.id) {
+            const key = s.from_user_id
+            const prev = currentUserBalancesMap.get(key)
+            const nextAmt = (prev?.amount ?? 0) + s.amount
+            currentUserBalancesMap.set(key, {
+              user_id: s.from_user_id,
+              user_name: s.from_user_name,
+              mobile_number: "", // fill below
+              amount: nextAmt,
               relationship: "owes_you",
             })
           }
         }
 
-        // Fill in mobile numbers
-        const { data: members } = await supabase
+        // Fill mobiles once
+        const { data: membersForMob } = await supabase
           .from("split_group_members")
           .select("user_id, mobile_number")
           .eq("group_id", groupId)
 
-        const memberMobileMap = new Map(members?.map((m) => [m.user_id, m.mobile_number]) || [])
+        const mobMap = new Map(membersForMob?.map((m) => [m.user_id, m.mobile_number]) || [])
+        for (const v of currentUserBalancesMap.values()) {
+          v.mobile_number = mobMap.get(v.user_id) || ""
+        }
 
-        currentUserBalances.forEach((balance) => {
-          balance.mobile_number = memberMobileMap.get(balance.user_id) || ""
-        })
-
-        setBalances(currentUserBalances)
+        setBalances(Array.from(currentUserBalancesMap.values()))
         return
       }
 

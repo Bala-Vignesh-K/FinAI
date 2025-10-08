@@ -41,11 +41,11 @@ export default function WelcomePage() {
 
   return (
     <Card className="w-full">
-      <CardHeader className="pb-2 sm:pb-3 relative">
+      <CardHeader className="pb-0 sm:pb-1 relative">
         <div className="absolute top-4 right-4">
           <ThemeToggle />
         </div>
-        <div className="flex justify-center">
+        <div className="flex justify-center -mt-10 sm:-mt-12">
           <img src="/moneypal-logo.png" alt="MoneyPal" className="w-36 sm:w-44 h-auto -mb-12 sm:-mb-14" />
         </div>
         <CardDescription className="text-center text-sm sm:text-base">
