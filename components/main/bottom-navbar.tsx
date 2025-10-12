@@ -27,7 +27,7 @@ export function BottomNavbar() {
       return (
         <Link key={item.href} href={item.href} className="relative flex flex-col items-center justify-center -mt-6">
           <div
-            className={`relative w-20 h-20 rounded-full flex flex-col items-center justify-center transition-all duration-300 ${
+            className={`relative w-[72px] [@media(min-width:390px)]:w-20 h-[72px] [@media(min-width:390px)]:h-20 rounded-full flex flex-col items-center justify-center transition-all duration-300 ${
               isActive
                 ? "bg-gradient-to-br from-money-green-400 to-money-green-600 shadow-lg shadow-money-green-500/30"
                 : "bg-gradient-to-br from-muted-foreground/20 to-muted-foreground/40 shadow-lg shadow-muted-foreground/25"
@@ -42,7 +42,9 @@ export function BottomNavbar() {
             ></div>
             <div className="absolute inset-1 rounded-full bg-gradient-to-br from-white/10 to-transparent"></div>
 
-            <Icon className={`h-5 w-5 relative z-10 ${isActive ? "text-white" : "text-foreground"}`} />
+            <Icon
+              className={`h-[18px] [@media(min-width:390px)]:h-5 w-[18px] [@media(min-width:390px)]:w-5 relative z-10 ${isActive ? "text-white" : "text-foreground"}`}
+            />
             <span
               className={`text-[10px] font-medium relative z-10 mt-0.5 ${isActive ? "text-white" : "text-foreground"}`}
             >
@@ -57,11 +59,11 @@ export function BottomNavbar() {
       <Link
         key={item.href}
         href={item.href}
-        className={`flex flex-col items-center justify-center py-2 px-3 rounded-lg transition-colors ${
+        className={`flex flex-col items-center justify-center py-2 px-2 [@media(min-width:390px)]:px-3 rounded-lg transition-colors ${
           isActive ? "text-white bg-money-green-500" : "text-muted-foreground hover:text-foreground"
         }`}
       >
-        <Icon className="h-5 w-5 mb-1" />
+        <Icon className="h-[18px] [@media(min-width:390px)]:h-5 w-[18px] [@media(min-width:390px)]:w-5 mb-1" />
         <span className="text-xs font-medium">{item.label}</span>
       </Link>
     )
@@ -74,15 +76,17 @@ export function BottomNavbar() {
         style={{ minHeight: "calc(4rem + var(--safe-bottom))" }}
       >
         {/* Left nav items */}
-        <div className="flex items-center gap-2 sm:gap-4 flex-1 justify-end pr-2 sm:pr-4">
+        <div className="flex items-center gap-1.5 [@media(min-width:390px)]:gap-2 sm:gap-4 flex-1 justify-end pr-1.5 [@media(min-width:390px)]:pr-2 sm:pr-4">
           {leftNavItems.map((item) => renderNavItem(item))}
         </div>
 
         {/* Center nav item */}
-        <div className="flex-shrink-0 px-2 sm:px-4">{renderNavItem(centerNavItem, true)}</div>
+        <div className="flex-shrink-0 px-1.5 [@media(min-width:390px)]:px-2 sm:px-4">
+          {renderNavItem(centerNavItem, true)}
+        </div>
 
         {/* Right nav items */}
-        <div className="flex items-center gap-2 sm:gap-4 flex-1 justify-start pl-2 sm:pl-4">
+        <div className="flex items-center gap-1.5 [@media(min-width:390px)]:gap-2 sm:gap-4 flex-1 justify-start pl-1.5 [@media(min-width:390px)]:pl-2 sm:pl-4">
           {rightNavItems.map((item) => renderNavItem(item))}
         </div>
       </div>
