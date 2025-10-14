@@ -29,7 +29,7 @@ export default function MainAppLayout({
   return (
     <div className={`flex h-screen flex-col overflow-hidden ${isIOS ? "pt-safe pt-10" : ""}`}>
       <GmailStatusChecker />
-      <main className="flex-1 overflow-y-auto pb-16">
+      <main className="flex-1 overflow-y-auto pb-15">
         <PageTransition>{children}</PageTransition>
       </main>
       <BottomNavbar />
