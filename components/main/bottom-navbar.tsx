@@ -59,7 +59,7 @@ export function BottomNavbar() {
       <Link
         key={item.href}
         href={item.href}
-        className={`flex flex-col items-center justify-center py-2 px-2 [@media(min-width:390px)]:px-3 rounded-lg transition-colors ${
+        className={`flex flex-col items-center justify-center py-2 px-2 [@media(min-width:390px)]:px-3 rounded-lg transition-colors w-[60px] [@media(min-width:390px)]:w-auto ${
           isActive ? "text-white bg-money-green-500" : "text-muted-foreground hover:text-foreground"
         }`}
       >
@@ -76,17 +76,17 @@ export function BottomNavbar() {
         style={{ minHeight: "calc(4rem + var(--safe-bottom))" }}
       >
         {/* Left nav items */}
-        <div className="flex items-center gap-1.5 [@media(min-width:390px)]:gap-2 sm:gap-4 flex-1 justify-end pr-1.5 [@media(min-width:390px)]:pr-2 sm:pr-4">
+        <div className="flex items-center gap-2 [@media(min-width:390px)]:gap-2 sm:gap-4 flex-1 justify-center [@media(min-width:390px)]:justify-end pr-2 [@media(min-width:390px)]:pr-2 sm:pr-4">
           {leftNavItems.map((item) => renderNavItem(item))}
         </div>
 
         {/* Center nav item */}
-        <div className="flex-shrink-0 px-1.5 [@media(min-width:390px)]:px-2 sm:px-4">
+        <div className="flex-shrink-0 px-2 [@media(min-width:390px)]:px-2 sm:px-4">
           {renderNavItem(centerNavItem, true)}
         </div>
 
         {/* Right nav items */}
-        <div className="flex items-center gap-1.5 [@media(min-width:390px)]:gap-2 sm:gap-4 flex-1 justify-start pl-1.5 [@media(min-width:390px)]:pl-2 sm:pl-4">
+        <div className="flex items-center gap-2 [@media(min-width:390px)]:gap-2 sm:gap-4 flex-1 justify-center [@media(min-width:390px)]:justify-start pl-2 [@media(min-width:390px)]:pl-2 sm:pl-4">
           {rightNavItems.map((item) => renderNavItem(item))}
         </div>
       </div>

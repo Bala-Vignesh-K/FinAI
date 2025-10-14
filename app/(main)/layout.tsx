@@ -25,10 +25,9 @@ export default function MainAppLayout({
     }
     checkPlatform()
   }, [])
-  // </CHANGE>
 
   return (
-    <div className={`flex h-screen flex-col pt-safe overflow-hidden ${isIOS ? "pt-10" : ""}`}>
+    <div className={`flex h-screen flex-col overflow-hidden ${isIOS ? "pt-safe pt-10" : ""}`}>
       <GmailStatusChecker />
       <main className="flex-1 overflow-y-auto pb-16">
         <PageTransition>{children}</PageTransition>
