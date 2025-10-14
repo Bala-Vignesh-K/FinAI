@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Mail, CheckCircle, Loader2, X } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -193,11 +193,6 @@ export function GmailIntegrationPopup({
           <CardTitle className="text-xl font-bold text-money-green-600 dark:text-money-green-400">
             {isConnected ? "Gmail Connected!" : "Complete Gmail Integration"}
           </CardTitle>
-          <CardDescription>
-            {isConnected
-              ? "Your Gmail account is successfully connected to MoneyPal."
-              : "Your Gmail integration is incomplete. Please connect your Gmail account to access all features."}
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (
@@ -215,25 +210,6 @@ export function GmailIntegrationPopup({
             </Alert>
           ) : (
             <div className="space-y-4">
-              <div className="grid gap-3 text-sm">
-                <div className="flex items-start space-x-3">
-                  <div className="w-2 h-2 bg-money-green-500 rounded-full mt-2 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium">Automatic Expense Detection</p>
-                    <p className="text-muted-foreground text-xs">
-                      Scan emails for purchase receipts and automatically track expenses.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <div className="w-2 h-2 bg-money-green-500 rounded-full mt-2 flex-shrink-0" />
-                  <div>
-                    <p className="font-medium">Smart Categorization</p>
-                    <p className="text-muted-foreground text-xs">AI automatically categorizes your expenses.</p>
-                  </div>
-                </div>
-              </div>
-
               {isMobileApp() ? (
                 <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
               ) : (
@@ -251,7 +227,7 @@ export function GmailIntegrationPopup({
                     ) : (
                       <>
                         <Mail className="mr-2 h-4 w-4" />
-                        Connect Gmail Account
+                        Connect Gmail
                       </>
                     )}
                   </Button>
