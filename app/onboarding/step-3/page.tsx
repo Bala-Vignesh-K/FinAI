@@ -262,7 +262,7 @@ export default function GmailIntegrationPage() {
                   className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
                 >
                   <Mail className="mr-2 h-4 w-4" />
-                  Connect Gmail Account
+                  Connect Gmail
                 </Button>
               )}
             </div>
