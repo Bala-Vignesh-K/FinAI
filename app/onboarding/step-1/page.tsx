@@ -40,7 +40,7 @@ export default function WelcomePage() {
   }
 
   return (
-    <Card className="w-full">
+    <Card className="w-full border-0 bg-transparent shadow-none">
       <CardHeader className="pb-0 sm:pb-1 relative">
         <div className="absolute top-4 right-4">
           <ThemeToggle />

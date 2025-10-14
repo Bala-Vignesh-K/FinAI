@@ -200,7 +200,7 @@ export default function EmailOTPPage() {
   }
 
   return (
-    <Card className="w-full">
+    <Card className="w-full border-0 bg-transparent shadow-none">
       <CardHeader className="relative text-center">
         <div className="absolute top-4 right-4">
           <ThemeToggle />

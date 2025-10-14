@@ -48,7 +48,7 @@ export default function AllSetPage() {
   }
 
   return (
-    <Card className="w-full">
+    <Card className="w-full border-0 bg-transparent shadow-none">
       <CardHeader className="relative">
         <div className="absolute top-4 right-4">
           <ThemeToggle />

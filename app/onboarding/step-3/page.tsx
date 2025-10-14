@@ -192,7 +192,7 @@ export default function GmailIntegrationPage() {
 
   if (loading || !isAuthenticated) {
     return (
-      <Card className="w-full">
+      <Card className="w-full border-0 bg-transparent shadow-none">
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
           <span className="ml-2 text-sm text-gray-600">
@@ -205,7 +205,7 @@ export default function GmailIntegrationPage() {
 
   return (
     <>
-      <Card className="w-full">
+      <Card className="w-full border-0 bg-transparent shadow-none">
         <CardHeader className="text-center relative">
           <div className="absolute top-4 right-4">
             <ThemeToggle />
