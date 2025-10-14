@@ -1073,7 +1073,9 @@ export default function DashboardPage() {
         </div>
 
         {/* Goals Section */}
-        <div className="space-y-3">
+        <div
+          className={`space-y-3 ${!subscriptionStats || subscriptionStats.active_subscriptions === 0 ? "pb-24" : ""}`}
+        >
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold cred-heading">Your Goals</h2>
             <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => router.push("/goals")}>
