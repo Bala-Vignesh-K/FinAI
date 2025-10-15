@@ -283,7 +283,7 @@ export default function SplitPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background p-3 pb-24">
+      <div className="min-h-screen bg-background p-3">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-center h-64">
             <Loader2 className="h-8 w-8 animate-spin text-money-green-500" />
@@ -294,7 +294,7 @@ export default function SplitPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-3 pb-24">
+    <div className="min-h-screen bg-background p-3">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
