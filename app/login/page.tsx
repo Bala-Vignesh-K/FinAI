@@ -3,7 +3,6 @@
 import type React from "react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Mail, ArrowLeft } from "lucide-react"
@@ -173,26 +172,27 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4 pt-12">
-      <Card className="w-full max-w-md">
-        <CardHeader className="relative text-center">
-          <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4 h-8 w-8">
+      <div className="w-full max-w-md space-y-6">
+        <div className="relative text-center space-y-4">
+          <Button asChild variant="ghost" size="icon" className="absolute top-0 left-0 h-8 w-8">
             <Link href="/onboarding/step-2">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>
-          <div className="flex justify-center mb-4">
+          <div className="flex justify-center">
             <div className="p-3 bg-money-green-100 dark:bg-money-green-900/30 rounded-full">
               <Mail className="h-8 w-8 text-money-green-600" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold text-money-green-600 dark:text-money-green-400">
+          <h1 className="text-2xl font-bold text-money-green-600 dark:text-money-green-400">
             {otpSent ? "Verify Your Email" : "Welcome Back"}
-          </CardTitle>
-          <CardDescription>
+          </h1>
+          <p className="text-sm text-muted-foreground">
             {otpSent ? `We've sent a verification code to ${email}` : "Enter your email to login to MoneyPal"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
+          </p>
+        </div>
+
+        <div className="space-y-6">
           {error && (
             <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-md">
               {error}
@@ -262,8 +262,8 @@ export default function LoginPage() {
               </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }

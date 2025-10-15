@@ -31,6 +31,7 @@ export default function ProfilePage() {
   const [roastMode, setRoastMode] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
   const [gmailIntegrationComplete, setGmailIntegrationComplete] = useState(false)
+  const [connectedGmails, setConnectedGmails] = useState<string[]>([])
   const [showGmailPopup, setShowGmailPopup] = useState(false)
   const [gmailPopupSuccessState, setGmailPopupSuccessState] = useState(false)
   const [isConnecting, setIsConnecting] = useState(false)
@@ -103,12 +104,12 @@ export default function ProfilePage() {
     try {
       const { data, error } = await supabase
         .from("user_credentials")
-        .select("scope, access_token, refresh_token")
+        .select("scope, access_token, refresh_token, email")
         .eq("user_id", currentUserId)
-        .single()
 
-      if (error || !data) {
+      if (error || !data || data.length === 0) {
         setGmailIntegrationComplete(false)
+        setConnectedGmails([])
         return
       }
 
@@ -118,20 +119,31 @@ export default function ProfilePage() {
         "openid",
       ]
 
-      const userScopes = data.scope ? data.scope.split(" ").filter((scope) => scope.trim() !== "") : []
-      const hasAllScopes = requiredScopes.every((scope) => userScopes.includes(scope))
+      const validGmails = data
+        .filter((credential) => {
+          const userScopes = credential.scope ? credential.scope.split(" ").filter((scope) => scope.trim() !== "") : []
+          const hasAllScopes = requiredScopes.every((scope) => userScopes.includes(scope))
+          const hasValidTokens =
+            credential.access_token &&
+            credential.refresh_token &&
+            credential.access_token.trim() !== "" &&
+            credential.refresh_token.trim() !== ""
+          return hasAllScopes && hasValidTokens
+        })
+        .map((credential) => credential.email)
+        .filter((email): email is string => email !== null && email !== undefined)
 
-      const hasValidTokens =
-        data.access_token && data.refresh_token && data.access_token.trim() !== "" && data.refresh_token.trim() !== ""
-
-      if (hasAllScopes && hasValidTokens) {
+      if (validGmails.length > 0) {
         setGmailIntegrationComplete(true)
+        setConnectedGmails(validGmails)
       } else {
         setGmailIntegrationComplete(false)
+        setConnectedGmails([])
       }
     } catch (error) {
       console.error("Error checking Gmail integration:", error)
       setGmailIntegrationComplete(false)
+      setConnectedGmails([])
     }
   }
 
@@ -464,33 +476,67 @@ export default function ProfilePage() {
           <CardDescription>Manage your connected accounts and integrations</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-red-100 rounded-full">
-                <Mail className="h-4 w-4 text-red-600" />
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-red-100 rounded-full">
+                  <Mail className="h-4 w-4 text-red-600" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Gmail Integration</p>
+                  {connectedGmails.length > 0 ? (
+                    <div className="space-y-1">
+                      {connectedGmails.map((email, index) => (
+                        <p key={index} className="text-sm text-muted-foreground">
+                          {email}
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Connect to enable expense tracking</p>
+                  )}
+                </div>
               </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Gmail Integration</p>
-                <p className="text-sm text-muted-foreground">
-                  {gmailIntegrationComplete ? "Connected for expense tracking" : "Connect to enable expense tracking"}
-                </p>
-              </div>
+              {gmailIntegrationComplete ? (
+                <Badge variant="secondary" className="bg-green-100 text-green-800">
+                  Connected
+                </Badge>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleConnectGmail}
+                  disabled={isConnecting}
+                  className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+                >
+                  <Mail className="h-4 w-4 mr-2" />
+                  {isConnecting ? "Connecting..." : "Connect Gmail"}
+                </Button>
+              )}
             </div>
-            {gmailIntegrationComplete ? (
-              <Badge variant="secondary" className="bg-green-100 text-green-800">
-                Connected
-              </Badge>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleConnectGmail}
-                disabled={isConnecting}
-                className="bg-green-600 hover:bg-green-700 text-white border-green-600"
-              >
-                <Mail className="h-4 w-4 mr-2" />
-                {isConnecting ? "Connecting..." : "Connect Gmail"}
-              </Button>
+
+            {gmailIntegrationComplete && (
+              <div className="flex items-center justify-between pt-2 border-t">
+                <div className="flex items-center space-x-3">
+                  <div className="p-2 bg-blue-100 rounded-full">
+                    <Mail className="h-4 w-4 text-blue-600" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium">Connect Another Gmail</p>
+                    <p className="text-sm text-muted-foreground">Add additional Gmail account for expense tracking</p>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleConnectGmail}
+                  disabled={isConnecting}
+                  className="bg-blue-600 hover:bg-blue-700 text-white border-blue-600"
+                >
+                  <span className="text-lg mr-2">+</span>
+                  {isConnecting ? "Connecting..." : "Connect"}
+                </Button>
+              </div>
             )}
           </div>
         </CardContent>
