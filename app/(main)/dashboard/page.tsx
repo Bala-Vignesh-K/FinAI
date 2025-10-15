@@ -274,11 +274,7 @@ export default function DashboardPage() {
         .eq("user_id", currentUserId)
         .single()
 
-      if (!userStateError && userState?.user_preferences?.hideGmailIntegrationPopup) {
-        // User has chosen to hide the popup
-        setGmailIntegrationComplete(true)
-        return
-      }
+      const hidePopup = !userStateError && userState?.user_preferences?.hideGmailIntegrationPopup
 
       const { data, error } = await supabase
         .from("user_credentials")
@@ -289,8 +285,9 @@ export default function DashboardPage() {
 
       if (error || !data) {
         // No Gmail credentials found
+        console.log("[v0] Gmail integration incomplete: No credentials found")
         setGmailIntegrationComplete(false)
-        setShowGmailPopup(true)
+        setShowGmailPopup(!hidePopup) // Only show popup if user hasn't hidden it
         return
       }
 
@@ -309,11 +306,16 @@ export default function DashboardPage() {
 
       if (!hasAllRequiredScopes || !hasValidTokens) {
         // Gmail integration is incomplete
+        console.log("[v0] Gmail integration incomplete: Missing scopes or invalid tokens")
+        console.log("[v0] Has all scopes:", hasAllRequiredScopes)
+        console.log("[v0] Has valid tokens:", hasValidTokens)
         setGmailIntegrationComplete(false)
-        setShowGmailPopup(true)
+        setShowGmailPopup(!hidePopup) // Only show popup if user hasn't hidden it
       } else {
         // Gmail integration is complete
+        console.log("[v0] Gmail integration complete")
         setGmailIntegrationComplete(true)
+        setShowGmailPopup(false) // Never show popup if integration is complete
       }
     } catch (error) {
       console.error("Error checking Gmail integration:", error)
@@ -723,7 +725,51 @@ export default function DashboardPage() {
   }
 
   const renderAccountsEmptyState = () => {
-    if (isNewUser) {
+    console.log("[v0] renderAccountsEmptyState - gmailIntegrationComplete:", gmailIntegrationComplete)
+    console.log("[v0] renderAccountsEmptyState - pastEmailsRead:", pastEmailsRead)
+    console.log("[v0] renderAccountsEmptyState - isNewUser:", isNewUser)
+
+    if (!gmailIntegrationComplete) {
+      // Gmail integration is incomplete
+      return (
+        <Card className="cred-card">
+          <CardContent className="p-4">
+            <div className="flex flex-col items-center justify-center text-center space-y-4">
+              <div className="p-3 bg-orange-500/20 rounded-full">
+                <Mail className="h-4 w-4 text-orange-400" />
+              </div>
+              <div>
+                <p className="font-semibold">Gmail Integration Incomplete</p>
+                <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                  Navigate to the profile page and connect Gmail to auto-detect expenses and bank accounts.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )
+    } else if (gmailIntegrationComplete && pastEmailsRead) {
+      // Gmail is connected and past emails have been read, but no bank accounts found
+      return (
+        <Card className="cred-card">
+          <CardContent className="p-4">
+            <div className="flex flex-col items-center justify-center text-center space-y-4">
+              <div className="p-3 bg-gray-500/20 rounded-full">
+                <Mail className="h-4 w-4 text-gray-400" />
+              </div>
+              <div>
+                <p className="font-semibold">No Bank Alerts Found</p>
+                <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                  We couldn't find any bank alert emails to auto-detect expenses and accounts. Make sure your bank sends
+                  alerts to your connected Gmail account.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )
+    } else if (isNewUser) {
+      // Gmail is connected, processing emails
       return (
         <Card className="cred-card">
           <CardContent className="p-4">

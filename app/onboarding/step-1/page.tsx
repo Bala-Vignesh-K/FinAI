@@ -57,8 +57,7 @@ export default function WelcomePage() {
           <div
             className="scale-75 sm:scale-100 w-full h-auto max-w-[280px] sm:max-w-[300px] aspect-square rounded-lg bg-cover bg-center bg-no-repeat"
             style={{
-              backgroundImage:
-                "url('https://hebbkx1anhila5yf.public.blob.vercel-storage.com/hand-drawn-frugality-illustration-AFRtPUr32rUJPT4kF7wdpXmw9WOfXA.png')",
+              backgroundImage: "url('/onboarding-step-1.png')",
               minHeight: "280px",
             }}
             role="img"
