@@ -210,30 +210,6 @@ export function GmailIntegrationPopup({
             </Alert>
           ) : (
             <div className="space-y-4">
-              <p className="text-center text-muted-foreground">
-                Your Gmail integration is incomplete. Please connect your Gmail account to access all features.
-              </p>
-
-              <div className="space-y-3">
-                <div className="flex items-start gap-3">
-                  <div className="mt-1 h-2 w-2 rounded-full bg-money-green-500 flex-shrink-0" />
-                  <div>
-                    <h4 className="font-semibold text-sm">Automatic Expense Detection</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Scan emails for purchase receipts and automatically track expenses.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="mt-1 h-2 w-2 rounded-full bg-money-green-500 flex-shrink-0" />
-                  <div>
-                    <h4 className="font-semibold text-sm">Smart Categorization</h4>
-                    <p className="text-sm text-muted-foreground">AI automatically categorizes your expenses.</p>
-                  </div>
-                </div>
-              </div>
-
               {isMobileApp() ? (
                 <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
               ) : (

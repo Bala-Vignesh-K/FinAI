@@ -253,7 +253,6 @@ export default function GmailIntegrationPage() {
                 </div>
               </div>
 
-              {/* Use MobileOAuthHandler for mobile, regular button for web */}
               {isMobileApp() ? (
                 <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
               ) : (
