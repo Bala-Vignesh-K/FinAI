@@ -35,9 +35,9 @@ interface Goal {
   name: string
   current_amount: number
   target_amount: number
+  progress: number
   icon: React.ReactNode
   card_type: string
-  progress: number
 }
 
 interface BankAccount {

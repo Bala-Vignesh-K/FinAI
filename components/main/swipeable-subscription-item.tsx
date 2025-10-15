@@ -3,6 +3,7 @@
 import { motion } from "framer-motion"
 import { Edit, Trash2, CreditCard } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useState } from "react"
 
 interface Subscription {
   id: string
@@ -23,6 +24,8 @@ interface SwipeableSubscriptionItemProps {
 }
 
 export function SwipeableSubscriptionItem({ subscription, onEdit, onDelete }: SwipeableSubscriptionItemProps) {
+  const [isOpen, setIsOpen] = useState(false)
+
   const formatDate = (dateString: string | null) => {
     if (!dateString || dateString === null || dateString === "null") {
       return "Not available"
@@ -60,6 +63,15 @@ export function SwipeableSubscriptionItem({ subscription, onEdit, onDelete }: Sw
     })
   }
 
+  const handleDragEnd = (event: any, info: any) => {
+    const threshold = -50 // Snap threshold at 50px
+    if (info.offset.x < threshold) {
+      setIsOpen(true) // Snap to open position
+    } else {
+      setIsOpen(false) // Snap to closed position
+    }
+  }
+
   return (
     <div className="relative overflow-hidden rounded-lg">
       {/* Action buttons layer */}
@@ -89,7 +101,10 @@ export function SwipeableSubscriptionItem({ subscription, onEdit, onDelete }: Sw
         className="relative cred-card p-4 cursor-pointer"
         drag="x"
         dragConstraints={{ left: -100, right: 0 }}
-        dragElastic={0.1}
+        dragElastic={0}
+        animate={{ x: isOpen ? -100 : 0 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        onDragEnd={handleDragEnd}
         whileDrag={{ scale: 0.98 }}
       >
         <div className="flex items-start justify-between mb-3">
