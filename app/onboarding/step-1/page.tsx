@@ -54,14 +54,10 @@ export default function WelcomePage() {
       </CardHeader>
       <CardContent className="space-y-1 sm:space-y-2 px-4 sm:px-6">
         <div className="flex justify-center py-0 sm:py-1">
-          <div
-            className="scale-75 sm:scale-100 w-full h-auto max-w-[280px] sm:max-w-[300px] aspect-square rounded-lg bg-cover bg-center bg-no-repeat"
-            style={{
-              backgroundImage: "url('/onboarding-step-1.png')",
-              minHeight: "280px",
-            }}
-            role="img"
-            aria-label="Financial management illustration showing a person with piggy bank and dollar coins"
+          <img
+            src="/onboarding-step-1.png"
+            alt="Financial management illustration showing a person with piggy bank and dollar coins"
+            className="w-full h-auto max-w-[280px] sm:max-w-[320px] object-contain"
           />
         </div>
 

@@ -859,7 +859,7 @@ export function SplitExpenseDialog({
                             onFocus={(e) => {
                               e.target.select()
                             }}
-                            className="w-16 text-right border-money-green-200 focus:border-money-green-500 h-8 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-20 text-right border-money-green-200 focus:border-money-green-500 h-8 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
                             step="1"
                             disabled={splitMethod === "equal"}

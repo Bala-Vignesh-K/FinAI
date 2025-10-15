@@ -3,22 +3,9 @@
 import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
-import {
-  Banknote,
-  Target,
-  ArrowDownCircle,
-  Bot,
-  Clock,
-  Mail,
-  TrendingUp,
-  TrendingDown,
-  CreditCard,
-  Calendar,
-  Building2,
-} from "lucide-react"
+import { Banknote, Target, ArrowDownCircle, Bot, Clock, Mail, TrendingUp, TrendingDown, CreditCard } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import OnboardingBanner from "@/components/main/onboarding-banner"
 import { SpendingSummary } from "@/components/main/spending-summary"
@@ -30,6 +17,7 @@ import { GmailIntegrationPopup } from "@/components/main/gmail-integration-popup
 import { useEmailProcessingMonitor } from "@/hooks/use-email-processing-monitor"
 import { useNudgeMonitor } from "@/hooks/use-nudge-monitor"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
+import { SubscriptionsPopup } from "@/components/main/subscriptions-popup"
 // import { NotificationTest } from "@/components/notification-test"
 
 interface RecentExpense {
@@ -1275,93 +1263,14 @@ export default function DashboardPage() {
                       </p>
                     </div>
                   </div>
-                  <Sheet open={showSubscriptionsPopup} onOpenChange={setShowSubscriptionsPopup}>
-                    <SheetTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300"
-                        onClick={handleViewSubscriptions}
-                      >
-                        View All
-                      </Button>
-                    </SheetTrigger>
-                    <SheetContent side="bottom" className="h-[80vh]">
-                      <SheetHeader>
-                        <SheetTitle>Your Subscriptions</SheetTitle>
-                        <SheetDescription>Manage and track all your active subscriptions</SheetDescription>
-                      </SheetHeader>
-                      <div className="mt-6 space-y-4 overflow-y-auto max-h-[calc(80vh-120px)]">
-                        {loadingSubscriptions ? (
-                          <div className="flex items-center justify-center py-8">
-                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                          </div>
-                        ) : subscriptions.length > 0 ? (
-                          subscriptions.map((subscription) => (
-                            <Card key={subscription.id} className="cred-card">
-                              <CardContent className="p-4">
-                                <div className="flex items-start justify-between mb-3">
-                                  <div className="flex items-center space-x-3">
-                                    <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                                      <CreditCard className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                                    </div>
-                                    <div>
-                                      <h3 className="font-semibold">{subscription.merchant}</h3>
-                                      <p className="text-sm text-muted-foreground capitalize">
-                                        {subscription.cadence || "Monthly"} • {subscription.currency || "INR"}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <div className="text-right">
-                                    <p className="font-bold text-lg">₹{subscription.amount.toLocaleString("en-IN")}</p>
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-4 text-sm">
-                                  <div className="flex items-center space-x-2">
-                                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                                    <div>
-                                      <p className="text-muted-foreground">Next Payment</p>
-                                      <p className="font-medium">
-                                        {calculateNextPaymentDate(subscription.last_use_date)}
-                                      </p>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex items-center space-x-2">
-                                    <Clock className="h-4 w-4 text-muted-foreground" />
-                                    <div>
-                                      <p className="text-muted-foreground">Last Used</p>
-                                      <p className="font-medium">
-                                        {formatSubscriptionDate(subscription.last_use_date)}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="mt-3 pt-3 border-t border-border">
-                                  <div className="flex items-center justify-between text-sm">
-                                    <div className="flex items-center space-x-2">
-                                      <Building2 className="h-4 w-4 text-muted-foreground" />
-                                      <span className="text-muted-foreground">{subscription.bank_name}</span>
-                                    </div>
-                                    <span className="font-mono text-muted-foreground">
-                                      •••• {subscription.account_last4}
-                                    </span>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
-                          ))
-                        ) : (
-                          <div className="text-center py-8">
-                            <CreditCard className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                            <p className="text-muted-foreground">No subscription details found</p>
-                          </div>
-                        )}
-                      </div>
-                    </SheetContent>
-                  </Sheet>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300"
+                    onClick={handleViewSubscriptions}
+                  >
+                    View All
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -1379,6 +1288,17 @@ export default function DashboardPage() {
           }}
           userId={userId}
           initialSuccessState={oauthSuccessState}
+        />
+      )}
+
+      {userId && (
+        <SubscriptionsPopup
+          isOpen={showSubscriptionsPopup}
+          onClose={() => setShowSubscriptionsPopup(false)}
+          subscriptions={subscriptions}
+          userId={userId}
+          onRefresh={() => fetchSubscriptions(userId)}
+          loading={loadingSubscriptions}
         />
       )}
     </div>
