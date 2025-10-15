@@ -170,6 +170,7 @@ export default function ProfilePage() {
 
   const handleConnectGmail = async () => {
     try {
+      console.log("[v0] Connect Gmail button clicked")
       setIsConnecting(true)
 
       const {
@@ -178,10 +179,12 @@ export default function ProfilePage() {
       } = await getCurrentUser()
 
       if (userError || !user) {
-        console.error("User not authenticated for OAuth")
+        console.error("[v0] User not authenticated for OAuth:", userError)
         setIsConnecting(false)
         return
       }
+
+      console.log("[v0] User authenticated, userId:", user.id)
 
       const currentUrl = window.location.origin + window.location.pathname + "?success=connected"
       const state = new URLSearchParams({
@@ -190,10 +193,17 @@ export default function ProfilePage() {
         customRedirectUri: currentUrl,
       }).toString()
 
+      console.log("[v0] OAuth state parameters:", {
+        platform: "web",
+        userId: user.id,
+        customRedirectUri: currentUrl,
+      })
+
       const url = `/api/auth/google?state=${encodeURIComponent(state)}`
+      console.log("[v0] Redirecting to OAuth URL:", url)
       window.location.href = url
     } catch (error) {
-      console.error("Error connecting Gmail:", error)
+      console.error("[v0] Error connecting Gmail:", error)
       setIsConnecting(false)
     }
   }

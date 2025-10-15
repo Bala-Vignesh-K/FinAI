@@ -3,10 +3,18 @@ import { createClient } from "@/lib/supabase/server"
 import { encryptToken } from "@/lib/crypto"
 
 export async function GET(request: NextRequest) {
+  console.log("[v0] OAuth callback received")
+
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get("code")
   const error = searchParams.get("error")
   const state = searchParams.get("state")
+
+  console.log("[v0] OAuth callback params:", {
+    hasCode: !!code,
+    error,
+    hasState: !!state,
+  })
 
   let platform = "web"
   let userId: string | null = null
@@ -17,6 +25,12 @@ export async function GET(request: NextRequest) {
     platform = stateParams.get("platform") || "web"
     userId = stateParams.get("userId")
     customRedirectUri = stateParams.get("customRedirectUri")
+
+    console.log("[v0] Parsed state parameters:", {
+      platform,
+      userId,
+      customRedirectUri,
+    })
   }
 
   if (error) {
@@ -61,9 +75,16 @@ export async function GET(request: NextRequest) {
     const tokens = await tokenResponse.json()
 
     if (!tokenResponse.ok) {
-      console.error("Token exchange failed:", tokens)
+      console.error("[v0] Token exchange failed:", tokens)
       throw new Error(tokens.error_description || "Failed to exchange code for tokens")
     }
+
+    console.log("[v0] Tokens received:", {
+      hasAccessToken: !!tokens.access_token,
+      hasRefreshToken: !!tokens.refresh_token,
+      expiresIn: tokens.expires_in,
+      scope: tokens.scope,
+    })
 
     // IMPORTANT: Check if we received a refresh token
     if (!tokens.refresh_token) {
@@ -82,9 +103,14 @@ export async function GET(request: NextRequest) {
     const userInfo = await userInfoResponse.json()
 
     if (!userInfoResponse.ok) {
-      console.error("Failed to get user info:", userInfo)
+      console.error("[v0] Failed to get user info:", userInfo)
       throw new Error("Failed to get user information from Google")
     }
+
+    console.log("[v0] User info received:", {
+      email: userInfo.email,
+      verified: userInfo.verified_email,
+    })
 
     // Get user - use userId from state parameter for both web and mobile
     let user
@@ -104,6 +130,8 @@ export async function GET(request: NextRequest) {
       }
       user = sessionUser
     }
+
+    console.log("[v0] Using userId:", user.id)
 
     // Calculate token expiration time (usually 1 hour from now)
     const expiresAt = new Date(Date.now() + (tokens.expires_in || 3600) * 1000)
@@ -130,6 +158,12 @@ export async function GET(request: NextRequest) {
       .eq("email", userInfo.email)
       .single()
 
+    console.log("[v0] Existing credentials check:", {
+      found: !!existingCredentials,
+      credentialId: existingCredentials?.id,
+      checkingForEmail: userInfo.email,
+    })
+
     // Store credentials in Supabase with enhanced data
     const credentialData = {
       user_id: user.id,
@@ -146,23 +180,35 @@ export async function GET(request: NextRequest) {
     }
 
     if (existingCredentials) {
+      console.log("[v0] Updating existing credentials for email:", userInfo.email)
+
       const { error: updateError } = await supabase
         .from("user_credentials")
         .update(credentialData)
         .eq("user_id", user.id)
         .eq("provider", "gmail")
         .eq("email", userInfo.email)
+
       if (updateError) {
-        console.error("Failed to update credentials:", updateError)
+        console.error("[v0] Failed to update credentials:", updateError)
         throw new Error("Failed to update Gmail credentials")
       }
+
+      console.log("[v0] Successfully updated credentials")
     } else {
+      console.log("[v0] Inserting new credentials for email:", userInfo.email)
+
       const { error: insertError } = await supabase.from("user_credentials").insert(credentialData)
+
       if (insertError) {
-        console.error("Failed to store credentials:", insertError)
+        console.error("[v0] Failed to insert credentials:", insertError)
         throw new Error("Failed to store Gmail credentials")
       }
+
+      console.log("[v0] Successfully inserted new credentials")
     }
+
+    console.log("[v0] Redirecting to:", customRedirectUri || "/onboarding/step-3?success=connected")
 
     // Now handle platform-specific redirects
     if (platform === "android" || platform === "ios") {
@@ -176,7 +222,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL(successRedirect, request.url))
     }
   } catch (error: any) {
-    console.error("OAuth callback error:", error)
+    console.error("[v0] OAuth callback error:", error)
     const errorMessage = error.message || "Unknown error occurred"
 
     // Handle errors based on platform
