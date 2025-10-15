@@ -127,6 +127,7 @@ export async function GET(request: NextRequest) {
       .select("id")
       .eq("user_id", user.id)
       .eq("provider", "gmail")
+      .eq("email", userInfo.email)
       .single()
 
     // Store credentials in Supabase with enhanced data
@@ -150,6 +151,7 @@ export async function GET(request: NextRequest) {
         .update(credentialData)
         .eq("user_id", user.id)
         .eq("provider", "gmail")
+        .eq("email", userInfo.email)
       if (updateError) {
         console.error("Failed to update credentials:", updateError)
         throw new Error("Failed to update Gmail credentials")
