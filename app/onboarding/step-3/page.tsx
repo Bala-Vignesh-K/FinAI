@@ -253,6 +253,7 @@ export default function GmailIntegrationPage() {
                 </div>
               </div>
 
+              {/* Use MobileOAuthHandler for mobile, regular button for web */}
               {isMobileApp() ? (
                 <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
               ) : (
@@ -291,11 +292,11 @@ export default function GmailIntegrationPage() {
             </div>
 
             {/* Video container */}
-            <div className="flex-1 rounded-b-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl min-h-0">
+            <div className="flex-1 rounded-b-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl min-h-0 flex items-center justify-center">
               <img
-                src="/gmail-permission-guide.gif"
+                src="/gmail-permission-guide-new.gif"
                 alt="Gmail Permission Guide"
-                className="w-full h-full object-cover object-bottom"
+                className="w-full h-auto object-contain"
               />
             </div>
           </div>
