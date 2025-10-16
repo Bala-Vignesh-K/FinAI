@@ -118,27 +118,14 @@ export default function GmailIntegrationPage() {
     }
   }, [loading, isConnected])
 
-  // Countdown timer
   useEffect(() => {
-    if (showPopup && countdown > 0) {
+    if (showPopup) {
       const timer = setTimeout(() => {
-        setCountdown(countdown - 1)
-      }, 1000)
+        setShowGotItPopup(true)
+      }, 3000) // Show button after 3 seconds
       return () => clearTimeout(timer)
     }
-  }, [showPopup, countdown])
-
-  // Video completion timer (3 seconds to match GIF duration)
-  useEffect(() => {
-    if (showPopup && countdown === 0) {
-      const videoTimer = setTimeout(() => {
-        setVideoCompleted(true)
-        setCanClose(true)
-        setShowGotItPopup(true)
-      }, 3000) // 3 seconds for first play
-      return () => clearTimeout(videoTimer)
-    }
-  }, [showPopup, countdown])
+  }, [showPopup])
 
   const handleConnectGmail = async () => {
     // Use proper platform detection
@@ -291,29 +278,25 @@ export default function GmailIntegrationPage() {
               </div>
             </div>
 
-            {/* Video container */}
-            <div className="flex-1 rounded-b-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-2xl min-h-0 flex items-center justify-center">
+            <div className="flex-1 rounded-b-2xl overflow-hidden bg-gray-900 shadow-2xl min-h-0 flex items-center justify-center">
               <img
                 src="/gmail-permission-guide-new.gif"
                 alt="Gmail Permission Guide"
                 className="w-full h-auto object-contain"
               />
             </div>
-          </div>
 
-          {/* "Got it!" popup that appears after 6 seconds */}
-          {showGotItPopup && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="bg-gradient-to-br from-white via-gray-50 to-white dark:from-gray-800 dark:via-gray-700 dark:to-gray-800 rounded-2xl p-8 shadow-2xl border border-gray-200/50 dark:border-gray-600/50 backdrop-blur-sm max-w-xs w-full mx-4">
+            {showGotItPopup && (
+              <div className="flex justify-center mt-4">
                 <Button
                   onClick={handleClosePopup}
-                  className="w-full bg-gradient-to-r from-money-green-500 to-money-green-600 hover:from-money-green-600 hover:to-money-green-700 text-white rounded-xl px-10 py-4 text-lg font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 border-0"
+                  className="bg-gradient-to-r from-money-green-500 to-money-green-600 hover:from-money-green-600 hover:to-money-green-700 text-white rounded-xl px-10 py-4 text-lg font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200"
                 >
                   Got it!
                 </Button>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </>

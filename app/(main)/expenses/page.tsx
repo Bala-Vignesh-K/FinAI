@@ -8,8 +8,10 @@ import { Chatbox } from "@/components/main/chatbox"
 import { MonthPicker } from "@/components/main/month-picker"
 import { DoughnutChart } from "@/components/main/doughnut-chart"
 import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
+import { AddTransactionDialog } from "@/components/main/add-transaction-dialog"
 import { createClient } from "@/lib/supabase/client"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
+import { PlusCircle } from "lucide-react"
 import {
   PieChart,
   TrendingUp,
@@ -28,8 +30,6 @@ import {
   GraduationCap,
   Baby,
   Repeat,
-  Receipt,
-  TrendingUpIcon,
   Gift,
   Banknote,
   ArrowRightLeft,
@@ -40,6 +40,8 @@ import {
   MoreHorizontal,
   RefreshCw,
   Info,
+  Receipt,
+  TrendingUpIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -190,6 +192,7 @@ export default function InsightsPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [isPopupOpen, setIsPopupOpen] = useState(false)
+  const [isAddTransactionDialogOpen, setIsAddTransactionDialogOpen] = useState(false)
   const [chartSelectedCategory, setChartSelectedCategory] = useState<string | null>(null)
   const [showCategoryTooltip, setShowCategoryTooltip] = useState(false) // Added state for tooltip visibility
 
@@ -647,7 +650,7 @@ export default function InsightsPage() {
     {
       title: "Total Credit",
       value: `₹${totalCredit.toLocaleString("en-IN")}`,
-      icon: <TrendingUp className="h-5 w-5" />,
+      icon: <TrendingUpIcon className="h-5 w-5" />,
       color: "from-green-500 to-emerald-500",
       textColor: "text-green-500",
       bgColor: "bg-green-500/10",
@@ -772,7 +775,7 @@ export default function InsightsPage() {
                         </span>
                         <span className="mx-4 text-muted-foreground">•</span>
 
-                        <TrendingUp className="h-4 w-4 text-green-500 inline-block mr-2" />
+                        <TrendingUpIcon className="h-4 w-4 text-green-500 inline-block mr-2" />
                         <span className="text-foreground font-semibold">
                           Total credit ₹{totalCredit.toLocaleString("en-IN")}
                         </span>
@@ -860,14 +863,25 @@ export default function InsightsPage() {
                 <Card className="cred-card">
                   <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
-                    <Button
-                      variant="default"
-                      size="default"
-                      className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
-                      onClick={() => setIsPopupOpen(true)}
-                    >
-                      View all
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="default"
+                        className="border-money-green-500 text-money-green-500 hover:bg-money-green-500/10 font-semibold bg-transparent"
+                        onClick={() => setIsAddTransactionDialogOpen(true)}
+                      >
+                        <PlusCircle className="mr-1 h-4 w-4" />
+                        Add Transaction
+                      </Button>
+                      <Button
+                        variant="default"
+                        size="default"
+                        className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
+                        onClick={() => setIsPopupOpen(true)}
+                      >
+                        View all
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent className="space-y-2 p-2">
                     {recentExpenses.length > 0 ? (
@@ -956,6 +970,18 @@ export default function InsightsPage() {
             : undefined
         }
       />
+
+      {/* Inline AddTransactionDialog */}
+      {isAddTransactionDialogOpen &&
+        createPortal(
+          <AddTransactionDialog
+            isOpen={isAddTransactionDialogOpen}
+            onClose={() => setIsAddTransactionDialogOpen(false)}
+            onSave={handleAddTransaction}
+            userId={userId}
+          />,
+          document.body,
+        )}
     </>
   )
 }
