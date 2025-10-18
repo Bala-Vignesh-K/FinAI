@@ -32,13 +32,21 @@ export const usePushNotifications = () => {
         const { createClient } = await import('@/lib/supabase/client');
         const supabase = createClient();
 
-        // Poll for session up to ~5s to avoid racing login
+        // Poll for session up to ~10s to ensure user is fully loaded on dashboard
         let attempts = 0;
-        while (attempts < 10) {
+        while (attempts < 20) {
           const { data: { session } } = await supabase.auth.getSession();
-          if (session) break;
+          if (session) {
+            console.log('✅ Session found, proceeding with FCM initialization');
+            break;
+          }
           await new Promise(r => setTimeout(r, 500));
           attempts += 1;
+        }
+        
+        if (attempts >= 20) {
+          console.log('⚠️ No session found after 10s, skipping FCM initialization');
+          return;
         }
 
         const { PushNotifications } = await import('@capacitor/push-notifications');
@@ -129,19 +137,42 @@ export const usePushNotifications = () => {
           // Listen for the custom FCM token notification
           document.addEventListener('FCMTokenReceived', handleFCMToken);
           
-          // Explicitly request FCM token from native after a delay (after login/dashboard load)
+          // Explicitly request FCM token from native after dashboard is fully loaded
           setTimeout(() => {
             console.log('📲 Requesting native to send FCM token...');
+            console.log('📱 Dashboard should be loaded, requesting FCM token from native');
             
             // Trigger native to fetch and send the token
             // The native messaging delegate will call postFCMToJS when it has the token
             if ((window as any).webkit?.messageHandlers) {
-              console.log('WebKit message handlers available');
+              console.log('✅ WebKit message handlers available');
+              // Try to trigger native FCM token fetch
+              try {
+                (window as any).webkit.messageHandlers.postFCMToJS?.postMessage({});
+              } catch (error) {
+                console.log('⚠️ Could not trigger native FCM fetch:', error);
+              }
+            } else {
+              console.log('⚠️ WebKit message handlers not available yet');
             }
             
             // Native will automatically send via messaging delegate + postFCMToJS
-            // We're just giving it time to ensure everything is loaded
-          }, 2000);
+            // We're giving it more time to ensure dashboard is fully loaded
+          }, 3000); // Increased from 2000ms to 3000ms
+          
+          // Fallback: If no FCM token received after 10 seconds, try again
+          setTimeout(() => {
+            if (!state.isRegistered) {
+              console.log('🔄 No FCM token received after 10s, retrying...');
+              if ((window as any).webkit?.messageHandlers?.postFCMToJS) {
+                try {
+                  (window as any).webkit.messageHandlers.postFCMToJS.postMessage({});
+                } catch (error) {
+                  console.log('⚠️ Retry failed:', error);
+                }
+              }
+            }
+          }, 10000);
           
           // Cleanup listener
           return () => {
@@ -175,13 +206,25 @@ export const usePushNotifications = () => {
 
       // Ensure user exists; retry briefly if needed
       let userId: string | null = null;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 10; i++) { // Increased retries
         const { data: { user } } = await supabase.auth.getUser();
-        if (user) { userId = user.id; break; }
-        await new Promise(r => setTimeout(r, 500));
+        if (user) { 
+          userId = user.id; 
+          console.log('✅ User found for FCM token registration:', userId);
+          break; 
+        }
+        console.log(`⏳ Waiting for user session... attempt ${i + 1}/10`);
+        await new Promise(r => setTimeout(r, 1000)); // Increased delay
       }
 
-      console.log('User ID:', userId);
+      if (!userId) {
+        console.error('❌ No user found after 10s, cannot register FCM token');
+        setState(prev => ({ 
+          ...prev, 
+          error: 'User not authenticated, cannot register FCM token' 
+        }));
+        return;
+      }
 
       const response = await fetch('/api/push-notifications/register-token', {
         method: 'POST',
