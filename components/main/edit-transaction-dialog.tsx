@@ -6,6 +6,28 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Utensils,
+  ShoppingCart,
+  ShoppingBag,
+  Car,
+  Gamepad2,
+  Zap,
+  Heart,
+  GraduationCap,
+  Baby,
+  Repeat,
+  Receipt,
+  TrendingUp,
+  Gift,
+  Banknote,
+  ArrowRightLeft,
+  PawPrint,
+  Package,
+  CreditCard,
+  Wallet,
+  MoreHorizontal,
+} from "lucide-react"
 
 const VALID_CATEGORIES = [
   "Food & Dining",
@@ -29,6 +51,52 @@ const VALID_CATEGORIES = [
   "Cash Withdrawal",
   "Others",
 ]
+
+const CATEGORY_COLORS: Record<string, string> = {
+  "Food & Dining": "#f97316",
+  Groceries: "#fb923c",
+  Shopping: "#3b82f6",
+  Transport: "#22c55e",
+  Entertainment: "#a855f7",
+  Utilities: "#6366f1",
+  "Health & Medical": "#ec4899",
+  Education: "#10b981",
+  "Kids & Baby": "#f472b6",
+  Subscriptions: "#8b5cf6",
+  "Bills & Dues": "#ef4444",
+  Investments: "#0ea5e9",
+  "Gifts & Donations": "#d946ef",
+  Income: "#14b8a6",
+  Transfer: "#f59e0b",
+  Pets: "#84cc16",
+  Supplies: "#06b6d4",
+  "Credit Repayment": "#6b21a8",
+  "Cash Withdrawal": "#92400e",
+  Others: "#78716c",
+}
+
+const CATEGORY_ICONS: Record<string, any> = {
+  "Food & Dining": Utensils,
+  Groceries: ShoppingCart,
+  Shopping: ShoppingBag,
+  Transport: Car,
+  Entertainment: Gamepad2,
+  Utilities: Zap,
+  "Health & Medical": Heart,
+  Education: GraduationCap,
+  "Kids & Baby": Baby,
+  Subscriptions: Repeat,
+  "Bills & Dues": Receipt,
+  Investments: TrendingUp,
+  "Gifts & Donations": Gift,
+  Income: Banknote,
+  Transfer: ArrowRightLeft,
+  Pets: PawPrint,
+  Supplies: Package,
+  "Credit Repayment": CreditCard,
+  "Cash Withdrawal": Wallet,
+  Others: MoreHorizontal,
+}
 
 interface EditTransactionDialogProps {
   isOpen: boolean
@@ -99,11 +167,18 @@ export function EditTransactionDialog({ isOpen, onClose, transaction, onSave }: 
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
               <SelectContent>
-                {VALID_CATEGORIES.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
+                {VALID_CATEGORIES.map((cat) => {
+                  const IconComponent = CATEGORY_ICONS[cat] || MoreHorizontal
+                  const color = CATEGORY_COLORS[cat] || CATEGORY_COLORS["Others"]
+                  return (
+                    <SelectItem key={cat} value={cat}>
+                      <div className="flex items-center gap-2">
+                        <IconComponent className="h-4 w-4" style={{ color }} />
+                        <span>{cat}</span>
+                      </div>
+                    </SelectItem>
+                  )
+                })}
               </SelectContent>
             </Select>
           </div>
