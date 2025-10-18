@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export async function POST(request: NextRequest) {
   try {
-    const { token } = await request.json();
+    const { token, platform } = await request.json();
 
     if (!token) {
       return NextResponse.json(
@@ -11,6 +11,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    console.log(`Registering ${platform || 'unknown'} token:`, token.substring(0, 20) + '...');
 
     const supabase = createClient();
     
@@ -24,11 +26,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Ensure only one token per user: if token changed, replace existing
+    // Ensure only one token per user per platform: if token changed, replace existing
     const { data: existing, error: selectError } = await supabase
       .from('user_fcm_tokens')
-      .select('id,fcm_token')
-      .eq('user_id', user.id);
+      .select('id,fcm_token,platform')
+      .eq('user_id', user.id)
+      .eq('platform', platform || 'mobile');
 
     if (selectError) {
       console.error('Error reading existing FCM tokens:', selectError);
@@ -40,11 +43,12 @@ export async function POST(request: NextRequest) {
 
     const alreadySame = (existing || []).some((row: any) => row.fcm_token === token);
     if (!alreadySame) {
-      // Remove other rows for this user, then insert the current token
+      // Remove other rows for this user and platform, then insert the current token
       const { error: deleteError } = await supabase
         .from('user_fcm_tokens')
         .delete()
-        .eq('user_id', user.id);
+        .eq('user_id', user.id)
+        .eq('platform', platform || 'mobile');
 
       if (deleteError) {
         console.error('Error clearing old FCM tokens:', deleteError);
@@ -59,7 +63,7 @@ export async function POST(request: NextRequest) {
         .insert({
           user_id: user.id,
           fcm_token: token,
-          platform: 'mobile',
+          platform: platform || 'mobile',
         });
 
       if (insertError) {
