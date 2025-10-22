@@ -48,8 +48,10 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
       // Build OAuth URL with platform and user ID parameters
       const oauthUrl = `${currentOrigin}/api/auth/google?platform=${platform}&userId=${user.id}`
 
-      // Determine iOS at runtime; for iOS, open in full Safari to avoid SFSafariViewController
-      const isIOS = Capacitor.getPlatform() === "ios"
+      // Determine platform at runtime for browser selection
+      const runtimePlatform = Capacitor.getPlatform()
+      const isIOS = runtimePlatform === "ios"
+      const isAndroid = runtimePlatform === "android"
 
       // Prevent bootstrap auto-redirect while the user is in OAuth flow
       try {
@@ -57,11 +59,16 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
       } catch {}
 
       if (isIOS) {
-        // Prefer AppLauncher to ensure full Safari is used
+        // iOS: Use AppLauncher to ensure full Safari is used
+        await AppLauncher.openUrl({ url: oauthUrl })
+        // The deep link back to the app is handled by global listeners in deep-link-handler
+      } else if (isAndroid) {
+        // Android: Use AppLauncher to ensure system browser (not WebView)
+        // This prevents the "disallowed_useragent" error from Google
         await AppLauncher.openUrl({ url: oauthUrl })
         // The deep link back to the app is handled by global listeners in deep-link-handler
       } else {
-        // Android (unchanged): open in system browser and listen for callback
+        // Fallback for other platforms: use Browser plugin
         const { Browser } = await import("@capacitor/browser")
 
         // Open OAuth in system browser
