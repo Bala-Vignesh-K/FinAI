@@ -49,11 +49,7 @@ export function DeleteAccountDialog({ open, onOpenChange, userEmail }: DeleteAcc
         throw new Error("Failed to delete account")
       }
 
-      // Account deleted successfully
-      // Clear all localStorage data (including onboarding flag)
-      localStorage.clear()
-      
-      // Redirect to onboarding for fresh start
+      // Account deleted successfully, redirect to onboarding
       router.push("/onboarding/step-1")
     } catch (error) {
       console.error("Error deleting account:", error)

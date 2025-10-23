@@ -44,9 +44,6 @@ export default function AllSetPage() {
       console.error("Error getting user:", error)
     }
 
-    // Mark onboarding as completed
-    localStorage.setItem('onboarding_completed', 'true')
-
     router.push("/dashboard")
   }
 

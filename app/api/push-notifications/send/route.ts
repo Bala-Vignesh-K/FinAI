@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     // Get FCM tokens for the target user
     const { data: tokens, error: tokensError } = await supabase
       .from('user_fcm_tokens')
-      .select('fcm_token, platform')
+      .select('fcm_token')
       .eq('user_id', userId);
 
     if (tokensError) {
@@ -78,8 +78,7 @@ export async function POST(request: NextRequest) {
     // Send notification to all tokens for the user
     for (const tokenData of tokens) {
       try {
-        console.log(`Sending to ${tokenData.platform} token:`, tokenData.fcm_token.substring(0, 20) + '...');
-        const message: any = {
+        const message = {
           token: tokenData.fcm_token,
           notification: {
             title,
@@ -89,20 +88,13 @@ export async function POST(request: NextRequest) {
             type: type || 'general',
             ...data,
           },
-        };
-
-        // Add platform-specific configurations
-        if (tokenData.platform === 'android') {
-          message.android = {
+          android: {
             notification: {
-              icon: 'ic_notification',
+              icon: 'ic_notification', // You can customize this
               color: '#000000',
-              channel_id: 'default',
             },
-          };
-        } else if (tokenData.platform === 'ios') {
-          // For iOS FCM tokens, we can use both notification and apns config
-          message.apns = {
+          },
+          apns: {
             payload: {
               aps: {
                 alert: { title, body },
@@ -110,8 +102,8 @@ export async function POST(request: NextRequest) {
                 badge: 1,
               },
             },
-          };
-        }
+          },
+        } as any;
 
         const response = await messaging.send(message);
         results.push({ token: tokenData.fcm_token, success: true, messageId: response });
