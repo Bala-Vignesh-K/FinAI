@@ -15,7 +15,9 @@ import { useRouter } from "next/navigation"
 import { DeleteAccountDialog } from "@/components/main/delete-account-dialog"
 import { ProfileGmailPopup } from "@/components/main/profile-gmail-popup"
 import { LogoutPopup } from "@/components/main/logout-popup"
+import { MobileOAuthHandler } from "@/components/main/mobile-oauth-handler"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
+import { isMobileApp } from "@/lib/platform-config"
 
 interface UserProfile {
   full_name: string | null
@@ -40,7 +42,23 @@ export default function ProfilePage() {
   const [editingMobileNumber, setEditingMobileNumber] = useState(false)
   const [tempFullName, setTempFullName] = useState("")
   const [tempMobileNumber, setTempMobileNumber] = useState("")
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle")
   const supabase = createClient()
+
+  // OAuth success/error handlers for mobile
+  const handleOAuthSuccess = (email: string) => {
+    console.log("OAuth successful for email:", email)
+    setGmailIntegrationComplete(true)
+    setShowGmailPopup(true)
+    setGmailPopupSuccessState(true)
+    setIsConnecting(false)
+  }
+
+  const handleOAuthError = (errorMessage: string) => {
+    console.error("OAuth error:", errorMessage)
+    setIsConnecting(false)
+    // You could add error state handling here if needed
+  }
 
   const router = useRouter()
 
@@ -171,6 +189,13 @@ export default function ProfilePage() {
   }
 
   const handleConnectGmail = async () => {
+    // Use proper platform detection like onboarding
+    if (isMobileApp()) {
+      // For mobile, the MobileOAuthHandler will handle this
+      return
+    }
+
+    // Web platform - get current user and redirect with userId
     try {
       setIsConnecting(true)
 
@@ -312,6 +337,50 @@ export default function ProfilePage() {
 
     fetchProfile()
   }, [supabase])
+
+  // Add deep link event listeners for mobile OAuth
+  useEffect(() => {
+    if (!isMobileApp()) return
+
+    const handleOAuthSuccessEvent = (event: CustomEvent) => {
+      setStatus("success")
+      // Extract email from the deep link URL
+      try {
+        const url = new URL(event.detail.url)
+        const email = url.searchParams.get("email")
+        if (email) {
+          handleOAuthSuccess(decodeURIComponent(email))
+        }
+      } catch (error) {
+        console.error("Failed to parse OAuth success URL:", error)
+        handleOAuthSuccess("user@example.com") // Fallback
+      }
+    }
+
+    const handleOAuthErrorEvent = (event: CustomEvent) => {
+      setStatus("error")
+      // Extract error from the deep link URL
+      try {
+        const url = new URL(event.detail.url)
+        const error = url.searchParams.get("error")
+        if (error) {
+          handleOAuthError(decodeURIComponent(error))
+        }
+      } catch (parseError) {
+        console.error("Failed to parse OAuth error URL:", parseError)
+        handleOAuthError("Unknown error occurred")
+      }
+    }
+
+    // Add event listeners for global OAuth events
+    window.addEventListener("oauth-success", handleOAuthSuccessEvent as EventListener)
+    window.addEventListener("oauth-error", handleOAuthErrorEvent as EventListener)
+
+    return () => {
+      window.removeEventListener("oauth-success", handleOAuthSuccessEvent as EventListener)
+      window.removeEventListener("oauth-error", handleOAuthErrorEvent as EventListener)
+    }
+  }, [])
 
   const getInitials = (name: string | null) => {
     if (!name) return "U"
@@ -607,6 +676,11 @@ export default function ProfilePage() {
       )}
 
       <LogoutPopup isOpen={showLogoutPopup} onClose={() => setShowLogoutPopup(false)} />
+
+      {/* Mobile OAuth Handler for mobile apps */}
+      {isMobileApp() && (
+        <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
+      )}
     </div>
   )
 }
