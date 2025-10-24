@@ -242,7 +242,15 @@ export default function GmailIntegrationPage() {
 
               {/* Use MobileOAuthHandler for mobile, regular button for web */}
               {isMobileApp() ? (
-                <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
+                <MobileOAuthHandler 
+                  onSuccess={handleOAuthSuccess} 
+                  onError={handleOAuthError}
+                  variant="button"
+                  className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  Connect Gmail
+                </MobileOAuthHandler>
               ) : (
                 <Button
                   onClick={handleConnectGmail}
