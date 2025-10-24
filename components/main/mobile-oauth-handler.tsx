@@ -12,9 +12,12 @@ import { AppLauncher } from "@capacitor/app-launcher"
 interface MobileOAuthHandlerProps {
   onSuccess?: (email: string) => void
   onError?: (error: string) => void
+  variant?: "button" | "card" // New prop to control UI variant
+  className?: string // Allow custom styling
+  children?: React.ReactNode // Allow custom button content
 }
 
-export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerProps) {
+export function MobileOAuthHandler({ onSuccess, onError, variant = "card", className = "", children }: MobileOAuthHandlerProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle")
   const [errorMessage, setErrorMessage] = useState("")
@@ -147,6 +150,32 @@ export function MobileOAuthHandler({ onSuccess, onError }: MobileOAuthHandlerPro
     return null
   }
 
+  // Simple button variant for profile page
+  if (variant === "button") {
+    return (
+      <Button
+        onClick={handleOAuth}
+        disabled={isLoading}
+        className={className}
+      >
+        {isLoading ? (
+          <>
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+            Connecting...
+          </>
+        ) : (
+          children || (
+            <>
+              <Mail className="h-4 w-4 mr-2" />
+              Connect Gmail
+            </>
+          )
+        )}
+      </Button>
+    )
+  }
+
+  // Card variant for onboarding page (default)
   return (
     <Card className="w-full max-w-md mx-auto">
       <CardHeader>

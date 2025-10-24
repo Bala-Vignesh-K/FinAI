@@ -572,6 +572,16 @@ export default function ProfilePage() {
                 <Badge variant="secondary" className="bg-green-100 text-green-800">
                   Connected
                 </Badge>
+              ) : isMobileApp() ? (
+                <MobileOAuthHandler 
+                  onSuccess={handleOAuthSuccess} 
+                  onError={handleOAuthError}
+                  variant="button"
+                  className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+                >
+                  <Mail className="h-4 w-4 mr-2" />
+                  Connect Gmail
+                </MobileOAuthHandler>
               ) : (
                 <Button
                   variant="outline"
@@ -597,16 +607,28 @@ export default function ProfilePage() {
                     <p className="text-sm text-muted-foreground">Add additional Gmail account for expense tracking</p>
                   </div>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleConnectGmail}
-                  disabled={isConnecting}
-                  className="bg-blue-600 hover:bg-blue-700 text-white border-blue-600"
-                >
-                  <span className="text-lg mr-2">+</span>
-                  {isConnecting ? "Connecting..." : "Connect"}
-                </Button>
+                {isMobileApp() ? (
+                  <MobileOAuthHandler 
+                    onSuccess={handleOAuthSuccess} 
+                    onError={handleOAuthError}
+                    variant="button"
+                    className="bg-blue-600 hover:bg-blue-700 text-white border-blue-600"
+                  >
+                    <span className="text-lg mr-2">+</span>
+                    Connect
+                  </MobileOAuthHandler>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleConnectGmail}
+                    disabled={isConnecting}
+                    className="bg-blue-600 hover:bg-blue-700 text-white border-blue-600"
+                  >
+                    <span className="text-lg mr-2">+</span>
+                    {isConnecting ? "Connecting..." : "Connect"}
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -676,11 +698,6 @@ export default function ProfilePage() {
       )}
 
       <LogoutPopup isOpen={showLogoutPopup} onClose={() => setShowLogoutPopup(false)} />
-
-      {/* Mobile OAuth Handler for mobile apps */}
-      {isMobileApp() && (
-        <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
-      )}
     </div>
   )
 }
