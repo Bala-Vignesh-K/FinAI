@@ -235,7 +235,33 @@ export function GmailIntegrationPopup({
               </div>
 
               {isMobileApp() ? (
-                <MobileOAuthHandler onSuccess={handleOAuthSuccess} onError={handleOAuthError} />
+                <div className="space-y-2">
+                  <MobileOAuthHandler 
+                    onSuccess={handleOAuthSuccess} 
+                    onError={handleOAuthError}
+                    variant="button"
+                    className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
+                  >
+                    <Mail className="mr-2 h-4 w-4" />
+                    Connect Gmail
+                  </MobileOAuthHandler>
+                  
+                  <Button
+                    onClick={handleDoNotShowAgain}
+                    variant="ghost"
+                    className="w-full text-muted-foreground hover:text-foreground"
+                    disabled={isHiding}
+                  >
+                    {isHiding ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving preference...
+                      </>
+                    ) : (
+                      "Do not show again"
+                    )}
+                  </Button>
+                </div>
               ) : (
                 <div className="space-y-2">
                   <Button
