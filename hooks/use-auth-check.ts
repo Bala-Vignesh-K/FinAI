@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
+import { isMobileApp } from '@/lib/platform-config';
 
 export function useAuthCheck() {
   const [isChecking, setIsChecking] = useState(true);
   const router = useRouter();
-  const isMobile = Capacitor.isNativePlatform();
+  const isMobile = isMobileApp();
 
   useEffect(() => {
     const checkAuth = async () => {
