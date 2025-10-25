@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { Mail, CheckCircle, Loader2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -242,8 +241,8 @@ export default function GmailIntegrationPage() {
 
               {/* Use MobileOAuthHandler for mobile, regular button for web */}
               {isMobileApp() ? (
-                <MobileOAuthHandler 
-                  onSuccess={handleOAuthSuccess} 
+                <MobileOAuthHandler
+                  onSuccess={handleOAuthSuccess}
                   onError={handleOAuthError}
                   variant="button"
                   className="w-full bg-money-green-500 hover:bg-money-green-600 text-white"
@@ -262,8 +261,6 @@ export default function GmailIntegrationPage() {
               )}
             </div>
           )}
-
-          <OnboardingStepper currentStep={3} totalSteps={4} />
 
           {isConnected && (
             <Button onClick={handleContinue} className="w-full bg-money-green-500 hover:bg-money-green-600 text-white">

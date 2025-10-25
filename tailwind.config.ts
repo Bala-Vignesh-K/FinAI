@@ -54,17 +54,17 @@ const config = {
           foreground: "hsl(var(--card-foreground))",
         },
         "money-green": {
-          "50": "#f0fdf4",
-          "100": "#dcfce7",
-          "200": "#bbf7d0",
-          "300": "#86efac",
-          "400": "#4ade80",
-          "500": "#036704", // Updated to your specified green
-          "600": "#025a03", // Darker shade
-          "700": "#024d03",
-          "800": "#023d02",
-          "900": "#012d02",
-          "950": "#011d01",
+          "50": "#f7f8f0", // Very light olive tint
+          "100": "#eef0e0", // Light olive tint
+          "200": "#dde2c1", // Lighter olive
+          "300": "#ccd4a2", // Light olive
+          "400": "#bbbda0", // Medium olive (your accent color)
+          "500": "#2d4900", // Dark olive green (your primary color)
+          "600": "#243a00", // Darker olive
+          "700": "#1b2b00", // Very dark olive
+          "800": "#121c00", // Almost black olive
+          "900": "#0a1000", // Nearly black olive
+          "950": "#050800", // Black olive
         },
       },
       borderRadius: {

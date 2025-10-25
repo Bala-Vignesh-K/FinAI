@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { Mail, User, ArrowLeft, Phone } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -318,8 +317,6 @@ export default function EmailOTPPage() {
             </Button>
           </div>
         )}
-
-        <OnboardingStepper currentStep={2} totalSteps={5} />
       </CardContent>
     </Card>
   )

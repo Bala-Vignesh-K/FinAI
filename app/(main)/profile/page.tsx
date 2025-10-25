@@ -425,12 +425,8 @@ export default function ProfilePage() {
         <div className="flex items-center space-x-4">
           <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard")} className="flex items-center">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
           </Button>
           <h1 className="text-3xl font-bold">Profile</h1>
-        </div>
-        <div className="space-x-2 flex items-center">
-          <ThemeToggle />
         </div>
       </div>
 
@@ -573,8 +569,8 @@ export default function ProfilePage() {
                   Connected
                 </Badge>
               ) : isMobileApp() ? (
-                <MobileOAuthHandler 
-                  onSuccess={handleOAuthSuccess} 
+                <MobileOAuthHandler
+                  onSuccess={handleOAuthSuccess}
                   onError={handleOAuthError}
                   variant="button"
                   className="bg-green-600 hover:bg-green-700 text-white border-green-600"
@@ -608,8 +604,8 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 {isMobileApp() ? (
-                  <MobileOAuthHandler 
-                    onSuccess={handleOAuthSuccess} 
+                  <MobileOAuthHandler
+                    onSuccess={handleOAuthSuccess}
                     onError={handleOAuthError}
                     variant="button"
                     className="bg-blue-600 hover:bg-blue-700 text-white border-blue-600"
@@ -643,13 +639,24 @@ export default function ProfilePage() {
           </CardTitle>
           <CardDescription>Customize your MoneyPal experience</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-sm font-medium">Roast Mode</p>
               <p className="text-sm text-muted-foreground">Enable sarcastic and humorous responses from MoneyPal</p>
             </div>
             <Switch checked={roastMode} onCheckedChange={handleRoastModeToggle} />
+          </div>
+
+          <Separator />
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Switch Theme</p>
+              <p className="text-sm text-muted-foreground">Choose between light and dark mode</p>
+            </div>
+            <div className="flex items-center space-x-2">
+              <ThemeToggle />
+            </div>
           </div>
         </CardContent>
       </Card>

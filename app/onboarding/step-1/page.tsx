@@ -2,7 +2,6 @@
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card"
-import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useEffect, useState } from "react"
@@ -84,10 +83,6 @@ export default function WelcomePage() {
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="pt-2 sm:pt-3">
-          <OnboardingStepper currentStep={1} totalSteps={5} />
         </div>
       </CardContent>
       <CardFooter className="pt-1 sm:pt-2 flex flex-col gap-4">

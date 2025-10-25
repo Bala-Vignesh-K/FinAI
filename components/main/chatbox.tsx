@@ -98,7 +98,7 @@ const parseMarkdown = (text: string) => {
       .replace(/\{([^}]+)\}/g, "$1")
       .replace(/\\/g, "")
       .trim()
-    return `<div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-blue-500 leading-relaxed"><strong class="text-blue-700 dark:text-blue-300">Formula:</strong> <span class="text-blue-800 dark:text-blue-200">${cleanFormula}</span></div>`
+    return `<div class="bg-[#2d4900]/5 dark:bg-blue-900/20 p-3 rounded-lg my-3 font-mono text-sm border-l-4 border-[#2d4900] dark:border-blue-500 leading-relaxed"><strong class="text-[#2d4900] dark:text-blue-300">Formula:</strong> <span class="text-[#2d4900] dark:text-blue-200">${cleanFormula}</span></div>`
   })
 
   // Handle inline LaTeX math with $$ ... $$
@@ -111,13 +111,13 @@ const parseMarkdown = (text: string) => {
       .replace(/\{([^}]+)\}/g, "$1")
       .replace(/\\/g, "")
       .trim()
-    return `<code class="bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-blue-800 dark:text-blue-200">${cleanFormula}</code>`
+    return `<code class="bg-[#2d4900]/10 dark:bg-blue-900/30 px-2 py-1 rounded text-sm font-mono text-[#2d4900] dark:text-blue-200">${cleanFormula}</code>`
   })
 
   // Handle LaTeX fractions
   processedText = processedText.replace(
     /\\frac\{([^}]+)\}\{([^}]+)\}/g,
-    '<span class="font-mono text-blue-600 dark:text-blue-400">($1 ÷ $2)</span>',
+    '<span class="font-mono text-[#2d4900] dark:text-blue-400">($1 ÷ $2)</span>',
   )
 
   processedText = processedText.replace(
@@ -166,19 +166,19 @@ const parseMarkdown = (text: string) => {
   // Handle markdown headers with proper hierarchy and spacing
   processedText = processedText.replace(
     /^#{4}\s+(.*$)/gm,
-    '<h4 class="text-sm font-semibold mt-4 mb-2 text-blue-600 dark:text-blue-400 border-b border-blue-200 dark:border-blue-800 pb-1 leading-relaxed">$1</h4>',
+    '<h4 class="text-sm font-semibold mt-4 mb-2 text-[#2d4900] dark:text-blue-400 border-b border-[#2d4900]/20 dark:border-blue-800 pb-1 leading-relaxed">$1</h4>',
   )
   processedText = processedText.replace(
     /^#{3}\s+(.*$)/gm,
-    '<h3 class="text-base font-bold mt-5 mb-3 text-green-600 dark:text-green-400 border-b border-green-200 dark:border-green-800 pb-1 leading-relaxed">$1</h3>',
+    '<h3 class="text-base font-bold mt-5 mb-3 text-[#2d4900] dark:text-green-400 border-b border-[#2d4900]/20 dark:border-green-800 pb-1 leading-relaxed">$1</h3>',
   )
   processedText = processedText.replace(
     /^#{2}\s+(.*$)/gm,
-    '<h2 class="text-lg font-bold mt-6 mb-3 text-purple-600 dark:text-purple-400 border-b border-purple-200 dark:border-purple-800 pb-1 leading-relaxed">$1</h2>',
+    '<h2 class="text-lg font-bold mt-6 mb-3 text-[#2d4900] dark:text-purple-400 border-b border-[#2d4900]/20 dark:border-purple-800 pb-1 leading-relaxed">$1</h2>',
   )
   processedText = processedText.replace(
     /^#{1}\s+(.*$)/gm,
-    '<h1 class="text-xl font-bold mt-6 mb-4 text-red-600 dark:text-red-400 border-b-2 border-red-200 dark:border-red-800 pb-2 leading-relaxed">$1</h1>',
+    '<h1 class="text-xl font-bold mt-6 mb-4 text-[#2d4900] dark:text-red-400 border-b-2 border-[#2d4900]/20 dark:border-red-800 pb-2 leading-relaxed">$1</h1>',
   )
 
   // Handle **bold** text
@@ -193,7 +193,7 @@ const parseMarkdown = (text: string) => {
   // Handle numbered lists with enhanced styling and spacing
   processedText = processedText.replace(
     /^(\d+)\.\s+(.*$)/gm,
-    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-blue-600 dark:text-blue-400 mr-3 min-w-[1.5rem] bg-blue-100 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
+    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-[#2d4900] dark:text-blue-400 mr-3 min-w-[1.5rem] bg-[#2d4900]/10 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
   )
 
   // Handle bullet points with enhanced styling and spacing
@@ -250,13 +250,13 @@ const parseMarkdown = (text: string) => {
   // IMPORTANT: Handle URLs BEFORE other formatting to prevent interference
   processedText = processedText.replace(
     /(https?:\/\/[^\s<>()]+)/g,
-    '<a href="$1" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline break-all" onclick="handleExternalLink(event, \'$1\')">$1</a>',
+    '<a href="$1" class="text-[#2d4900] dark:text-blue-400 hover:text-[#2d4900]/80 dark:hover:text-blue-300 underline break-all" onclick="handleExternalLink(event, \'$1\')">$1</a>',
   )
 
   // Handle email addresses
   processedText = processedText.replace(
     /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
-    '<a href="mailto:$&" class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">$&</a>',
+    '<a href="mailto:$&" class="text-[#2d4900] dark:text-blue-400 hover:text-[#2d4900]/80 dark:hover:text-blue-300 underline">$&</a>',
   )
 
   // Enhanced financial formatting
@@ -268,13 +268,13 @@ const parseMarkdown = (text: string) => {
   // Handle percentage formatting
   processedText = processedText.replace(
     /(\d+(?:\.\d+)?)%/g,
-    '<span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded">$1%</span>',
+    '<span class="font-semibold text-[#2d4900] dark:text-blue-400 bg-[#2d4900]/5 dark:bg-blue-900/20 px-2 py-1 rounded">$1%</span>',
   )
 
   // Handle years and dates - but avoid years inside HTML tags (like URLs)
   processedText = processedText.replace(
     /(?<!<[^>]*)\b(20\d{2})\b(?![^<]*>)/g,
-    '<span class="font-medium text-purple-600 dark:text-purple-400">$1</span>',
+    '<span class="font-medium text-[#2d4900] dark:text-purple-400">$1</span>',
   )
 
   // Handle large numbers (lakhs, crores)
@@ -302,7 +302,7 @@ const ParsedContent = ({ content }: { content: string }) => {
           <div
             key={i}
             dangerouslySetInnerHTML={{ __html: parts[i] }}
-            className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-red-600 [&_h1]:dark:text-red-400 [&_h2]:text-purple-600 [&_h2]:dark:text-purple-400 [&_h3]:text-green-600 [&_h3]:dark:text-green-400 [&_h4]:text-blue-600 [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
+            className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-[#2d4900] [&_h1]:dark:text-red-400 [&_h2]:text-[#2d4900] [&_h2]:dark:text-purple-400 [&_h3]:text-[#2d4900] [&_h3]:dark:text-green-400 [&_h4]:text-[#2d4900] [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
           />,
         )
       }

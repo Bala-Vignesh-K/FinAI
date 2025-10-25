@@ -96,7 +96,7 @@ export default function DashboardPage() {
   const [loadingAccounts, setLoadingAccounts] = useState(true)
   const [activeCardIndex, setActiveCardIndex] = useState(0)
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(true)
-  
+
   // Initialize push notifications for FCM token refresh
   const pushNotifications = usePushNotifications()
   const [totalDebit, setTotalDebit] = useState(0)
@@ -331,10 +331,10 @@ export default function DashboardPage() {
   // Monitor FCM token status
   useEffect(() => {
     if (pushNotifications.isSupported) {
-      console.log('FCM Token Status:', {
+      console.log("FCM Token Status:", {
         isRegistered: pushNotifications.isRegistered,
         token: pushNotifications.token ? `${pushNotifications.token.substring(0, 20)}...` : null,
-        error: pushNotifications.error
+        error: pushNotifications.error,
       })
     }
   }, [pushNotifications.isRegistered, pushNotifications.token, pushNotifications.error])
@@ -631,14 +631,14 @@ export default function DashboardPage() {
 
           // Note: Push notification permission is now handled by the PushNotificationsProvider
           setHasRequestedPermission(true)
-          
+
           // Trigger FCM token refresh after dashboard is fully loaded
           setTimeout(() => {
-            console.log('🔄 Dashboard loaded, triggering FCM token refresh...');
+            console.log("🔄 Dashboard loaded, triggering FCM token refresh...")
             if (pushNotifications.refreshToken) {
-              pushNotifications.refreshToken();
+              pushNotifications.refreshToken()
             }
-          }, 1000);
+          }, 1000)
         }
       } catch (error) {
         console.error("Error initializing user:", error)
@@ -701,8 +701,8 @@ export default function DashboardPage() {
       return (
         <div className="text-center py-8">
           <div className="flex justify-center mb-4">
-            <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-              <Clock className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+            <div className="p-3 bg-[#2d4900]/10 dark:bg-blue-900/30 rounded-full">
+              <Clock className="h-8 w-8 text-[#2d4900] dark:text-blue-400" />
             </div>
           </div>
           <h3 className="text-lg font-semibold mb-2">Processing Your Transactions</h3>
@@ -785,8 +785,8 @@ export default function DashboardPage() {
         <Card className="cred-card">
           <CardContent className="p-4">
             <div className="flex flex-col items-center justify-center text-center space-y-4">
-              <div className="p-3 bg-blue-500/20 rounded-full">
-                <Clock className="h-4 w-4 text-blue-400" />
+              <div className="p-3 bg-[#2d4900]/10 dark:bg-blue-500/20 rounded-full">
+                <Clock className="h-4 w-4 text-[#2d4900] dark:text-blue-400" />
               </div>
               <div>
                 <p className="font-semibold">Processing Your Account Details</p>
@@ -883,8 +883,8 @@ export default function DashboardPage() {
         <div className="notification-banner">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <div className="p-2 bg-blue-500/20 rounded-full">
-                <Bot className="h-4 w-4 text-blue-400" />
+              <div className="p-2 bg-[#2d4900]/10 dark:bg-blue-500/20 rounded-full">
+                <Bot className="h-4 w-4 text-[#2d4900] dark:text-blue-400" />
               </div>
               <div>
                 <p className="text-sm font-semibold">MoneyPal is here to help!</p>
@@ -893,7 +893,7 @@ export default function DashboardPage() {
             </div>
             <Button
               size="sm"
-              className="cred-button bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5"
+              className="cred-button bg-[#2d4900] hover:bg-[#2d4900]/90 dark:bg-blue-500 dark:hover:bg-blue-600 text-white px-3 py-1.5"
               onClick={() => router.push("/moneypal")}
             >
               Chat Now
@@ -1198,7 +1198,7 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center space-x-3">
                       <div className="circular-icon w-10 h-10">
-                        <Target className="text-purple-400" />
+                        <Target className="text-[#2d4900] dark:text-purple-400" />
                       </div>
                       <div>
                         {hasAnyGoals ? (
@@ -1273,8 +1273,8 @@ export default function DashboardPage() {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                      <CreditCard className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                    <div className="p-2 bg-[#2d4900]/10 dark:bg-purple-100 dark:dark:bg-purple-900/30 rounded-lg">
+                      <CreditCard className="h-5 w-5 text-[#2d4900] dark:text-purple-600 dark:dark:text-purple-400" />
                     </div>
                     <div>
                       <p className="font-semibold">
@@ -1289,7 +1289,7 @@ export default function DashboardPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300"
+                    className="text-[#2d4900] dark:text-purple-600 dark:dark:text-purple-400 hover:text-[#2d4900]/80 dark:hover:text-purple-700 dark:dark:hover:text-purple-300"
                     onClick={handleViewSubscriptions}
                   >
                     View All

@@ -155,10 +155,10 @@ export function ExpenseDetailDialog({ isOpen, onClose, expense, groupId, onEdit,
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 bg-purple-500/20 rounded-full flex items-center justify-center">
                           <span className="text-xs font-medium text-purple-500">
-                            {participant.user_name.charAt(0).toUpperCase()}
+                            {participant.user_name ? participant.user_name.charAt(0).toUpperCase() : "?"}
                           </span>
                         </div>
-                        <span className="text-xs font-medium">{participant.user_name}</span>
+                        <span className="text-xs font-medium">{participant.user_name || "Unknown User"}</span>
                         {participant.is_settled && (
                           <Badge variant="secondary" className="text-xs h-4 rounded-lg">
                             Settled

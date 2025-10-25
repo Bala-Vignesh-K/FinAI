@@ -37,10 +37,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Participant amounts don't match total amount" }, { status: 400 })
     }
 
-    // Get the existing expense to find original_expense_id
+    // Get the existing expense to find original_expense_id and group_id
     const { data: existingExpense, error: fetchError } = await supabase
       .from("split_expenses")
-      .select("original_expense_id")
+      .select("original_expense_id, group_id")
       .eq("id", expenseId)
       .single()
 
@@ -85,12 +85,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to update participants" }, { status: 500 })
     }
 
-    // Create new participant records
+    const participantUserIds = participants.map((p: any) => p.userId)
+    const { data: groupMembers, error: groupMembersError } = await supabase
+      .from("split_group_members")
+      .select("user_id, user_name")
+      .eq("group_id", existingExpense.group_id)
+      .in("user_id", participantUserIds)
+
+    if (groupMembersError) {
+      console.error("Error getting group members:", groupMembersError)
+      return NextResponse.json({ error: "Failed to get participant names" }, { status: 500 })
+    }
+
+    // Create a map of user_id to user_name for quick lookup
+    const userIdToNameMap =
+      groupMembers?.reduce((acc: any, member: any) => {
+        acc[member.user_id] = member.user_name
+        return acc
+      }, {}) || {}
+
+    // Create new participant records with names from group members
     const participantRecords = participants.map((participant: any) => ({
-      split_expense_id: existingExpense.original_expense_id, // Use existing original_expense_id
+      split_expense_id: existingExpense.original_expense_id,
       user_id: participant.userId,
-      user_name: participant.userName,
-      amount_owed: participant.amount, // Store the calculated amount, not percentage
+      user_name: userIdToNameMap[participant.userId] || "Unknown User", // Get user_name from split_group_members
+      amount_owed: participant.amount,
       is_settled: false,
     }))
 

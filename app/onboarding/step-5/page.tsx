@@ -2,7 +2,6 @@
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper"
 import { CheckCircle, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -45,7 +44,7 @@ export default function AllSetPage() {
     }
 
     // Mark onboarding as completed
-    localStorage.setItem('onboarding_completed', 'true')
+    localStorage.setItem("onboarding_completed", "true")
 
     router.push("/dashboard")
   }
@@ -82,8 +81,6 @@ export default function AllSetPage() {
             </p>
           </div>
         </div>
-
-        <OnboardingStepper currentStep={4} totalSteps={4} />
       </CardContent>
       <CardFooter>
         <Button

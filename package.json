@@ -14,7 +14,7 @@
     "@capacitor/browser": "latest",
     "@capacitor/core": "latest",
     "@capacitor/push-notifications": "latest",
-    "@capacitor/splash-screen": "^7.0.3",
+    "@capacitor/splash-screen": "latest",
     "@emotion/is-prop-valid": "latest",
     "@hookform/resolvers": "^3.9.1",
     "@radix-ui/react-accordion": "latest",

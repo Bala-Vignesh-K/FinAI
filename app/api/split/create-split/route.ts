@@ -79,32 +79,33 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Get user profiles for all participants to get their full names
+    // since group members have their names stored when they join the group
     const participantUserIds = participants.map((p: any) => p.user_id)
-    const { data: userProfiles, error: userProfilesError } = await supabase
-      .from("user_profiles")
-      .select("user_id, full_name")
+    const { data: groupMembers, error: groupMembersError } = await supabase
+      .from("split_group_members")
+      .select("user_id, user_name")
+      .eq("group_id", group_id)
       .in("user_id", participantUserIds)
 
-    if (userProfilesError) {
-      console.error("Error getting user profiles:", userProfilesError)
-      // Clean up the expense if user profiles fetch fails
+    if (groupMembersError) {
+      console.error("Error getting group members:", groupMembersError)
+      // Clean up the expense if group members fetch fails
       await supabase.from("split_expenses").delete().eq("id", splitExpense.id)
-      return NextResponse.json({ error: "Failed to get participant profiles" }, { status: 500 })
+      return NextResponse.json({ error: "Failed to get participant names" }, { status: 500 })
     }
 
-    // Create a map of user_id to full_name for quick lookup
+    // Create a map of user_id to user_name for quick lookup
     const userIdToNameMap =
-      userProfiles?.reduce((acc: any, profile: any) => {
-        acc[profile.user_id] = profile.full_name
+      groupMembers?.reduce((acc: any, member: any) => {
+        acc[member.user_id] = member.user_name
         return acc
       }, {}) || {}
 
-    // Create participant records with user_name populated
+    // Create participant records with user_name populated from group members
     const participantRecords = participants.map((participant: any) => ({
       split_expense_id: splitExpense.id,
       user_id: participant.user_id,
-      user_name: userIdToNameMap[participant.user_id] || "", // Get full_name from user_profiles
+      user_name: userIdToNameMap[participant.user_id] || "Unknown User", // Get user_name from split_group_members
       amount_owed: Number.parseFloat(participant.amount),
     }))
 

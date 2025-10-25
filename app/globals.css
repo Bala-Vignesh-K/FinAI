@@ -4,60 +4,49 @@
 
 @layer base {
   :root {
-    /* CRED-inspired premium light theme */
-    --background: 0 0% 98%; /* Very light gray background */
-    --foreground: 0 0% 5%; /* Almost black text */
+    --background: 60 33% 98%;
+    --foreground: 83 100% 14%;
     --safe-top: env(safe-area-inset-top);
     --safe-bottom: env(safe-area-inset-bottom);
-
-    --card: 0 0% 100%; /* Pure white cards */
-    --card-foreground: 0 0% 5%;
-
+    --card: 0 0% 100%;
+    --card-foreground: 83 100% 14%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 5%;
-
-    --primary: 120 100% 20%; /* Keep the green */
+    --primary: 83 100% 14%;
     --primary-foreground: 0 0% 98%;
-
-    --secondary: 0 0% 94%; /* Light gray */
+    --secondary: 0 0% 94%;
     --secondary-foreground: 0 0% 10%;
-
-    --muted: 0 0% 94%; /* Light gray backgrounds */
-    --muted-foreground: 0 0% 40%; /* Medium gray text */
-
+    --muted: 0 0% 94%;
+    --muted-foreground: 83 100% 14%;
     --accent: 0 0% 94%;
     --accent-foreground: 0 0% 10%;
-
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-
-    --border: 0 0% 88%; /* Subtle borders */
-    --input: 0 0% 96%; /* Light input backgrounds */
-    --ring: 120 100% 20%;
-
-    --radius: 1rem; /* More rounded for premium feel */
+    --border: 0 0% 88%;
+    --input: 0 0% 96%;
+    --ring: 83 100% 14%;
+    --radius: 1rem;
   }
 
   .dark {
-    /* CRED-inspired dark theme - very dark like the screenshots */
-    --background: 0 0% 2%; /* Almost black background */
-    --foreground: 0 0% 95%; /* Light text */
-    --card: 0 0% 4%; /* Very dark cards */
+    --background: 0 0% 2%;
+    --foreground: 0 0% 95%;
+    --card: 0 0% 4%;
     --card-foreground: 0 0% 95%;
     --popover: 0 0% 3%;
     --popover-foreground: 0 0% 95%;
-    --primary: 120 100% 25%; /* Slightly brighter green for dark mode */
+    --primary: 120 100% 25%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 8%; /* Dark secondary */
+    --secondary: 0 0% 8%;
     --secondary-foreground: 0 0% 95%;
-    --muted: 0 0% 6%; /* Very dark muted */
-    --muted-foreground: 0 0% 60%; /* Light gray text */
+    --muted: 0 0% 6%;
+    --muted-foreground: 0 0% 60%;
     --accent: 0 0% 8%;
     --accent-foreground: 0 0% 95%;
     --destructive: 0 62.8% 50%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 12%; /* Subtle dark borders */
-    --input: 0 0% 8%; /* Dark inputs */
+    --border: 0 0% 12%;
+    --input: 0 0% 8%;
     --ring: 120 100% 25%;
   }
 }
@@ -73,7 +62,6 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Safe area helpers */
   .safe-page {
     padding-top: var(--safe-top);
     padding-bottom: var(--safe-bottom);
@@ -85,22 +73,18 @@
     padding-bottom: var(--safe-bottom);
   }
 
-  /* Hide the built-in shadcn/Radix close button everywhere */
   [data-radix-dialog-content] [data-radix-dialog-close] {
     display: none !important;
   }
 
-  /* Fix for notification sheet close button overlapping with mobile status bar */
   [data-radix-dialog-content] button[data-radix-dialog-close] {
     top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
   }
 
-  /* Alternative selector for Sheet close button */
   .sheet-close-button {
     top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
   }
 
-  /* More specific targeting for Sheet close button to fix status bar overlap */
   [data-radix-sheet-content] button[data-radix-sheet-close] {
     top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
     position: absolute !important;
@@ -108,7 +92,6 @@
     z-index: 50 !important;
   }
 
-  /* Additional fallback selector for Sheet close button */
   .sheet-content button[aria-label="Close"] {
     top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
     position: absolute !important;
@@ -117,7 +100,6 @@
   }
 }
 
-/* CRED-inspired card styling for both themes */
 .cred-card {
   background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted)) 100%);
   border: 1px solid hsl(var(--border));
@@ -151,7 +133,6 @@
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
 }
 
-/* Financial card styling for both themes */
 .financial-card {
   border-radius: 1rem;
   padding: 1.5rem;
@@ -162,7 +143,6 @@
   transition: all 0.3s ease;
 }
 
-/* Enhanced glossy overlay effect with multiple light sources for premium look */
 .financial-card::before {
   content: "";
   position: absolute;
@@ -180,7 +160,6 @@
   z-index: 1;
 }
 
-/* Additional lighting effect for top edge highlight */
 .financial-card::after {
   content: "";
   position: absolute;
@@ -198,7 +177,6 @@
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4);
 }
 
-/* Enhanced financial card variants with better gradients and lighting */
 .financial-card-blue {
   background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #60a5fa 100%);
   box-shadow: 0 8px 32px rgba(30, 58, 138, 0.4);
@@ -219,32 +197,26 @@
   box-shadow: 0 8px 32px rgba(124, 58, 237, 0.4);
 }
 
-/* Light theme specific styling for financial cards */
 .light .financial-card-blue {
-  /* Made blue gradient darker and more saturated for better readability */
-  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 50%, #3b82f6 100%);
-  box-shadow: 0 8px 32px rgba(29, 78, 216, 0.3);
+  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
+  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
 }
 
 .light .financial-card-green {
-  /* Made green gradient darker and more saturated for better readability */
-  background: linear-gradient(135deg, #15803d 0%, #16a34a 50%, #22c55e 100%);
-  box-shadow: 0 8px 32px rgba(21, 128, 61, 0.3);
+  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
+  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
 }
 
 .light .financial-card-orange {
-  /* Made orange gradient darker and more saturated for better readability */
-  background: linear-gradient(135deg, #ea580c 0%, #f97316 50%, #fb923c 100%);
-  box-shadow: 0 8px 32px rgba(234, 88, 12, 0.3);
+  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
+  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
 }
 
 .light .financial-card-purple {
-  /* Made purple gradient darker and more saturated for better readability */
-  background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #a855f7 100%);
-  box-shadow: 0 8px 32px rgba(124, 58, 237, 0.3);
+  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
+  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
 }
 
-/* Added dark theme hover effects for colorful financial cards */
 .dark .financial-card-blue:hover {
   box-shadow: 0 16px 64px rgba(30, 58, 138, 0.5);
 }
@@ -261,7 +233,6 @@
   box-shadow: 0 16px 64px rgba(124, 58, 237, 0.5);
 }
 
-/* Glassmorphism effect for both themes */
 .glass-effect {
   backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -278,7 +249,6 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Enhanced scrollbar for both themes */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -298,36 +268,30 @@
   background: hsl(var(--muted-foreground) / 0.5);
 }
 
-/* Notification banner styling for both themes */
 .notification-banner {
   border-radius: 1rem;
   padding: 1rem;
   margin-bottom: 1rem;
   transition: all 0.3s ease;
-  /* Adding white light sweep animation container */
   position: relative;
   overflow: hidden;
-  /* Enhanced visibility with better contrast and borders for both themes */
   border: 1px solid hsl(var(--border));
   background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted)) 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* Light theme specific styling for better visibility */
 .light .notification-banner {
   background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
   border: 1px solid #cbd5e1;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-/* Dark theme specific styling for better visibility */
 .dark .notification-banner {
   background: linear-gradient(135deg, hsl(0 0% 6%) 0%, hsl(0 0% 8%) 100%);
   border: 1px solid hsl(0 0% 15%);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
-/* Creating white light sweep effect that flows across the banner surface */
 .notification-banner::before {
   content: "";
   position: absolute;
@@ -335,30 +299,25 @@
   left: -100%;
   width: 100%;
   height: 100%;
-  /* Updated gradient for better visibility in both themes and changed timing to 4s */
   background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.6) 50%, transparent 100%);
   animation: whiteLight 4s ease-in-out infinite;
   z-index: 1;
   pointer-events: none;
 }
 
-/* Added light theme specific sweep effect with dark color for contrast */
 .light .notification-banner::before {
   background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.15) 50%, transparent 100%);
 }
 
-/* Dark theme specific sweep effect with lighter color */
 .dark .notification-banner::before {
   background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.3) 50%, transparent 100%);
 }
 
-/* Ensuring banner content stays above the light effect */
 .notification-banner > * {
   position: relative;
   z-index: 2;
 }
 
-/* Keyframes for white light sweep animation moving left to right */
 @keyframes whiteLight {
   0% {
     left: -100%;
@@ -371,7 +330,6 @@
   }
 }
 
-/* Bottom navigation enhancement for both themes */
 .bottom-nav {
   backdrop-filter: blur(20px);
   border-top: 1px solid hsl(var(--border));
@@ -388,7 +346,6 @@
   border-top: 1px solid hsl(0 0% 12%);
 }
 
-/* Circular icon containers for both themes */
 .circular-icon {
   width: 4rem;
   height: 4rem;
@@ -403,8 +360,8 @@
 }
 
 .light .circular-icon {
-  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
-  box-shadow: 0 4px 16px rgba(22, 163, 74, 0.2);
+  background: linear-gradient(135deg, #2d4900 0%, #bbbda0 100%);
+  box-shadow: 0 4px 16px rgba(45, 73, 0, 0.2);
 }
 
 .dark .circular-icon {
@@ -418,14 +375,13 @@
 }
 
 .light .circular-icon:hover {
-  box-shadow: 0 6px 24px rgba(22, 163, 74, 0.25);
+  box-shadow: 0 6px 24px rgba(45, 73, 0, 0.25);
 }
 
 .dark .circular-icon:hover {
   box-shadow: 0 6px 24px rgba(34, 197, 94, 0.4);
 }
 
-/* Typography enhancements */
 .cred-heading {
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -438,14 +394,12 @@
   color: hsl(var(--muted-foreground));
 }
 
-/* Amount display styling */
 .amount-display {
   font-family: "SF Mono", "Monaco", "Inconsolata", "Roboto Mono", monospace;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 
-/* Button enhancements for both themes */
 .cred-button {
   border-radius: 0.75rem;
   font-weight: 600;
@@ -474,7 +428,6 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
-/* Progress bar styling for both themes */
 .cred-progress {
   background: hsl(var(--muted));
   border-radius: 9999px;
@@ -488,16 +441,14 @@
 }
 
 .light .cred-progress > div {
-  background: linear-gradient(90deg, #16a34a 0%, #22c55e 100%);
+  background: linear-gradient(90deg, #2d4900 0%, #bbbda0 100%);
 }
 
 .dark .cred-progress > div {
   background: linear-gradient(90deg, #22c55e 0%, #4ade80 100%);
 }
 
-/* Enhanced card interactions for light theme */
 .light {
-  /* Enhanced light mode styling */
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
 }
 
@@ -506,23 +457,19 @@
 }
 
 .light .financial-card-blue:hover {
-  /* Updated hover shadow to match new darker blue gradient */
-  box-shadow: 0 12px 48px rgba(29, 78, 216, 0.4);
+  box-shadow: 0 12px 48px rgba(187, 189, 160, 0.4);
 }
 
 .light .financial-card-green:hover {
-  /* Updated hover shadow to match new darker green gradient */
-  box-shadow: 0 12px 48px rgba(21, 128, 61, 0.4);
+  box-shadow: 0 12px 48px rgba(187, 189, 160, 0.4);
 }
 
 .light .financial-card-orange:hover {
-  /* Updated hover shadow to match new darker orange gradient */
-  box-shadow: 0 12px 48px rgba(234, 88, 12, 0.4);
+  box-shadow: 0 12px 48px rgba(187, 189, 160, 0.4);
 }
 
 .light .financial-card-purple:hover {
-  /* Updated hover shadow to match new darker purple gradient */
-  box-shadow: 0 12px 48px rgba(124, 58, 237, 0.4);
+  box-shadow: 0 12px 48px rgba(187, 189, 160, 0.4);
 }
 
 .light .cred-card {
@@ -536,47 +483,37 @@
   border-color: #cbd5e1;
 }
 
-/* Transaction card styling with subtle depth effects for both themes */
 .transaction-card {
   border-radius: 0.75rem;
   transition: all 0.3s ease;
   position: relative;
-  /* Reverted to original v332 subtle styling - removed enhanced backgrounds, borders, and shadows */
   background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted) / 0.3) 100%);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
-/* Light theme specific styling for transaction cards */
 .light .transaction-card {
-  /* Reverted to original v332 light theme - minimal background and subtle shadows */
   background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-/* Dark theme specific styling for transaction cards */
 .dark .transaction-card {
-  /* Reverted to original v332 dark theme - subtle gradients and minimal shadows */
   background: linear-gradient(135deg, hsl(0 0% 4%) 0%, hsl(0 0% 6%) 100%);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
-/* Hover effects for transaction cards */
 .transaction-card:hover {
   transform: translateY(-1px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .light .transaction-card:hover {
-  /* Reverted to original v332 light theme hover - gentle shadows */
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
 }
 
 .dark .transaction-card:hover {
-  /* Reverted to original v332 dark theme hover - subtle enhancement */
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
-/* Adding shimmer animation for the cycling spending metrics container */
 @keyframes shimmer {
   0% {
     transform: translateX(-100%) skewX(-12deg);
@@ -590,7 +527,6 @@
   animation: shimmer 2s ease-in-out infinite;
 }
 
-/* Adding premium metric card styles with glossy finish and compact sizing */
 .premium-metric-card {
   position: relative;
   background: linear-gradient(135deg, hsl(var(--card)) 0%, hsl(var(--muted) / 0.5) 100%);
@@ -600,26 +536,22 @@
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
-  /* Compact sizing - only as big as content */
   width: fit-content;
   min-width: 280px;
 }
 
-/* Light theme premium card styling */
 .light .premium-metric-card {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.8) 100%);
   border: 1px solid rgba(226, 232, 240, 0.6);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-/* Dark theme premium card styling */
 .dark .premium-metric-card {
   background: linear-gradient(135deg, rgba(6, 6, 6, 0.95) 0%, rgba(15, 15, 15, 0.8) 100%);
   border: 1px solid rgba(38, 38, 38, 0.6);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
 
-/* Hover effects for premium cards */
 .premium-metric-card:hover {
   transform: translateY(-2px) scale(1.02);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
@@ -633,7 +565,6 @@
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
 }
 
-/* Premium shimmer animation for metric cards */
 @keyframes premium-shimmer {
   0% {
     transform: translateX(-100%) skewX(-12deg);
@@ -652,7 +583,6 @@
   animation: premium-shimmer 3s ease-in-out infinite;
 }
 
-/* Glossy overlay effect for premium cards */
 .premium-metric-card::after {
   content: "";
   position: absolute;
@@ -665,54 +595,44 @@
   z-index: 1;
 }
 
-/* Light theme glossy overlay */
 .light .premium-metric-card::after {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0%, transparent 50%, rgba(255, 255, 255, 0.2) 100%);
 }
 
-/* Dark theme glossy overlay */
 .dark .premium-metric-card::after {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, transparent 50%, rgba(255, 255, 255, 0.03) 100%);
 }
 
-/* Flowing text container with edge-to-edge animation and slower speed */
 .flowing-text-container {
   display: flex;
-  animation: flowText 30s linear infinite; /* Reduced speed from 20s to 30s */
+  animation: flowText 30s linear infinite;
   width: max-content;
   align-items: center;
   height: 100%;
 }
 
-/* Individual text sets that repeat in the flow */
 .flowing-text-set {
   display: flex;
-  align-items: center;
-  gap: 0;
   white-space: nowrap;
   font-size: 0.875rem;
-  font-weight: 500;
-  min-width: 100vw;
-  padding: 0 1rem;
+  gap: 2rem;
 }
 
-/* Keyframes for continuous right-to-left text flowing animation */
 @keyframes flowText {
   0% {
     transform: translateX(0);
   }
   100% {
-    transform: translateX(-100%);
+    transform: translateX(-50%);
   }
 }
 
-/* Added sweep light effect for "Swipe left to edit" text */
 .swipe-text-sweep {
   position: relative;
   overflow: hidden;
 }
 
-.swipe-text-sweep::before {
+.swipe-text-sweep::after {
   content: "";
   position: absolute;
   top: 0;
@@ -720,23 +640,10 @@
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.4) 50%, transparent 100%);
-  animation: swipeSweep 3s ease-in-out infinite;
-  z-index: 1;
-  pointer-events: none;
+  animation: textSweep 3s ease-in-out infinite;
 }
 
-/* Light theme specific sweep effect with darker color for contrast */
-.light .swipe-text-sweep::before {
-  background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.2) 50%, transparent 100%);
-}
-
-/* Dark theme specific sweep effect with lighter color */
-.dark .swipe-text-sweep::before {
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.3) 50%, transparent 100%);
-}
-
-/* Keyframes for sweep animation moving left to right */
-@keyframes swipeSweep {
+@keyframes textSweep {
   0% {
     left: -100%;
   }
@@ -748,57 +655,27 @@
   }
 }
 
-/* Added new group-expense-card class specifically for group page expense cards with enhanced background distinction */
 .group-expense-card {
-  border-radius: 0.75rem;
   transition: all 0.3s ease;
-  position: relative;
-  /* Enhanced background with stronger gradients and subtle borders for better distinction */
-  background: hsl(var(--muted) / 0.8);
-  /* Made border more subtle by reducing opacity from 0.6 to 0.3 */
-  border: 1px solid hsl(var(--border) / 0.3);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  /* Added overflow: visible to prevent border cutting at corners */
-  overflow: visible;
 }
 
-/* Light theme specific styling for group expense cards */
-.light .group-expense-card {
-  /* Replaced gradient with solid darker color #f1f5f9 from original gradient */
-  background: #f1f5f9;
-  /* Made border more subtle by reducing opacity from 0.8 to 0.4 */
-  border: 1px solid rgba(226, 232, 240, 0.4);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-/* Dark theme specific styling for group expense cards */
-.dark .group-expense-card {
-  /* Replaced gradient with solid darker color hsl(0 0% 10%) from original gradient */
-  background: hsl(0 0% 10%);
-  /* Made border more subtle by reducing from 18% to 12% opacity */
-  border: 1px solid hsl(0 0% 12%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-}
-
-/* Hover effects for group expense cards with enhanced depth */
 .group-expense-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-.light .group-expense-card:hover {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.12);
-  /* Made hover border more subtle by reducing opacity from 1 to 0.6 */
-  border-color: rgba(203, 213, 225, 0.6);
+.dark .group-expense-card {
+  background: linear-gradient(135deg, hsl(0 0% 10%) 0%, hsl(0 0% 8%) 100%);
 }
 
 .dark .group-expense-card:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  /* Made hover border more subtle by reducing from 25% to 18% opacity */
-  border-color: hsl(0 0% 18%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
 }
 
-/* Added slow spin animation for the light ring effect */
+.animate-spin-slow {
+  animation: spin-slow 3s linear infinite;
+}
+
 @keyframes spin-slow {
   from {
     transform: rotate(0deg);
@@ -806,8 +683,4 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-.animate-spin-slow {
-  animation: spin-slow 4s linear infinite;
 }
