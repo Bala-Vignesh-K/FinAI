@@ -283,9 +283,12 @@ export default function EmailOTPPage() {
 
             {/* Added link for existing users */}
             <div className="text-center">
-              <p className="text-md text-muted-foreground">
+              <p className="text-md text-[#2d4900] dark:text-muted-foreground">
                 Already a user?{" "}
-                <Link href="/login" className="text-money-green-600 hover:text-money-green-700 font-medium">
+                <Link
+                  href="/login"
+                  className="text-[#2d4900] dark:text-money-green-600 hover:text-money-green-700 font-bold underline"
+                >
                   Login here
                 </Link>
               </p>

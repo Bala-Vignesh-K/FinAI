@@ -152,7 +152,7 @@ export function SubscriptionsPopup({
           </ScrollArea>
 
           <div className="pt-3 border-t border-gray-800">
-            <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsAddDialogOpen(true)}>
+            <Button className="w-full bg-[#2d4900] hover:bg-[#2d4900]/90" onClick={() => setIsAddDialogOpen(true)}>
               <PlusCircle className="mr-2 h-4 w-4" /> Add Subscription
             </Button>
           </div>

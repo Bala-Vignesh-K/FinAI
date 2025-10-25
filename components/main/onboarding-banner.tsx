@@ -104,7 +104,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
   const strokeDashoffset = circumference - (completionPercentage / 100) * circumference
 
   return (
-    <Card className="cred-card mb-4">
+    <Card className="cred-card mb-4 border-[#bbbda0]">
       <CardContent className="p-4">
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -117,7 +117,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
                     cy="18"
                     r="16"
                     fill="none"
-                    className="stroke-blue-500"
+                    className="stroke-[#bbbda0]"
                     strokeWidth="3"
                     strokeDasharray={strokeDasharray}
                     strokeDashoffset={strokeDashoffset}
@@ -125,7 +125,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
                   />
                 </svg>
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-xs font-bold text-blue-500">{completionPercentage}%</span>
+                  <span className="text-xs font-bold text-[#2d4900]">{completionPercentage}%</span>
                 </div>
               </div>
               <div>
@@ -147,7 +147,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
                 onClick={() => handleCardClick(card)}
               >
                 <div
-                  className="absolute inset-0 bg-green-100 dark:bg-green-800/40 transition-all duration-500"
+                  className="absolute inset-0 bg-[#e7e8da] dark:bg-green-800/40 transition-all duration-500"
                   style={{
                     width: `${completionPercentage}%`,
                     opacity: completionPercentage > 0 ? 1 : 0,
@@ -159,7 +159,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
                     className={`p-2.5 rounded-lg ${
                       completionPercentage === 100
                         ? "bg-green-100 dark:bg-green-800/30 text-green-600 dark:text-green-400"
-                        : "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
+                        : "bg-[#bbbda0] text-[#2d4900]"
                     }`}
                   >
                     {card.icon}

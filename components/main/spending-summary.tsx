@@ -102,28 +102,25 @@ export function SpendingSummary({ userId }: SpendingSummaryProps) {
 
   return (
     <>
-      <Card className="cred-card bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/30 dark:to-purple-950/30 border-blue-200 dark:border-blue-800">
+      <Card className="cred-card bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/30 dark:to-purple-950/30 border-[#bbbda0]">
         <CardContent className="p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <div className="p-2 bg-[#bbbda0] rounded-lg">
+                <TrendingUp className="h-4 w-4 text-[#2d4900]" />
               </div>
               <div>
                 <p className="text-sm font-medium">
                   You have spent{" "}
-                  <span className="font-bold text-blue-600 dark:text-blue-400">
-                    {formatCurrency(currentSpending.amount)}
-                  </span>{" "}
-                  on <span className="font-bold text-purple-600 dark:text-purple-400">{currentSpending.category}</span>{" "}
-                  this month.
+                  <span className="font-bold text-[#2d4900]">{formatCurrency(currentSpending.amount)}</span> on{" "}
+                  <span className="font-bold text-[#2d4900]">{currentSpending.category}</span> this month.
                 </p>
                 <p className="text-xs text-muted-foreground">Review your budgets here</p>
               </div>
             </div>
             <Button
               size="sm"
-              className="bg-blue-500 hover:bg-blue-600 text-white"
+              className="bg-[#2d4900] hover:bg-[#2d4900]/90 text-white"
               onClick={() => setIsBudgetPopupOpen(true)}
             >
               View Budgets

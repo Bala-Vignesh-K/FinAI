@@ -211,7 +211,7 @@ export default function LoginPage() {
                     placeholder="Enter your email address"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10"
+                    className="pl-10 border-[#bbbda0] dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400"
                   />
                 </div>
               </div>
@@ -224,11 +224,11 @@ export default function LoginPage() {
               </Button>
 
               <div className="text-center">
-                <p className="text-md text-muted-foreground">
+                <p className="text-md text-[#2d4900] dark:text-muted-foreground">
                   New to MoneyPal?{" "}
                   <Link
                     href="/onboarding/step-2"
-                    className="text-money-green-600 hover:text-money-green-700 font-medium"
+                    className="text-[#2d4900] dark:text-money-green-600 hover:text-money-green-700 font-bold underline"
                   >
                     Sign up here
                   </Link>

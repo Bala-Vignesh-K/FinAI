@@ -109,8 +109,8 @@ export function SwipeableSubscriptionItem({ subscription, onEdit, onDelete }: Sw
       >
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <CreditCard className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+            <div className="p-2 bg-[#bbbda0] rounded-lg">
+              <CreditCard className="h-4 w-4 text-[#2d4900]" />
             </div>
             <div>
               <h3 className="font-semibold">{subscription.merchant}</h3>

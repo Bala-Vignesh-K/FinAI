@@ -524,9 +524,7 @@ export default function GoalsPage() {
                   >
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center space-x-3">
-                        <div className="p-3 bg-white/10 dark:bg-white/10 rounded-xl text-[#2d4900] dark:text-white">
-                          {goal.icon}
-                        </div>
+                        <div className="p-3 bg-[#bbbda0] rounded-xl text-[#2d4900]">{goal.icon}</div>
                         <div>
                           <h3 className="text-[#2d4900] dark:text-white font-semibold">{goal.name}</h3>
                           <p className="text-[#2d4900]/70 dark:text-white/70 text-sm">

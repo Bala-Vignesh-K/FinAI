@@ -895,7 +895,7 @@ export default function DashboardPage() {
 
       {/* FinAI Banner */}
       <div className="px-2 sm:px-4 pt-1 sm:pt-2 pb-0">
-        <div className="notification-banner">
+        <div className="notification-banner border-[#bbbda0]">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
               <div className="p-2 bg-[#2d4900]/10 dark:bg-blue-500/20 rounded-full">
@@ -1108,7 +1108,7 @@ export default function DashboardPage() {
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Card className="cred-card">
+            <Card className="cred-card border-[#bbbda0]">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
@@ -1125,7 +1125,7 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="cred-card">
+            <Card className="cred-card border-[#bbbda0]">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
@@ -1165,9 +1165,7 @@ export default function DashboardPage() {
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                          <div className="p-2 bg-white/10 dark:bg-white/10 rounded-xl text-[#2d4900] dark:text-white">
-                            {icon}
-                          </div>
+                          <div className="p-2 bg-[#bbbda0] rounded-xl text-[#2d4900]">{icon}</div>
                           <div>
                             <h3 className="font-semibold text-[#2d4900] dark:text-white">{goal.name}</h3>
                             <p className="text-sm text-[#2d4900]/70 dark:text-white/70">
@@ -1193,7 +1191,7 @@ export default function DashboardPage() {
                           <Button
                             onClick={() => handleGoalAllocation(goal.id, goal.monthly_allocation)}
                             disabled={isUpdatingGoal}
-                            className="flex-1 bg-white/20 hover:bg-white/30 text-[#2d4900] dark:text-white border-white/20"
+                            className="flex-1 bg-[#fafafa] hover:bg-[#fafafa]/90 text-[#2d4900] border-white/20"
                           >
                             {isUpdatingGoal ? "Updating..." : "Yes"}
                           </Button>
@@ -1201,7 +1199,7 @@ export default function DashboardPage() {
                           <Button
                             onClick={() => setPartialAllocation({ goalId: goal.id, isOpen: true, amount: "" })}
                             disabled={isUpdatingGoal}
-                            className="flex-1 bg-white/10 hover:bg-white/20 text-[#2d4900] dark:text-white border-white/20"
+                            className="flex-1 bg-[#fafafa] hover:bg-[#fafafa]/90 text-[#2d4900] border-white/20"
                           >
                             Partially
                           </Button>
@@ -1288,12 +1286,12 @@ export default function DashboardPage() {
 
         {subscriptionStats && subscriptionStats.active_subscriptions > 0 && (
           <div className="space-y-3 pb-24">
-            <Card className="cred-card">
+            <Card className="cred-card border-[#bbbda0]">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-[#2d4900]/10 dark:bg-purple-100 dark:dark:bg-purple-900/30 rounded-lg">
-                      <CreditCard className="h-5 w-5 text-[#2d4900] dark:text-purple-600 dark:dark:text-purple-400" />
+                    <div className="p-2 bg-[#bbbda0] rounded-lg">
+                      <CreditCard className="h-5 w-5 text-[#2d4900]" />
                     </div>
                     <div>
                       <p className="font-semibold">
@@ -1308,7 +1306,7 @@ export default function DashboardPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-[#2d4900] dark:text-purple-600 dark:dark:text-purple-400 hover:text-[#2d4900]/80 dark:hover:text-purple-700 dark:dark:hover:text-purple-300"
+                    className="text-[#2d4900] hover:text-[#2d4900]/80"
                     onClick={handleViewSubscriptions}
                   >
                     View All
