@@ -262,6 +262,24 @@ export default function SplitPage() {
     loadGroups()
   }, [])
 
+  useEffect(() => {
+    const trackVisit = async () => {
+      const {
+        data: { user },
+        error: userError,
+      } = await getCurrentUser()
+      if (userError || !user) return
+
+      fetch("/api/log-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: user.id, page_visited: "split" }),
+      }).catch((err) => console.error("Failed to log visit:", err))
+    }
+    trackVisit()
+  }, [])
+  // </CHANGE>
+
   const handleGroupCreated = () => {
     setShowCreateGroup(false)
     loadGroups()

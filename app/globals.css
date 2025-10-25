@@ -198,23 +198,23 @@
 }
 
 .light .financial-card-blue {
-  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
-  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
+  background: linear-gradient(135deg, #e7e8da 0%, #e7e8da 50%, #e7e8da 100%);
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
 }
 
 .light .financial-card-green {
-  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
-  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
+  background: linear-gradient(135deg, #e7e8da 0%, #e7e8da 50%, #e7e8da 100%);
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
 }
 
 .light .financial-card-orange {
-  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
-  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
+  background: linear-gradient(135deg, #e7e8da 0%, #e7e8da 50%, #e7e8da 100%);
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
 }
 
 .light .financial-card-purple {
-  background: linear-gradient(135deg, #bbbda0 0%, #bbbda0 50%, #bbbda0 100%);
-  box-shadow: 0 8px 32px rgba(187, 189, 160, 0.3);
+  background: linear-gradient(135deg, #e7e8da 0%, #e7e8da 50%, #e7e8da 100%);
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
 }
 
 .dark .financial-card-blue:hover {
@@ -441,7 +441,7 @@
 }
 
 .light .cred-progress > div {
-  background: linear-gradient(90deg, #2d4900 0%, #bbbda0 100%);
+  background: linear-gradient(90deg, #2d4900 0%, #2d4900 100%);
 }
 
 .dark .cred-progress > div {

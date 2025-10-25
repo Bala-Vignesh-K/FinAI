@@ -678,6 +678,11 @@ export default function InsightsPage() {
 
       if (data.user) {
         setUserId(data.user.id)
+        fetch("/api/log-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: data.user.id, page_visited: "expenses" }),
+        }).catch((err) => console.error("Failed to log visit:", err))
         await fetchInsightsChatHistory(data.user.id)
       } else {
         setLoading(false)

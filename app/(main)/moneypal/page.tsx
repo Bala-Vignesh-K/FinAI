@@ -330,6 +330,11 @@ export default function FinAIPage() {
 
       if (data.user) {
         setUserId(data.user.id)
+        fetch("/api/log-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: data.user.id, page_visited: "moneypal" }),
+        }).catch((err) => console.error("Failed to log visit:", err))
         await Promise.all([
           fetchGeneralChatHistory(
             data.user.id,

@@ -305,6 +305,12 @@ export default function ProfilePage() {
         if (user) {
           setUserId(user.id)
 
+          fetch("/api/log-login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: user.id, page_visited: "profile" }),
+          }).catch((err) => console.error("Failed to log visit:", err))
+
           const { data: profileData } = await supabase
             .from("user_profiles")
             .select("full_name, mobile_number")

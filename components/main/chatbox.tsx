@@ -184,22 +184,22 @@ const parseMarkdown = (text: string) => {
   // Handle **bold** text
   processedText = processedText.replace(
     /\*\*(.*?)\*\*/g,
-    "<strong class='font-bold text-gray-900 dark:text-gray-100'>$1</strong>",
+    "<strong class='font-bold text-[#2d4900] dark:text-gray-100'>$1</strong>",
   )
 
   // Handle *italic* text
-  processedText = processedText.replace(/\*(.*?)\*/g, "<em class='italic text-gray-800 dark:text-gray-200'>$1</em>")
+  processedText = processedText.replace(/\*(.*?)\*/g, "<em class='italic text-[#2d4900] dark:text-gray-200'>$1</em>")
 
   // Handle numbered lists with enhanced styling and spacing
   processedText = processedText.replace(
     /^(\d+)\.\s+(.*$)/gm,
-    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-[#2d4900] dark:text-blue-400 mr-3 min-w-[1.5rem] bg-[#2d4900]/10 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
+    '<div class="ml-4 mb-3 flex items-start leading-relaxed"><span class="font-bold text-[#2d4900] dark:text-blue-400 mr-3 min-w-[1.5rem] bg-[#2d4900]/10 dark:bg-blue-900/30 rounded-full w-6 h-6 flex items-center justify-center text-xs">$1</span><span class="text-[#2d4900] dark:text-gray-200 flex-1 text-sm leading-relaxed">$2</span></div>',
   )
 
   // Handle bullet points with enhanced styling and spacing
   processedText = processedText.replace(
     /^[-•]\s+(.*$)/gm,
-    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-green-600 dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-gray-800 dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
+    '<div class="ml-4 mb-2 flex items-start leading-relaxed"><span class="text-[#2d4900] dark:text-green-400 mr-3 font-bold text-base leading-none">•</span><span class="text-[#2d4900] dark:text-gray-200 flex-1 text-sm leading-relaxed">$1</span></div>',
   )
 
   processedText = processedText.replace(/```(\w+)?\s*\n([\s\S]*?)```/g, (match, _lang, body) => {
@@ -262,7 +262,7 @@ const parseMarkdown = (text: string) => {
   // Enhanced financial formatting
   processedText = processedText.replace(
     /₹([\d,]+(?:\.\d+)?)/g,
-    '<span class="font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded">₹$1</span>',
+    '<span class="font-bold text-[#2d4900] dark:text-green-400 bg-[#2d4900]/10 dark:bg-green-900/20 px-2 py-1 rounded">₹$1</span>',
   )
 
   // Handle percentage formatting
@@ -302,7 +302,7 @@ const ParsedContent = ({ content }: { content: string }) => {
           <div
             key={i}
             dangerouslySetInnerHTML={{ __html: parts[i] }}
-            className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_h1]:text-[#2d4900] [&_h1]:dark:text-red-400 [&_h2]:text-[#2d4900] [&_h2]:dark:text-purple-400 [&_h3]:text-[#2d4900] [&_h3]:dark:text-green-400 [&_h4]:text-[#2d4900] [&_h4]:dark:text-blue-400 [&_strong]:text-gray-900 [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
+            className="prose prose-sm max-w-none text-[#2d4900] dark:text-gray-200 leading-relaxed [&_h1]:text-[#2d4900] [&_h1]:dark:text-red-400 [&_h2]:text-[#2d4900] [&_h2]:dark:text-purple-400 [&_h3]:text-[#2d4900] [&_h3]:dark:text-green-400 [&_h4]:text-[#2d4900] [&_h4]:dark:text-blue-400 [&_strong]:text-[#2d4900] [&_strong]:dark:text-gray-100 [&_code]:bg-gray-200 [&_code]:dark:bg-gray-700 [&_pre]:bg-gray-100 [&_pre]:dark:bg-gray-800"
           />,
         )
       }
@@ -318,7 +318,7 @@ const ParsedContent = ({ content }: { content: string }) => {
   }
 
   return (
-    <div className="prose prose-sm max-w-none text-gray-800 dark:text-gray-200 leading-relaxed [&_*]:break-words [&_a]:break-all [&_table]:table-fixed [&_table]:w-full [&_td]:align-top prose-p:my-2 prose-ul:my-2 prose-ol:my-2">
+    <div className="prose prose-sm max-w-none text-[#2d4900] dark:text-gray-200 leading-relaxed [&_*]:break-words [&_a]:break-all [&_table]:table-fixed [&_table]:w-full [&_td]:align-top prose-p:my-2 prose-ul:my-2 prose-ol:my-2">
       {elements}
     </div>
   )
@@ -471,7 +471,9 @@ export function Chatbox({
               <div
                 className={
                   `min-w-0 w-fit max-w-[88%] md:max-w-[70%] rounded-2xl px-4 py-3 shadow-sm text-left break-words [&_*]:break-words [&_a]:break-all [&_table]:table-fixed [&_table]:w-full [&_td]:align-top ` +
-                  (msg.sender === "user" ? "ml-auto bg-zinc-800 text-gray-100" : "mr-auto bg-muted/40 text-foreground")
+                  (msg.sender === "user"
+                    ? "ml-auto bg-zinc-800 text-gray-100"
+                    : "mr-auto bg-muted/40 text-[#2d4900] dark:text-gray-200")
                 }
               >
                 {msg.sender === "user" ? (

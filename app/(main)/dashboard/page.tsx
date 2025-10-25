@@ -629,6 +629,21 @@ export default function DashboardPage() {
           fetchGoalAllocations()
           checkGmailIntegration(user.id)
 
+          try {
+            await fetch("/api/log-login", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.JSON.stringify({
+                user_id: user.id,
+                page_visited: "dashboard",
+              }),
+            })
+          } catch (error) {
+            console.error("Error logging dashboard visit:", error)
+          }
+
           // Note: Push notification permission is now handled by the PushNotificationsProvider
           setHasRequestedPermission(true)
 
@@ -1150,22 +1165,26 @@ export default function DashboardPage() {
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                          <div className="p-2 bg-white/10 rounded-xl">{icon}</div>
+                          <div className="p-2 bg-white/10 dark:bg-white/10 rounded-xl text-[#2d4900] dark:text-white">
+                            {icon}
+                          </div>
                           <div>
-                            <h3 className="font-semibold text-white">{goal.name}</h3>
-                            <p className="text-sm text-white/70">
+                            <h3 className="font-semibold text-[#2d4900] dark:text-white">{goal.name}</h3>
+                            <p className="text-sm text-[#2d4900]/70 dark:text-white/70">
                               Monthly allocation: ₹{goal.monthly_allocation.toLocaleString("en-IN")}
                             </p>
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs text-white/60">Target</p>
-                          <p className="font-medium text-white">₹{goal.target_amount.toLocaleString("en-IN")}</p>
+                          <p className="text-xs text-[#2d4900]/60 dark:text-white/60">Target</p>
+                          <p className="font-medium text-[#2d4900] dark:text-white">
+                            ₹{goal.target_amount.toLocaleString("en-IN")}
+                          </p>
                         </div>
                       </div>
 
                       <div className="space-y-3">
-                        <p className="text-sm text-white/90">
+                        <p className="text-sm text-[#2d4900]/90 dark:text-white/90">
                           Have you allocated ₹{goal.monthly_allocation.toLocaleString("en-IN")} for this goal this
                           month?
                         </p>
@@ -1174,7 +1193,7 @@ export default function DashboardPage() {
                           <Button
                             onClick={() => handleGoalAllocation(goal.id, goal.monthly_allocation)}
                             disabled={isUpdatingGoal}
-                            className="flex-1 bg-white/20 hover:bg-white/30 text-white border-white/20"
+                            className="flex-1 bg-white/20 hover:bg-white/30 text-[#2d4900] dark:text-white border-white/20"
                           >
                             {isUpdatingGoal ? "Updating..." : "Yes"}
                           </Button>
@@ -1182,7 +1201,7 @@ export default function DashboardPage() {
                           <Button
                             onClick={() => setPartialAllocation({ goalId: goal.id, isOpen: true, amount: "" })}
                             disabled={isUpdatingGoal}
-                            className="flex-1 bg-white/10 hover:bg-white/20 text-white border-white/20"
+                            className="flex-1 bg-white/10 hover:bg-white/20 text-[#2d4900] dark:text-white border-white/20"
                           >
                             Partially
                           </Button>

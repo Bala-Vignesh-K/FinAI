@@ -51,7 +51,7 @@ function OTPInput({ value, onChange }: { value: string; onChange: (value: string
           value={value[index] || ""}
           onChange={(e) => handleInputChange(index, e.target.value)}
           onKeyDown={(e) => handleKeyDown(index, e)}
-          className="w-12 h-12 text-lg font-semibold text-center border-2 border-money-green-200 dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800 rounded-md focus:outline-none focus:ring-2 focus:ring-money-green-500"
+          className="w-12 h-12 text-lg font-semibold text-center border-2 border-[#bbbda0] dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400 bg-white dark:bg-gray-800 rounded-md focus:outline-none focus:ring-2 focus:ring-money-green-500"
         />
       ))}
     </div>
@@ -240,7 +240,7 @@ export default function EmailOTPPage() {
                   placeholder="Enter your full name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="pl-10"
+                  className="pl-10 border-[#bbbda0] dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400"
                 />
               </div>
             </div>
@@ -254,7 +254,7 @@ export default function EmailOTPPage() {
                   placeholder="Enter your email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10"
+                  className="pl-10 border-[#bbbda0] dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400"
                 />
               </div>
             </div>
@@ -269,7 +269,7 @@ export default function EmailOTPPage() {
                   placeholder="Enter your mobile number"
                   value={mobileNumber}
                   onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                  className="pl-16"
+                  className="pl-16 border-[#bbbda0] dark:border-money-green-800 focus:border-money-green-500 dark:focus:border-money-green-400"
                 />
               </div>
             </div>
