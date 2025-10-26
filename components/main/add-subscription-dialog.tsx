@@ -64,13 +64,13 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[425px] max-h-[85vh] overflow-y-auto">
+        <DialogHeader className="space-y-1">
           <DialogTitle>Add Subscription</DialogTitle>
           <DialogDescription>Add a new subscription to track</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
+        <div className="space-y-3 py-2">
+          <div className="space-y-1">
             <Label htmlFor="merchant">Merchant *</Label>
             <Input
               id="merchant"
@@ -79,7 +79,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               onChange={(e) => setFormData({ ...formData, merchant: e.target.value })}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="amount">Amount *</Label>
             <Input
               id="amount"
@@ -89,7 +89,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="cadence">Frequency</Label>
             <Select value={formData.cadence} onValueChange={(value) => setFormData({ ...formData, cadence: value })}>
               <SelectTrigger>
@@ -102,7 +102,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="last_use_date">Last Used Date</Label>
             <Input
               id="last_use_date"
@@ -111,7 +111,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               onChange={(e) => setFormData({ ...formData, last_use_date: e.target.value })}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="next_date">Next Payment Date</Label>
             <Input
               id="next_date"
@@ -120,7 +120,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               onChange={(e) => setFormData({ ...formData, next_date: e.target.value })}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="bank_name">Bank Name</Label>
             <Input
               id="bank_name"
@@ -129,7 +129,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <Label htmlFor="account_last4">Account Last 4 Digits</Label>
             <Input
               id="account_last4"
@@ -147,7 +147,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
           <Button
             onClick={handleSave}
             disabled={isSaving || !formData.merchant || !formData.amount}
-            className="bg-green-600 hover:bg-green-700"
+            className="bg-[#2d4900] hover:bg-[#2d4900]/90"
           >
             {isSaving ? "Adding..." : "Add Subscription"}
           </Button>
