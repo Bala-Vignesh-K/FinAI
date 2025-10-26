@@ -428,7 +428,7 @@ export default function GroupDetailPage() {
               <p className="text-xs text-muted-foreground font-normal swipe-text-sweep">Swipe left to edit</p>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 p-1">
+          <CardContent className="space-y-2 p-1">
             {groupData.expenses.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
                 <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />
