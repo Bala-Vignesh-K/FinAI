@@ -99,7 +99,13 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
               <Label htmlFor="name" className="text-sm">
                 Goal Name
               </Label>
-              <Input id="name" name="name" value={formData.name} onChange={handleInputChange} className="text-sm" />
+              <Input
+                id="name"
+                name="name"
+                value={formData.name}
+                onChange={handleInputChange}
+                className="text-sm border-[#bbbda0]"
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="description" className="text-sm">
@@ -110,7 +116,7 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
                 name="description"
                 value={formData.description}
                 onChange={handleInputChange}
-                className="text-sm min-h-[60px]"
+                className="text-sm min-h-[60px] border-[#bbbda0]"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -124,7 +130,7 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
                   type="number"
                   value={formData.current_amount}
                   onChange={handleInputChange}
-                  className="text-sm"
+                  className="text-sm border-[#bbbda0]"
                 />
               </div>
               <div className="grid gap-2">
@@ -137,7 +143,7 @@ export function EditGoalDialog({ goal, isOpen, onClose, onSave }: EditGoalDialog
                   type="number"
                   value={formData.target_amount}
                   onChange={handleInputChange}
-                  className="text-sm"
+                  className="text-sm border-[#bbbda0]"
                 />
               </div>
             </div>

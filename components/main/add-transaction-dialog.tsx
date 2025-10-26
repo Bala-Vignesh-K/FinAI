@@ -165,13 +165,14 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="e.g., Grocery shopping at Walmart"
+              className="border-[#bbbda0]"
             />
           </div>
 
           <div className="grid gap-2">
             <Label htmlFor="spend-category">Category</Label>
             <Select value={spendCategory} onValueChange={setSpendCategory}>
-              <SelectTrigger>
+              <SelectTrigger className="border-[#bbbda0]">
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
               <SelectContent>
@@ -200,6 +201,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
               step="0.01"
+              className="border-[#bbbda0]"
             />
           </div>
 
@@ -223,7 +225,10 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
               <PopoverTrigger asChild>
                 <Button
                   variant={"outline"}
-                  className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
+                  className={cn(
+                    "w-full justify-start text-left font-normal border-[#bbbda0]",
+                    !date && "text-muted-foreground",
+                  )}
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
                   {date ? date.toLocaleDateString() : <span>Pick a date</span>}
@@ -243,6 +248,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
               onChange={(e) => setAccountLast4(e.target.value)}
               placeholder="1234"
               maxLength={4}
+              className="border-[#bbbda0]"
             />
           </div>
         </div>

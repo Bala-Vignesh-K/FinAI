@@ -171,7 +171,7 @@ export function AllTransactionsPopup({
           <div className="flex flex-col gap-2 mb-3">
             <div className="flex gap-2">
               <Select value={accountFilter} onValueChange={setAccountFilter}>
-                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                <SelectTrigger className="bg-[#bbbda0] border-[#bbbda0] hover:bg-[#bbbda0]/90 transition-colors text-[#2d4900]">
                   <SelectValue placeholder="Filter by account..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -184,7 +184,7 @@ export function AllTransactionsPopup({
                 </SelectContent>
               </Select>
               <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                <SelectTrigger className="bg-[#bbbda0] border-[#bbbda0] hover:bg-[#bbbda0]/90 transition-colors text-[#2d4900]">
                   <SelectValue placeholder="Filter by type..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -196,7 +196,7 @@ export function AllTransactionsPopup({
             </div>
             <div className="flex justify-center">
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="bg-gray-800/50 border-gray-700 hover:bg-gray-800/70 transition-colors">
+                <SelectTrigger className="bg-[#bbbda0] border-[#bbbda0] hover:bg-[#bbbda0]/90 transition-colors text-[#2d4900]">
                   <SelectValue placeholder="Filter by category..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -244,7 +244,10 @@ export function AllTransactionsPopup({
           </ScrollArea>
 
           <div className="pt-3 border-t border-gray-800">
-            <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsAddDialogOpen(true)}>
+            <Button
+              className="w-full bg-[#2d4900] hover:bg-[#2d4900]/90 text-white"
+              onClick={() => setIsAddDialogOpen(true)}
+            >
               <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
             </Button>
           </div>

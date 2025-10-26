@@ -743,7 +743,7 @@ export function SplitExpenseDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Enter expense description"
-                  className="border-money-green-200 focus:border-money-green-500 h-10 text-base"
+                  className="border-[#bbbda0] focus:border-money-green-500 h-10 text-base"
                 />
               </div>
               <div>
@@ -756,7 +756,7 @@ export function SplitExpenseDialog({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="border-money-green-200 focus:border-money-green-500 h-10 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="border-[#bbbda0] focus:border-money-green-500 h-10 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   style={{ MozAppearance: "textfield" }}
                 />
               </div>
@@ -774,7 +774,7 @@ export function SplitExpenseDialog({
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full pl-8 border-money-green-200 focus:border-money-green-500 h-10 text-base appearance-none"
+                    className="w-full pl-8 border-[#bbbda0] focus:border-money-green-500 h-10 text-base appearance-none"
                   />
                 </div>
               </div>
@@ -783,7 +783,7 @@ export function SplitExpenseDialog({
                   Paid by
                 </Label>
                 <Select value={paidBy} onValueChange={setPaidBy}>
-                  <SelectTrigger className="w-full min-w-0 border-money-green-200 focus:border-money-green-500 h-10 text-base">
+                  <SelectTrigger className="w-full min-w-0 border-[#bbbda0] focus:border-money-green-500 h-10 text-base">
                     <SelectValue placeholder="Select who paid" />
                   </SelectTrigger>
                   <SelectContent>
@@ -859,7 +859,7 @@ export function SplitExpenseDialog({
                             onFocus={(e) => {
                               e.target.select()
                             }}
-                            className="w-20 text-right border-money-green-200 focus:border-money-green-500 h-8 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-20 text-right border-[#bbbda0] focus:border-money-green-500 h-8 text-base [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             style={{ MozAppearance: "textfield" }}
                             step="1"
                             disabled={splitMethod === "equal"}

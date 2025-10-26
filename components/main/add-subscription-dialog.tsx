@@ -77,6 +77,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               placeholder="Netflix, Spotify, etc."
               value={formData.merchant}
               onChange={(e) => setFormData({ ...formData, merchant: e.target.value })}
+              className="border-[#bbbda0]"
             />
           </div>
           <div className="space-y-1">
@@ -87,12 +88,13 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               placeholder="0"
               value={formData.amount}
               onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+              className="border-[#bbbda0]"
             />
           </div>
           <div className="space-y-1">
             <Label htmlFor="cadence">Frequency</Label>
             <Select value={formData.cadence} onValueChange={(value) => setFormData({ ...formData, cadence: value })}>
-              <SelectTrigger>
+              <SelectTrigger className="border-[#bbbda0]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -109,6 +111,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               type="date"
               value={formData.last_use_date}
               onChange={(e) => setFormData({ ...formData, last_use_date: e.target.value })}
+              className="border-[#bbbda0] max-w-full"
             />
           </div>
           <div className="space-y-1">
@@ -118,6 +121,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               type="date"
               value={formData.next_date}
               onChange={(e) => setFormData({ ...formData, next_date: e.target.value })}
+              className="border-[#bbbda0] max-w-full"
             />
           </div>
           <div className="space-y-1">
@@ -127,6 +131,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               placeholder="HDFC, ICICI, etc."
               value={formData.bank_name}
               onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
+              className="border-[#bbbda0]"
             />
           </div>
           <div className="space-y-1">
@@ -137,6 +142,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               maxLength={4}
               value={formData.account_last4}
               onChange={(e) => setFormData({ ...formData, account_last4: e.target.value })}
+              className="border-[#bbbda0]"
             />
           </div>
         </div>
