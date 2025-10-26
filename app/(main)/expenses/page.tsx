@@ -778,7 +778,7 @@ export default function InsightsPage() {
                         <span className="text-foreground font-semibold">
                           Total debit from bank accounts ₹{bankAccountSpent.toLocaleString("en-IN")}
                         </span>
-                        <span className="mx-4 text-muted-foreground">•</span>
+                        <span className="mx-6 text-muted-foreground">•</span>
 
                         <TrendingUpIcon className="h-4 w-4 text-green-500 inline-block mr-2" />
                         <span className="text-foreground font-semibold">
@@ -935,7 +935,7 @@ export default function InsightsPage() {
         )}
       </div>
 
-      <InsightsPalFloating isChatOpen={isChatOpen} onOpenChat={() => setIsChatOpen(true)} />
+      {/* <InsightsPalFloating isChatOpen={isChatOpen} onOpenChat={() => setIsChatOpen(true)} /> */}
 
       {/* Chat overlay - Made completely independent and floating */}
       {isChatOpen &&

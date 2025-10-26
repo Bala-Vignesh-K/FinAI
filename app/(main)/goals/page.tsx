@@ -596,7 +596,7 @@ export default function GoalsPage() {
       </div>
 
       {/* Floating button and chat overlay */}
-      <GoalsPalFloating isChatOpen={isChatOpen} onOpenChat={() => setIsChatOpen(true)} />
+      {/* <GoalsPalFloating isChatOpen={isChatOpen} onOpenChat={() => setIsChatOpen(true)} /> */}
 
       {/* Chat overlay */}
       {isChatOpen &&
