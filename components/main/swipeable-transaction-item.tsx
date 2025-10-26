@@ -151,7 +151,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
 
         {/* Main transaction card */}
         <motion.div
-          className="relative transaction-card hover:bg-accent transition-all duration-300 rounded-lg p-4 cursor-pointer"
+          className="relative bg-[#e7e8da] hover:bg-[#e7e8da]/80 transition-all duration-300 rounded-lg p-4 cursor-pointer"
           drag="x"
           dragConstraints={{ left: -100, right: 0 }}
           dragElastic={0.1}

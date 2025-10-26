@@ -837,7 +837,7 @@ export default function InsightsPage() {
                                 key={item.name}
                                 role="button"
                                 aria-label={`View ${item.name} transactions`}
-                                className={`text-center p-3 rounded-xl border border-border/50 bg-muted/20 hover:bg-muted/30 transition-colors transition-transform active:scale-[0.99] shadow-sm ${
+                                className={`text-center p-3 rounded-xl border-[#e7e8da] bg-[#e7e8da] hover:bg-[#e7e8da]/80 transition-colors transition-transform active:scale-[0.99] shadow-[0_2px_8px_rgba(231,232,218,0.4)] ${
                                   chartSelectedCategory === item.name ? "ring-1 ring-money-green-400/40" : ""
                                 }`}
                                 onClick={() => {
@@ -848,8 +848,8 @@ export default function InsightsPage() {
                                 <div className="flex items-center justify-center mb-2">
                                   <IconComponent className="w-5 h-5" style={{ color: item.color }} />
                                 </div>
-                                <p className="text-sm font-medium">{item.name}</p>
-                                <p className="text-xs text-muted-foreground amount-display">
+                                <p className="text-sm font-medium text-[#2d4900]">{item.name}</p>
+                                <p className="text-xs text-[#2d4900] amount-display">
                                   ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
                                 </p>
                               </div>
@@ -866,18 +866,9 @@ export default function InsightsPage() {
                 </Card>
 
                 <Card className="cred-card">
-                  <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="default"
-                        className="border-[#2d4900] text-[#2d4900] hover:bg-[#2d4900]/10 font-semibold bg-transparent"
-                        onClick={() => setIsAddTransactionDialogOpen(true)}
-                      >
-                        <PlusCircle className="mr-1 h-4 w-4" />
-                        Add Transaction
-                      </Button>
+                  <CardHeader className="flex flex-col gap-3">
+                    <div className="flex flex-row items-center justify-between">
+                      <CardTitle className="text-lg font-semibold cred-heading">Recent Activity</CardTitle>
                       <Button
                         variant="default"
                         size="default"
@@ -887,6 +878,15 @@ export default function InsightsPage() {
                         View all
                       </Button>
                     </div>
+                    <Button
+                      variant="outline"
+                      size="default"
+                      className="w-full border-[#2d4900] text-[#2d4900] hover:bg-[#2d4900]/10 font-semibold bg-transparent"
+                      onClick={() => setIsAddTransactionDialogOpen(true)}
+                    >
+                      <PlusCircle className="mr-2 h-4 w-4" />
+                      Add Transaction
+                    </Button>
                   </CardHeader>
                   <CardContent className="space-y-2 p-2">
                     {recentExpenses.length > 0 ? (
@@ -895,7 +895,7 @@ export default function InsightsPage() {
                         return (
                           <div
                             key={expense.id}
-                            className="flex items-center justify-between p-3 mx-1 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                            className="flex items-center justify-between p-3 mx-1 rounded-lg bg-[#e7e8da] hover:bg-[#e7e8da]/80 transition-colors"
                           >
                             <div className="flex items-center space-x-3">
                               <div className="p-2 bg-background rounded-lg shadow-sm flex items-center justify-center">
