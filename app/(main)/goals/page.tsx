@@ -526,8 +526,8 @@ export default function GoalsPage() {
                       <div className="flex items-center space-x-3">
                         <div className="p-3 bg-[#bbbda0] rounded-xl text-[#2d4900]">{goal.icon}</div>
                         <div>
-                          <h3 className="text-[#2d4900] dark:text-white font-semibold">{goal.name}</h3>
-                          <p className="text-[#2d4900]/70 dark:text-white/70 text-sm">
+                          <h3 className="text-[#2d4900] dark:text-white font-bold">{goal.name}</h3>
+                          <p className="text-[#2d4900]/70 dark:text-white/70 text-sm font-semibold">
                             ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
                             {goal.target_amount.toLocaleString("en-IN")}
                           </p>
@@ -535,15 +535,19 @@ export default function GoalsPage() {
                             {goal.recurring && goal.recurrence_interval === "monthly" ? (
                               <>
                                 <RotateCcw className="h-3 w-3 text-[#2d4900]/60 dark:text-white/60" />
-                                <span className="text-xs text-[#2d4900]/60 dark:text-white/60">Monthly recurring</span>
+                                <span className="text-xs text-[#2d4900]/60 dark:text-white/60 font-medium">
+                                  Monthly recurring
+                                </span>
                               </>
                             ) : (
-                              <span className="text-xs text-[#2d4900]/60 dark:text-white/60">One-time goal</span>
+                              <span className="text-xs text-[#2d4900]/60 dark:text-white/60 font-medium">
+                                One-time goal
+                              </span>
                             )}
                           </div>
                         </div>
                       </div>
-                      <Badge className="bg-white/20 text-[#2d4900] dark:text-white border-0">
+                      <Badge className="bg-white/20 text-[#2d4900] dark:text-white border-0 font-semibold">
                         {goal.progress.toFixed(0)}%
                       </Badge>
                     </div>
@@ -558,7 +562,7 @@ export default function GoalsPage() {
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <p className="text-[#2d4900]/70 dark:text-white/70 text-xs">
+                      <p className="text-[#2d4900]/70 dark:text-white/70 text-xs font-medium">
                         ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
                       </p>
                       <div className="flex items-center space-x-1 text-[#2d4900]/70 dark:text-white/70">

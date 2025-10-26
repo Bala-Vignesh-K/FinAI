@@ -69,14 +69,8 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
 
       setCards(updatedCards)
 
-      const requiredFields = ["cash_bank_total", "monthly_income_total", "fixed_commitments_total", "monthly_sip_total"]
-
-      const completedFieldsCount = requiredFields.filter((field) => {
-        const value = financialBaselines[field]
-        return value !== null && value !== undefined && value !== ""
-      }).length
-
-      const percentage = Math.round((completedFieldsCount / requiredFields.length) * 100)
+      const hasFinancialBaselines = Object.keys(financialBaselines).length > 0
+      const percentage = hasFinancialBaselines ? 100 : 0
       setCompletionPercentage(percentage)
 
       if (percentage === 100) {

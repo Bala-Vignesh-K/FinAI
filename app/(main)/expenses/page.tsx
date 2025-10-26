@@ -872,7 +872,7 @@ export default function InsightsPage() {
                       <Button
                         variant="outline"
                         size="default"
-                        className="border-money-green-500 text-money-green-500 hover:bg-money-green-500/10 font-semibold bg-transparent"
+                        className="border-[#2d4900] text-[#2d4900] hover:bg-[#2d4900]/10 font-semibold bg-transparent"
                         onClick={() => setIsAddTransactionDialogOpen(true)}
                       >
                         <PlusCircle className="mr-1 h-4 w-4" />
@@ -881,7 +881,7 @@ export default function InsightsPage() {
                       <Button
                         variant="default"
                         size="default"
-                        className="bg-money-green-500 hover:bg-money-green-600 text-white font-semibold"
+                        className="bg-[#2d4900] hover:bg-[#2d4900]/90 text-white font-semibold"
                         onClick={() => setIsPopupOpen(true)}
                       >
                         View all

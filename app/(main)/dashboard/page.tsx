@@ -81,8 +81,8 @@ interface GoalAllocation {
 
 interface PartialAllocationState {
   goalId: string | null
-  isOpen: boolean
-  amount: string
+  isOpen: false
+  amount: ""
 }
 
 export default function DashboardPage() {
@@ -895,7 +895,7 @@ export default function DashboardPage() {
 
       {/* FinAI Banner */}
       <div className="px-2 sm:px-4 pt-1 sm:pt-2 pb-0">
-        <div className="notification-banner border-[#bbbda0]">
+        <div className="notification-banner border-[#bbbda0] shadow-[0_2px_8px_rgba(187,189,160,0.3)]">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
               <div className="p-2 bg-[#2d4900]/10 dark:bg-blue-500/20 rounded-full">
@@ -955,11 +955,11 @@ export default function DashboardPage() {
               >
                 {bankAccounts.map((account, idx) => {
                   const cardStyles = [
-                    "from-slate-900 via-slate-800 to-slate-900",
-                    "from-blue-900 via-blue-800 to-blue-900",
-                    "from-purple-900 via-purple-800 to-purple-900",
-                    "from-emerald-900 via-emerald-800 to-emerald-900",
-                    "from-orange-900 via-orange-800 to-orange-900",
+                    "from-[#2d4900] via-[#2d4900] to-[#2d4900]",
+                    "from-[#2d4900] via-[#2d4900] to-[#2d4900]",
+                    "from-[#2d4900] via-[#2d4900] to-[#2d4900]",
+                    "from-[#2d4900] via-[#2d4900] to-[#2d4900]",
+                    "from-[#2d4900] via-[#2d4900] to-[#2d4900]",
                   ]
                   const cardStyle = cardStyles[idx % cardStyles.length]
                   const isActive = idx === activeCardIndex
@@ -1108,7 +1108,7 @@ export default function DashboardPage() {
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Card className="cred-card border-[#bbbda0]">
+            <Card className="cred-card border-[#bbbda0] shadow-[0_2px_8px_rgba(187,189,160,0.3)]">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
@@ -1125,7 +1125,7 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="cred-card border-[#bbbda0]">
+            <Card className="cred-card border-[#bbbda0] shadow-[0_2px_8px_rgba(187,189,160,0.3)]">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
@@ -1286,7 +1286,7 @@ export default function DashboardPage() {
 
         {subscriptionStats && subscriptionStats.active_subscriptions > 0 && (
           <div className="space-y-3 pb-24">
-            <Card className="cred-card border-[#bbbda0]">
+            <Card className="cred-card border-[#bbbda0] shadow-[0_2px_8px_rgba(187,189,160,0.3)]">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
