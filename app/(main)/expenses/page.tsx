@@ -724,7 +724,7 @@ export default function InsightsPage() {
                         onClick={handleRefreshTransactions}
                         disabled={isRefreshing}
                         size="sm"
-                        className="bg-orange-500 hover:bg-orange-600 text-white flex-1 sm:flex-none"
+                        className="bg-[#2d4900] hover:bg-[#2d4900]/90 text-white flex-1 sm:flex-none"
                       >
                         {isRefreshing ? (
                           <>

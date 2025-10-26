@@ -119,7 +119,7 @@ export function SwipeableExpenseCard({ expense, onEdit, onDelete, onClick }: Swi
       {/* Main card */}
       <Card
         ref={cardRef}
-        className="relative group-expense-card border-0 cursor-grab active:cursor-grabbing transition-transform duration-200 ease-out"
+        className="relative bg-[#bbbda0] border-0 cursor-grab active:cursor-grabbing transition-transform duration-200 ease-out"
         style={{
           transform: `translateX(${translateX}px)`,
           userSelect: "none",
@@ -135,8 +135,8 @@ export function SwipeableExpenseCard({ expense, onEdit, onDelete, onClick }: Swi
       >
         <div className="flex items-center justify-between p-3">
           <div className="flex items-center gap-3">
-            <div className="p-1.5 bg-purple-500/20 rounded-lg">
-              <Users className="h-4 w-4 text-purple-500" />
+            <div className="p-1.5 bg-money-green-100 dark:bg-money-green-900 rounded-lg">
+              <Users className="h-4 w-4 text-money-green-600 dark:text-money-green-400" />
             </div>
             <div>
               <p className="font-medium text-sm">{expense.description}</p>
