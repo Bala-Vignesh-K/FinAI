@@ -13,8 +13,8 @@ export default function AllSetPage() {
   const router = useRouter()
   const [isNavigating, setIsNavigating] = useState(false)
 
-  const handleGoToDashboard = async () => {
-    setIsNavigating(true) // Add this line at the very beginning
+  const handleGoToMoneyPal = async () => {
+    setIsNavigating(true)
 
     try {
       const supabase = createClient()
@@ -46,7 +46,10 @@ export default function AllSetPage() {
     // Mark onboarding as completed
     localStorage.setItem("onboarding_completed", "true")
 
-    router.push("/dashboard")
+    // Redirect to MoneyPal with automatic message
+    const autoMessage = "Set up my finances"
+    const autoId = `onboarding-${Date.now()}`
+    router.push(`/moneypal?autoSend=${encodeURIComponent(autoMessage)}&autoId=${autoId}`)
   }
 
   return (
@@ -84,11 +87,11 @@ export default function AllSetPage() {
       </CardContent>
       <CardFooter>
         <Button
-          onClick={handleGoToDashboard}
+          onClick={handleGoToMoneyPal}
           disabled={isNavigating}
           className="w-full bg-money-green-500 hover:bg-money-green-600 text-white disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isNavigating ? "Loading..." : "Go to Dashboard"}
+          {isNavigating ? "Loading..." : "Talk to MoneyPal"}
         </Button>
       </CardFooter>
     </Card>

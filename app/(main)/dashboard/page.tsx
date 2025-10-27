@@ -1165,7 +1165,9 @@ export default function DashboardPage() {
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                          <div className="p-2 bg-[#bbbda0] rounded-xl text-[#2d4900]">{icon}</div>
+                          <div className="p-2 bg-[#bbbda0] rounded-xl text-[#2d4900] [&_svg]:text-[#2d4900] [&_svg]:fill-[#2d4900]">
+                            {icon}
+                          </div>
                           <div>
                             <h3 className="font-semibold text-[#2d4900] dark:text-white">{goal.name}</h3>
                             <p className="text-sm text-[#2d4900]/70 dark:text-white/70">

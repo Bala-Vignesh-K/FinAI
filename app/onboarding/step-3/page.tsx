@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Mail, CheckCircle, Loader2 } from "lucide-react"
+import { Mail, CheckCircle, Loader2, Info, X } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { isMobileApp } from "@/lib/platform-config"
@@ -22,6 +22,8 @@ export default function GmailIntegrationPage() {
   const [showGotItPopup, setShowGotItPopup] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [currentFeatureIndex, setCurrentFeatureIndex] = useState(0)
+  const [showSafetyInfoPopup, setShowSafetyInfoPopup] = useState(false)
+  const [showSkipConfirmPopup, setShowSkipConfirmPopup] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -176,6 +178,32 @@ export default function GmailIntegrationPage() {
     setShowGotItPopup(false)
   }
 
+  const handleSkipGmail = () => {
+    setShowSkipConfirmPopup(true)
+  }
+
+  const handleConfirmSkip = async () => {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (user) {
+        // Mark onboarding as completed
+        localStorage.setItem("onboarding_completed", "true")
+        // Redirect to MoneyPal with automatic message
+        router.push("/moneypal?autoSend=Set%20up%20my%20finances")
+      }
+    } catch (error) {
+      console.error("Error during skip:", error)
+    }
+  }
+
+  const handleNoConnectGmail = () => {
+    setShowSkipConfirmPopup(false)
+    handleConnectGmail()
+  }
+
   if (loading || !isAuthenticated) {
     return (
       <Card className="w-full border-0 bg-transparent shadow-none">
@@ -239,7 +267,16 @@ export default function GmailIntegrationPage() {
                 </div>
               </div>
 
-              {/* Use MobileOAuthHandler for mobile, regular button for web */}
+              <div className="flex items-center justify-center gap-2 py-2">
+                <button
+                  onClick={() => setShowSafetyInfoPopup(true)}
+                  className="flex items-center gap-2 text-sm text-[#2d4900] dark:text-money-green-400 hover:underline"
+                >
+                  <Info className="h-4 w-4" />
+                  <span>Is it safe to connect Gmail with MoneyPal?</span>
+                </button>
+              </div>
+
               {isMobileApp() ? (
                 <MobileOAuthHandler
                   onSuccess={handleOAuthSuccess}
@@ -259,6 +296,14 @@ export default function GmailIntegrationPage() {
                   Connect Gmail
                 </Button>
               )}
+
+              <Button
+                onClick={handleSkipGmail}
+                variant="outline"
+                className="w-full border-[#bbbda0] text-[#2d4900] hover:bg-[#bbbda0]/10 bg-transparent"
+              >
+                Skip Gmail Connection
+              </Button>
             </div>
           )}
 
@@ -270,11 +315,9 @@ export default function GmailIntegrationPage() {
         </CardContent>
       </Card>
 
-      {/* Gmail Permission Guide Popup */}
       {showPopup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="relative w-full max-w-sm mx-auto max-h-[80vh] flex flex-col">
-            {/* Floating title */}
             <div className="flex-shrink-0 bg-gradient-to-b from-black/70 to-transparent p-4 rounded-t-2xl">
               <div className="flex items-center justify-center">
                 <h3 className="text-white text-base font-bold text-center">
@@ -301,6 +344,91 @@ export default function GmailIntegrationPage() {
                 </Button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showSafetyInfoPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="relative w-full max-w-md bg-background rounded-2xl shadow-2xl border border-[#bbbda0]">
+            <div className="p-6 space-y-4">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-[#bbbda0]/20 rounded-full">
+                    <Info className="h-5 w-5 text-[#2d4900]" />
+                  </div>
+                  <h3 className="text-lg font-bold text-[#2d4900] dark:text-money-green-400">Your Security Matters</h3>
+                </div>
+                <button
+                  onClick={() => setShowSafetyInfoPopup(false)}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-sm text-foreground">
+                <p>
+                  MoneyPal uses <span className="font-semibold">bank-level encryption</span> to protect your data. We
+                  only read your transaction emails to help you track expenses automatically.
+                </p>
+                <p>
+                  We <span className="font-semibold">never store</span> your Gmail password or access any personal
+                  emails. Your connection is secured through Google's official OAuth system.
+                </p>
+                <p>
+                  You can <span className="font-semibold">disconnect anytime</span> from your profile settings, and
+                  we'll immediately stop accessing your Gmail.
+                </p>
+              </div>
+
+              <Button
+                onClick={() => setShowSafetyInfoPopup(false)}
+                className="w-full bg-[#2d4900] hover:bg-[#2d4900]/90 text-white"
+              >
+                Got it, thanks!
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSkipConfirmPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="relative w-full max-w-md bg-background rounded-2xl shadow-2xl border border-[#bbbda0]">
+            <div className="p-6 space-y-4">
+              <div className="flex items-start justify-between">
+                <h3 className="text-lg font-bold text-[#2d4900] dark:text-money-green-400">Skip Gmail Connection?</h3>
+                <button
+                  onClick={() => setShowSkipConfirmPopup(false)}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-sm text-foreground">
+                <p>
+                  Without Gmail connection, you won't be able to{" "}
+                  <span className="font-semibold">automatically track your expenses</span> from bank alerts and
+                  transaction emails.
+                </p>
+                <p>You'll need to manually add all your transactions. Are you sure you want to skip this step?</p>
+              </div>
+
+              <div className="space-y-2">
+                <Button
+                  onClick={handleConfirmSkip}
+                  variant="outline"
+                  className="w-full border-[#bbbda0] text-[#2d4900] hover:bg-[#bbbda0]/10 bg-transparent"
+                >
+                  Confirm, Skip
+                </Button>
+                <Button onClick={handleNoConnectGmail} className="w-full bg-[#2d4900] hover:bg-[#2d4900]/90 text-white">
+                  No, Connect Gmail
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       )}
