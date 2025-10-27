@@ -153,7 +153,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px] overflow-visible">
         <DialogHeader>
           <DialogTitle>Add Transaction</DialogTitle>
         </DialogHeader>
@@ -221,35 +221,51 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
 
           <div className="grid gap-2">
             <Label>Date</Label>
-            <Popover modal={false}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant={"outline"}
-                  className={cn(
-                    "w-full justify-start text-left font-normal border-[#bbbda0]",
-                    !date && "text-muted-foreground",
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date ? date.toLocaleDateString() : <span>Pick a date</span>}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side="bottom"
-                align="start"
-                sideOffset={8}
-                collisionPadding={16}
-                className="z-[1000] w-auto p-0"
-              >
+
+            {/* Full calendar on touch devices; popover on desktop */}
+            {typeof window !== "undefined" && matchMedia("(pointer: coarse)").matches ? (
+              <div className="rounded-md border border-[#bbbda0] p-2">
                 <Calendar
                   mode="single"
                   selected={date}
-                  onSelect={(date) => date && setDate(date)}
-                  initialFocus
+                  onSelect={(d) => d && setDate(d)}
                   captionLayout="buttons"
+                  initialFocus
                 />
-              </PopoverContent>
-            </Popover>
+              </div>
+            ) : (
+              <Popover modal={false}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal border-[#bbbda0]",
+                      !date && "text-muted-foreground",
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {date ? date.toLocaleDateString() : <span>Pick a date</span>}
+                  </Button>
+                </PopoverTrigger>
+
+                <PopoverContent
+                  forceMount
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={16}
+                  className="z-[1000] w-auto p-0"
+                >
+                  <Calendar
+                    mode="single"
+                    selected={date}
+                    onSelect={(d) => d && setDate(d)}
+                    initialFocus
+                    captionLayout="buttons"
+                  />
+                </PopoverContent>
+              </Popover>
+            )}
           </div>
 
           <div className="grid gap-2">
