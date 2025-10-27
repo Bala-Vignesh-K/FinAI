@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -33,6 +33,7 @@ import {
   MoreHorizontal,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { format } from "date-fns"
 
 const VALID_CATEGORIES = [
   "Food & Dining",
@@ -118,6 +119,13 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
   const [date, setDate] = useState<Date>(new Date())
   const [accountLast4, setAccountLast4] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [isTouch, setIsTouch] = useState(false)
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setIsTouch(window.matchMedia("(pointer: coarse)").matches)
+    }
+  }, [])
 
   const handleSave = async () => {
     if (!category || !spendCategory || !amount || !userId) return
@@ -222,19 +230,18 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
           <div className="grid gap-2">
             <Label>Date</Label>
 
-            {/* Full calendar on touch devices; popover on desktop */}
-            {typeof window !== "undefined" && matchMedia("(pointer: coarse)").matches ? (
-              <div className="rounded-md border border-[#bbbda0] p-2">
-                <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={(d) => d && setDate(d)}
-                  captionLayout="buttons"
-                  initialFocus
-                />
-              </div>
+            {isTouch ? (
+              <Input
+                type="date"
+                className="border-[#bbbda0]"
+                value={format(date, "yyyy-MM-dd")}
+                onChange={(e) => {
+                  const v = e.target.value
+                  if (v) setDate(new Date(v + "T00:00:00"))
+                }}
+              />
             ) : (
-              <Popover modal={false}>
+              <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
@@ -247,9 +254,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
                     {date ? date.toLocaleDateString() : <span>Pick a date</span>}
                   </Button>
                 </PopoverTrigger>
-
                 <PopoverContent
-                  forceMount
                   side="bottom"
                   align="start"
                   sideOffset={8}
@@ -260,8 +265,8 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
                     mode="single"
                     selected={date}
                     onSelect={(d) => d && setDate(d)}
-                    initialFocus
                     captionLayout="buttons"
+                    initialFocus
                   />
                 </PopoverContent>
               </Popover>
