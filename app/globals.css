@@ -684,3 +684,31 @@
     transform: rotate(360deg);
   }
 }
+
+/* Added react-day-picker styles for proper mobile calendar rendering */
+.rdp {
+  margin: 0;
+}
+
+.rdp-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+}
+
+.rdp-head_cell,
+.rdp-day {
+  width: 2.25rem;
+  height: 2.25rem;
+  text-align: center;
+}
+
+.rdp-day_selected {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.rdp-day_outside {
+  opacity: 0.5;
+}

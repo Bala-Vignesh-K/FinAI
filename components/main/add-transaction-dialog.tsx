@@ -221,7 +221,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
 
           <div className="grid gap-2">
             <Label>Date</Label>
-            <Popover>
+            <Popover modal={false}>
               <PopoverTrigger asChild>
                 <Button
                   variant={"outline"}
@@ -234,8 +234,20 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
                   {date ? date.toLocaleDateString() : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="center">
-                <Calendar mode="single" selected={date} onSelect={(date) => date && setDate(date)} initialFocus />
+              <PopoverContent
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={16}
+                className="z-[1000] w-auto p-0"
+              >
+                <Calendar
+                  mode="single"
+                  selected={date}
+                  onSelect={(date) => date && setDate(date)}
+                  initialFocus
+                  captionLayout="buttons"
+                />
               </PopoverContent>
             </Popover>
           </div>
