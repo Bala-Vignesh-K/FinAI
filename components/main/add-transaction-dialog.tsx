@@ -233,7 +233,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
             {isTouch ? (
               <Input
                 type="date"
-                className="border-[#bbbda0]"
+                className="border-[#bbbda0] h-10"
                 value={format(date, "yyyy-MM-dd")}
                 onChange={(e) => {
                   const v = e.target.value
@@ -246,7 +246,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
                   <Button
                     variant="outline"
                     className={cn(
-                      "w-full justify-start text-left font-normal border-[#bbbda0]",
+                      "w-full justify-start text-left font-normal border-[#bbbda0] h-10",
                       !date && "text-muted-foreground",
                     )}
                   >

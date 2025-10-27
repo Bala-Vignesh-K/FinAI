@@ -111,7 +111,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               type="date"
               value={formData.last_use_date}
               onChange={(e) => setFormData({ ...formData, last_use_date: e.target.value })}
-              className="border-[#bbbda0] max-w-full"
+              className="border-[#bbbda0] max-w-full h-10"
             />
           </div>
           <div className="space-y-1">
@@ -121,7 +121,7 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
               type="date"
               value={formData.next_date}
               onChange={(e) => setFormData({ ...formData, next_date: e.target.value })}
-              className="border-[#bbbda0] max-w-full"
+              className="border-[#bbbda0] max-w-full h-10"
             />
           </div>
           <div className="space-y-1">
