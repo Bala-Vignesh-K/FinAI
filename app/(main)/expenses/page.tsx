@@ -837,7 +837,7 @@ export default function InsightsPage() {
                                 key={item.name}
                                 role="button"
                                 aria-label={`View ${item.name} transactions`}
-                                className={`text-center p-3 rounded-xl border-[#e7e8da] bg-[#e7e8da] hover:bg-[#e7e8da]/80 transition-colors transition-transform active:scale-[0.99] shadow-[0_2px_8px_rgba(231,232,218,0.4)] ${
+                                className={`text-center p-3 rounded-xl border-[#e7e8da] bg-[#e7e8da] dark:bg-[#0A0A0A] hover:bg-[#e7e8da]/80 dark:hover:bg-[#0A0A0A]/80 transition-colors transition-transform active:scale-[0.99] shadow-[0_2px_8px_rgba(231,232,218,0.4)] ${
                                   chartSelectedCategory === item.name ? "ring-1 ring-money-green-400/40" : ""
                                 }`}
                                 onClick={() => {
@@ -848,8 +848,8 @@ export default function InsightsPage() {
                                 <div className="flex items-center justify-center mb-2">
                                   <IconComponent className="w-5 h-5" style={{ color: item.color }} />
                                 </div>
-                                <p className="text-sm font-medium text-[#2d4900]">{item.name}</p>
-                                <p className="text-xs text-[#2d4900] amount-display">
+                                <p className="text-sm font-medium text-[#2d4900] dark:text-foreground">{item.name}</p>
+                                <p className="text-xs text-[#2d4900] dark:text-muted-foreground amount-display">
                                   ₹{item.value.toLocaleString("en-IN")} ({item.percentage}%)
                                 </p>
                               </div>
@@ -895,7 +895,7 @@ export default function InsightsPage() {
                         return (
                           <div
                             key={expense.id}
-                            className="flex items-center justify-between p-3 mx-1 rounded-lg bg-[#e7e8da] hover:bg-[#e7e8da]/80 transition-colors"
+                            className="flex items-center justify-between p-3 mx-1 rounded-lg bg-[#e7e8da] dark:bg-[#0A0A0A] hover:bg-[#e7e8da]/80 dark:hover:bg-[#0A0A0A]/80 transition-colors"
                           >
                             <div className="flex items-center space-x-3">
                               <div className="p-2 bg-background rounded-lg shadow-sm flex items-center justify-center">
