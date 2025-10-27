@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Mail, User, ArrowLeft, Phone } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { checkUserGmailIntegration, saveUserProfile } from "./actions"
+import { saveUserProfile } from "./actions"
 import Link from "next/link"
 import { ThemeToggle } from "@/components/theme-toggle-button"
 
@@ -181,16 +181,8 @@ export default function EmailOTPPage() {
         console.error("Failed to save profile:", profileResult.error)
       }
 
-      // Check if user has Gmail integration
-      const gmailCheck = await checkUserGmailIntegration()
-
-      if (gmailCheck.hasGmail) {
-        // Existing user with Gmail - go to dashboard
-        router.push("/dashboard")
-      } else {
-        // New user or existing user without Gmail - continue to Gmail integration
-        router.push("/onboarding/step-3")
-      }
+      // New users signing up should always go through the onboarding flow
+      router.push("/onboarding/step-3")
     } catch (error: any) {
       console.error("Unexpected error verifying OTP:", error)
       setError(`Verification error: ${error.message || "Failed to verify OTP"}`)
