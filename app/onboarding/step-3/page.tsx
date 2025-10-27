@@ -369,7 +369,7 @@ export default function GmailIntegrationPage() {
 
               <div className="space-y-3 text-sm text-foreground">
                 <p>
-                  MoneyPal uses <span className="font-semibold">bank-level encryption</span> to protect your data. We
+                  MoneyPal uses <span className="font-semibold">strong, industry-grade encryption</span> to protect your data. We
                   only read your transaction emails to help you track expenses automatically.
                 </p>
                 <p>
