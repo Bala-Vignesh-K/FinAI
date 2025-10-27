@@ -1162,29 +1162,30 @@ export default function DashboardPage() {
 
                 return (
                   <div key={goal.id} className={`financial-card ${card_type}`}>
+                    {/* Updated goal card background color to #e7e8da in dark theme */}
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                          <div className="p-2 bg-[#bbbda0] rounded-xl text-[#2d4900] [&_svg]:text-[#2d4900] [&_svg]:fill-[#2d4900]">
+                          <div className="p-2 bg-[#bbbda0] dark:bg-[#e7e8da] rounded-xl text-[#2d4900] [&_svg]:text-[#2d4900] [&_svg]:fill-[#2d4900]">
                             {icon}
                           </div>
                           <div>
-                            <h3 className="font-semibold text-[#2d4900] dark:text-white">{goal.name}</h3>
-                            <p className="text-sm text-[#2d4900]/70 dark:text-white/70">
+                            <h3 className="font-semibold text-[#2d4900] dark:text-[#2d4900]">{goal.name}</h3>
+                            <p className="text-sm text-[#2d4900]/70 dark:text-[#2d4900]/70">
                               Monthly allocation: ₹{goal.monthly_allocation.toLocaleString("en-IN")}
                             </p>
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs text-[#2d4900]/60 dark:text-white/60">Target</p>
-                          <p className="font-medium text-[#2d4900] dark:text-white">
+                          <p className="text-xs text-[#2d4900]/60 dark:text-[#2d4900]/60">Target</p>
+                          <p className="font-medium text-[#2d4900] dark:text-[#2d4900]">
                             ₹{goal.target_amount.toLocaleString("en-IN")}
                           </p>
                         </div>
                       </div>
 
                       <div className="space-y-3">
-                        <p className="text-sm text-[#2d4900]/90 dark:text-white/90">
+                        <p className="text-sm text-[#2d4900]/90 dark:text-[#2d4900]/90">
                           Have you allocated ₹{goal.monthly_allocation.toLocaleString("en-IN")} for this goal this
                           month?
                         </p>
@@ -1208,6 +1209,7 @@ export default function DashboardPage() {
                         </div>
                       </div>
                     </div>
+                    {/* </CHANGE> */}
                   </div>
                 )
               })

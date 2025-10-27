@@ -524,50 +524,50 @@ export default function GoalsPage() {
                   >
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center space-x-3">
-                        <div className="p-3 bg-[#bbbda0] rounded-xl text-[#2d4900] [&_svg]:text-[#2d4900] [&_svg]:fill-[#2d4900]">
+                        <div className="p-3 bg-[#bbbda0] dark:bg-[#e7e8da] rounded-xl text-[#2d4900] [&_svg]:text-[#2d4900] [&_svg]:fill-[#2d4900]">
                           {goal.icon}
                         </div>
                         <div>
-                          <h3 className="text-[#2d4900] dark:text-white font-bold">{goal.name}</h3>
-                          <p className="text-[#2d4900]/70 dark:text-white/70 text-sm font-semibold">
+                          <h3 className="text-[#2d4900] dark:text-[#2d4900] font-bold">{goal.name}</h3>
+                          <p className="text-[#2d4900]/70 dark:text-[#2d4900]/70 text-sm font-semibold">
                             ₹{goal.current_amount.toLocaleString("en-IN")} of ₹
                             {goal.target_amount.toLocaleString("en-IN")}
                           </p>
                           <div className="flex items-center space-x-1 mt-1">
                             {goal.recurring && goal.recurrence_interval === "monthly" ? (
                               <>
-                                <RotateCcw className="h-3 w-3 text-[#2d4900]/60 dark:text-white/60" />
-                                <span className="text-xs text-[#2d4900]/60 dark:text-white/60 font-medium">
+                                <RotateCcw className="h-3 w-3 text-[#2d4900]/60 dark:text-[#2d4900]/60" />
+                                <span className="text-xs text-[#2d4900]/60 dark:text-[#2d4900]/60 font-medium">
                                   Monthly recurring
                                 </span>
                               </>
                             ) : (
-                              <span className="text-xs text-[#2d4900]/60 dark:text-white/60 font-medium">
+                              <span className="text-xs text-[#2d4900]/60 dark:text-[#2d4900]/60 font-medium">
                                 One-time goal
                               </span>
                             )}
                           </div>
                         </div>
                       </div>
-                      <Badge className="bg-white/20 text-[#2d4900] dark:text-white border-0 font-semibold">
+                      <Badge className="bg-white/20 dark:bg-[#2d4900]/20 text-[#2d4900] dark:text-[#2d4900] border-0 font-semibold">
                         {goal.progress.toFixed(0)}%
                       </Badge>
                     </div>
 
                     <div className="mb-3">
-                      <div className="bg-[#bbbda0] dark:bg-white/20 rounded-full h-2 overflow-hidden">
+                      <div className="bg-[#bbbda0] dark:bg-[#bbbda0] rounded-full h-2 overflow-hidden">
                         <div
-                          className="bg-[#2d4900] dark:bg-white h-full transition-all duration-500 ease-out rounded-full"
+                          className="bg-[#2d4900] dark:bg-[#2d4900] h-full transition-all duration-500 ease-out rounded-full"
                           style={{ width: `${goal.progress}%` }}
                         />
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <p className="text-[#2d4900]/70 dark:text-white/70 text-xs font-medium">
+                      <p className="text-[#2d4900]/70 dark:text-[#2d4900]/70 text-xs font-medium">
                         ₹{(goal.target_amount - goal.current_amount).toLocaleString("en-IN")} remaining
                       </p>
-                      <div className="flex items-center space-x-1 text-[#2d4900]/70 dark:text-white/70">
+                      <div className="flex items-center space-x-1 text-[#2d4900]/70 dark:text-[#2d4900]/70">
                         <ArrowLeft className="h-3 w-3" />
                         <span className="text-xs swipe-text-sweep">swipe to edit</span>
                       </div>

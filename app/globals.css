@@ -217,20 +217,40 @@
   box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
 }
 
+.dark .financial-card-blue {
+  background: #e7e8da;
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
+}
+
+.dark .financial-card-green {
+  background: #e7e8da;
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
+}
+
+.dark .financial-card-orange {
+  background: #e7e8da;
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
+}
+
+.dark .financial-card-purple {
+  background: #e7e8da;
+  box-shadow: 0 8px 32px rgba(231, 232, 218, 0.3);
+}
+
 .dark .financial-card-blue:hover {
-  box-shadow: 0 16px 64px rgba(30, 58, 138, 0.5);
+  box-shadow: 0 16px 64px rgba(231, 232, 218, 0.4);
 }
 
 .dark .financial-card-green:hover {
-  box-shadow: 0 16px 64px rgba(22, 101, 52, 0.5);
+  box-shadow: 0 16px 64px rgba(231, 232, 218, 0.4);
 }
 
 .dark .financial-card-orange:hover {
-  box-shadow: 0 16px 64px rgba(234, 88, 12, 0.5);
+  box-shadow: 0 16px 64px rgba(231, 232, 218, 0.4);
 }
 
 .dark .financial-card-purple:hover {
-  box-shadow: 0 16px 64px rgba(124, 58, 237, 0.5);
+  box-shadow: 0 16px 64px rgba(231, 232, 218, 0.4);
 }
 
 .glass-effect {
