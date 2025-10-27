@@ -234,7 +234,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
                   {date ? date.toLocaleDateString() : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
+              <PopoverContent className="w-auto p-0" align="center">
                 <Calendar mode="single" selected={date} onSelect={(date) => date && setDate(date)} initialFocus />
               </PopoverContent>
             </Popover>
