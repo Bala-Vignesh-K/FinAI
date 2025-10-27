@@ -119,7 +119,7 @@ export function SwipeableExpenseCard({ expense, onEdit, onDelete, onClick }: Swi
       {/* Main card */}
       <Card
         ref={cardRef}
-        className="relative bg-[#e7e8da] dark:bg-[#0A0A0A] border-0 cursor-grab active:cursor-grabbing transition-transform duration-200 ease-out"
+        className="relative bg-[#e7e8da] dark:bg-[#0A0A0A] border-0 dark:border dark:border-border cursor-grab active:cursor-grabbing transition-transform duration-200 ease-out"
         style={{
           transform: `translateX(${translateX}px)`,
           userSelect: "none",
