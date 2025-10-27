@@ -51,10 +51,14 @@ export function useAuthCheck() {
           if (isOnAuthenticatedRoute) {
             // User is already on an authenticated page, don't redirect
             console.log("✅ User on authenticated page, staying put")
-          } else if (pathname === "/" || pathname === "/login" || pathname.startsWith("/onboarding")) {
-            // User is on landing/login/onboarding, redirect to dashboard
+          } else if (pathname === "/" || pathname === "/login") {
+            // User is on landing/login, redirect to dashboard
             console.log("✅ User authenticated, routing to dashboard")
             router.replace("/dashboard")
+          } else if (pathname.startsWith("/onboarding")) {
+            // They need to complete the onboarding flow
+            console.log("📱 User on onboarding, allowing flow to continue")
+            // Don't redirect, let them complete onboarding
           }
         } else if (!hasCompletedOnboarding) {
           // First time user - let them go through onboarding
