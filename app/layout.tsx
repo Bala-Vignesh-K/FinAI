@@ -36,14 +36,12 @@ export default function RootLayout({
       </head>
       <body className={`safe-page ${inter.className}`}>
         <Suspense fallback={null}>
-          <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange={false}>
+          <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange={false}>
             <GmailAuthProvider>
               <PushNotificationsProvider>
                 <DeepLinkInitializer />
                 <SessionBootstrap />
-                <AppInitializer>
-                  {children}
-                </AppInitializer>
+                <AppInitializer>{children}</AppInitializer>
                 <Toaster />
               </PushNotificationsProvider>
             </GmailAuthProvider>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DateField } from "@/components/date-field"
 
 interface AddSubscriptionDialogProps {
   isOpen: boolean
@@ -18,14 +19,14 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
   const getDefaultNextDate = () => {
     const date = new Date()
     date.setDate(date.getDate() + 30)
-    return date.toISOString().split("T")[0]
+    return date
   }
 
   const [formData, setFormData] = useState({
     merchant: "",
     amount: "",
     cadence: "monthly",
-    last_use_date: new Date().toISOString().split("T")[0],
+    last_use_date: new Date(),
     next_date: getDefaultNextDate(),
     bank_name: "",
     account_last4: "",
@@ -41,14 +42,15 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
       await onSave({
         ...formData,
         amount: Number.parseFloat(formData.amount),
+        last_use_date: formData.last_use_date.toISOString().split("T")[0],
+        next_date: formData.next_date.toISOString().split("T")[0],
         user_id: userId,
       })
-      // Reset form
       setFormData({
         merchant: "",
         amount: "",
         cadence: "monthly",
-        last_use_date: new Date().toISOString().split("T")[0],
+        last_use_date: new Date(),
         next_date: getDefaultNextDate(),
         bank_name: "",
         account_last4: "",
@@ -106,23 +108,14 @@ export function AddSubscriptionDialog({ isOpen, onClose, onSave, userId }: AddSu
           </div>
           <div className="space-y-1">
             <Label htmlFor="last_use_date">Last Used Date</Label>
-            <Input
-              id="last_use_date"
-              type="date"
+            <DateField
               value={formData.last_use_date}
-              onChange={(e) => setFormData({ ...formData, last_use_date: e.target.value })}
-              className="border-[#bbbda0] max-w-full h-10"
+              onChange={(date) => setFormData({ ...formData, last_use_date: date })}
             />
           </div>
           <div className="space-y-1">
             <Label htmlFor="next_date">Next Payment Date</Label>
-            <Input
-              id="next_date"
-              type="date"
-              value={formData.next_date}
-              onChange={(e) => setFormData({ ...formData, next_date: e.target.value })}
-              className="border-[#bbbda0] max-w-full h-10"
-            />
+            <DateField value={formData.next_date} onChange={(date) => setFormData({ ...formData, next_date: date })} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="bank_name">Bank Name</Label>

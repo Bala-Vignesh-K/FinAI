@@ -7,10 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Calendar } from "@/components/ui/calendar"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DateField } from "@/components/date-field"
 import {
-  CalendarIcon,
   Utensils,
   ShoppingCart,
   ShoppingBag,
@@ -32,8 +30,6 @@ import {
   Wallet,
   MoreHorizontal,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { format } from "date-fns"
 
 const VALID_CATEGORIES = [
   "Food & Dining",
@@ -229,48 +225,7 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
 
           <div className="grid gap-2">
             <Label>Date</Label>
-
-            {isTouch ? (
-              <Input
-                type="date"
-                className="border-[#bbbda0] h-10"
-                value={format(date, "yyyy-MM-dd")}
-                onChange={(e) => {
-                  const v = e.target.value
-                  if (v) setDate(new Date(v + "T00:00:00"))
-                }}
-              />
-            ) : (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal border-[#bbbda0] h-10",
-                      !date && "text-muted-foreground",
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {date ? date.toLocaleDateString() : <span>Pick a date</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  side="bottom"
-                  align="start"
-                  sideOffset={8}
-                  collisionPadding={16}
-                  className="z-[1000] w-auto p-0"
-                >
-                  <Calendar
-                    mode="single"
-                    selected={date}
-                    onSelect={(d) => d && setDate(d)}
-                    captionLayout="buttons"
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            )}
+            <DateField value={date} onChange={setDate} />
           </div>
 
           <div className="grid gap-2">
