@@ -898,9 +898,10 @@ export default function DashboardPage() {
         <div className="notification-banner border-[#bbbda0] shadow-[0_2px_8px_rgba(187,189,160,0.3)]">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <div className="p-2 bg-[#2d4900]/10 dark:bg-blue-500/20 rounded-full">
-                <Bot className="h-4 w-4 text-[#2d4900] dark:text-blue-400" />
+              <div className="p-2 bg-[#2d4900]/10 rounded-full">
+                <Bot className="h-4 w-4 text-[#2d4900]" />
               </div>
+              {/* </CHANGE> */}
               <div>
                 <p className="text-sm font-semibold">MoneyPal is here to help!</p>
                 <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">Click here to chat..</p>
@@ -908,11 +909,12 @@ export default function DashboardPage() {
             </div>
             <Button
               size="sm"
-              className="cred-button bg-[#2d4900] hover:bg-[#2d4900]/90 dark:bg-blue-500 dark:hover:bg-blue-600 text-white px-3 py-1.5"
+              className="cred-button bg-[#2d4900] hover:bg-[#2d4900]/90 text-white px-3 py-1.5"
               onClick={() => router.push("/moneypal")}
             >
               Chat Now
             </Button>
+            {/* </CHANGE> */}
           </div>
         </div>
       </div>
@@ -1219,7 +1221,8 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center space-x-3">
                       <div className="circular-icon w-10 h-10">
-                        <Target className="text-[#2d4900] dark:text-purple-400" />
+                        <Target className="text-[#2d4900]" />
+                        {/* </CHANGE> */}
                       </div>
                       <div>
                         {hasAnyGoals ? (
