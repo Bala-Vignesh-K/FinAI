@@ -9,7 +9,6 @@ import { Banknote, Target, ArrowDownCircle, Bot, Clock, Mail, TrendingUp, Trendi
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import OnboardingBanner from "@/components/main/onboarding-banner"
 import { FinancialHealthSection } from "@/components/main/financial-health-section"
-// </CHANGE>
 import { SpendingSummary } from "@/components/main/spending-summary"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
@@ -131,10 +130,21 @@ export default function DashboardPage() {
       investment_health: number
       insurance_coverage: number
       behavioural_finance: number
+      spending_patterns?: number
+      budget_management?: number
+      family_life_context?: number
     }
+    recommendations?: Array<{
+      title: string
+      category: string
+      priority: string
+      timeline: string
+      specific_steps: string[]
+      expected_impact: string
+      score_lift_numeric?: number
+    }>
   } | null>(null)
   const [showFinancialHealth, setShowFinancialHealth] = useState(false)
-  // </CHANGE>
 
   useEmailProcessingMonitor(userId)
   useNudgeMonitor(userId)
@@ -321,7 +331,6 @@ export default function DashboardPage() {
         setGmailIntegrationComplete(true)
         setShowGmailPopup(false)
       }
-      // </CHANGE>
     } catch (error) {
       console.error("Error checking Gmail integration:", error)
       setGmailIntegrationComplete(false)
@@ -353,6 +362,7 @@ export default function DashboardPage() {
         setFinancialHealth({
           overall_score: baselines.financial_health.overall_score,
           component_scores: baselines.financial_health.component_scores,
+          recommendations: baselines.recommendations || [],
         })
         setShowFinancialHealth(true)
       } else {
@@ -363,7 +373,6 @@ export default function DashboardPage() {
       setShowFinancialHealth(false)
     }
   }
-  // </CHANGE>
 
   // Auto-advance cards every 5 seconds
   useEffect(() => {
@@ -677,7 +686,6 @@ export default function DashboardPage() {
           fetchGoalAllocations()
           checkGmailIntegration(user.id)
           checkFinancialHealth(user.id)
-          // </CHANGE>
 
           try {
             await fetch("/api/log-login", {
@@ -951,7 +959,6 @@ export default function DashboardPage() {
               <div className="p-2 bg-[#2d4900]/10 rounded-full">
                 <Bot className="h-4 w-4 text-[#2d4900]" />
               </div>
-              {/* </CHANGE> */}
               <div>
                 <p className="text-sm font-semibold">MoneyPal is here to help!</p>
                 <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">Click here to chat..</p>
@@ -975,13 +982,13 @@ export default function DashboardPage() {
               <FinancialHealthSection
                 overallScore={financialHealth.overall_score}
                 componentScores={financialHealth.component_scores}
+                recommendations={financialHealth.recommendations}
               />
             ) : (
               <OnboardingBanner userId={userId} />
             )}
           </>
         )}
-        {/* </CHANGE> */}
 
         {/* Push Notifications Test - removed for production */}
 
@@ -1271,7 +1278,6 @@ export default function DashboardPage() {
                         </div>
                       </div>
                     </div>
-                    {/* </CHANGE> */}
                   </div>
                 )
               })
@@ -1283,7 +1289,6 @@ export default function DashboardPage() {
                       <div className="circular-icon w-10 h-10 bg-[#2d4900]/10">
                         <Target className="text-[#2d4900]" />
                       </div>
-                      {/* </CHANGE> */}
                       <div>
                         {hasAnyGoals ? (
                           <>
