@@ -273,13 +273,10 @@ export default function DashboardPage() {
         .select("scope, access_token, refresh_token")
         .eq("user_id", currentUserId)
         .eq("provider", "gmail")
-        .single()
 
-      if (error || !data) {
-        // No Gmail credentials found
-        console.log("[v0] Gmail integration incomplete: No credentials found")
+      if (error || !data || data.length === 0) {
         setGmailIntegrationComplete(false)
-        setShowGmailPopup(!hidePopup) // Only show popup if user hasn't hidden it
+        setShowGmailPopup(!hidePopup)
         return
       }
 
@@ -289,29 +286,28 @@ export default function DashboardPage() {
         "openid",
       ]
 
-      // Split the stored scope by spaces and check if all required scopes are present
-      const grantedScopes = data.scope ? data.scope.split(" ").filter((scope) => scope.trim() !== "") : []
-      const hasAllRequiredScopes = requiredScopes.every((requiredScope) => grantedScopes.includes(requiredScope))
+      // Check if ANY of the Gmail accounts has valid credentials
+      const hasValidGmail = data.some((credential) => {
+        const grantedScopes = credential.scope ? credential.scope.split(" ").filter((scope) => scope.trim() !== "") : []
+        const hasAllRequiredScopes = requiredScopes.every((requiredScope) => grantedScopes.includes(requiredScope))
+        const hasValidTokens =
+          credential.access_token &&
+          credential.access_token !== "" &&
+          credential.refresh_token &&
+          credential.refresh_token !== ""
+        return hasAllRequiredScopes && hasValidTokens
+      })
 
-      const hasValidTokens =
-        data.access_token && data.access_token !== "" && data.refresh_token && data.refresh_token !== ""
-
-      if (!hasAllRequiredScopes || !hasValidTokens) {
-        // Gmail integration is incomplete
-        console.log("[v0] Gmail integration incomplete: Missing scopes or invalid tokens")
-        console.log("[v0] Has all scopes:", hasAllRequiredScopes)
-        console.log("[v0] Has valid tokens:", hasValidTokens)
+      if (!hasValidGmail) {
         setGmailIntegrationComplete(false)
-        setShowGmailPopup(!hidePopup) // Only show popup if user hasn't hidden it
+        setShowGmailPopup(!hidePopup)
       } else {
-        // Gmail integration is complete
-        console.log("[v0] Gmail integration complete")
         setGmailIntegrationComplete(true)
-        setShowGmailPopup(false) // Never show popup if integration is complete
+        setShowGmailPopup(false)
       }
+      // </CHANGE>
     } catch (error) {
       console.error("Error checking Gmail integration:", error)
-      // On error, assume integration is incomplete
       setGmailIntegrationComplete(false)
       setShowGmailPopup(true)
     }
@@ -914,7 +910,6 @@ export default function DashboardPage() {
             >
               Chat Now
             </Button>
-            {/* </CHANGE> */}
           </div>
         </div>
       </div>
@@ -1220,10 +1215,10 @@ export default function DashboardPage() {
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center space-x-3">
-                      <div className="circular-icon w-10 h-10">
+                      <div className="circular-icon w-10 h-10 bg-[#2d4900]/10">
                         <Target className="text-[#2d4900]" />
-                        {/* </CHANGE> */}
                       </div>
+                      {/* </CHANGE> */}
                       <div>
                         {hasAnyGoals ? (
                           <>
