@@ -94,6 +94,7 @@ interface SwipeableTransactionItemProps {
 }
 
 export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: SwipeableTransactionItemProps) {
+  const [isOpen, setIsOpen] = useState(false)
   const [openDetail, setOpenDetail] = useState(false)
 
   const formatTransactionDate = (dateString: string) => {
@@ -120,6 +121,15 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
 
   const isCredit = transaction.direction?.toLowerCase() === "credit"
   const IconComponent = CATEGORY_ICONS[transaction.spend_category] || MoreHorizontal
+
+  const handleDragEnd = (event: any, info: any) => {
+    const threshold = -40 // Lower threshold for quicker response
+    if (info.offset.x < threshold) {
+      setIsOpen(true)
+    } else {
+      setIsOpen(false)
+    }
+  }
 
   return (
     <>
@@ -154,8 +164,10 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
           className="relative bg-[#e7e8da] dark:bg-[#0A0A0A] hover:bg-[#e7e8da]/80 dark:hover:bg-[#0A0A0A]/80 transition-all duration-300 rounded-lg p-4 cursor-pointer"
           drag="x"
           dragConstraints={{ left: -100, right: 0 }}
-          dragElastic={0.1}
-          whileDrag={{ scale: 0.98 }}
+          dragElastic={0}
+          animate={{ x: isOpen ? -100 : 0 }}
+          transition={{ type: "spring", stiffness: 500, damping: 35 }}
+          onDragEnd={handleDragEnd}
           onClick={() => setOpenDetail(true)}
         >
           <div className="flex items-center justify-between">

@@ -184,7 +184,7 @@ export default function LoginPage() {
               <Mail className="h-8 w-8 text-money-green-600" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-money-green-600 dark:text-money-green-400">
+          <h1 className="text-2xl font-bold text-money-green-600 dark:text-[#F2F2F2]">
             {otpSent ? "Verify Your Email" : "Welcome Back"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -230,7 +230,7 @@ export default function LoginPage() {
                   New to MoneyPal?{" "}
                   <Link
                     href="/onboarding/step-2"
-                    className="text-[#2d4900] dark:text-money-green-600 hover:text-money-green-700 font-bold underline"
+                    className="text-[#2d4900] dark:text-[#F2F2F2] hover:text-money-green-700 font-bold underline"
                   >
                     Sign up here
                   </Link>

@@ -72,7 +72,7 @@ export default function WelcomePage() {
                     {features[currentFeatureIndex].emoji}
                   </div>
 
-                  <h3 className="font-bold text-sm text-money-green-700 dark:text-money-green-300 transition-all duration-700 ease-in-out">
+                  <h3 className="font-bold text-sm text-money-green-700 dark:text-[#F2F2F2] transition-all duration-700 ease-in-out">
                     {features[currentFeatureIndex].title}
                   </h3>
 
@@ -91,7 +91,7 @@ export default function WelcomePage() {
         </Button>
         <Link
           href="/privacy-policy"
-          className="text-xs text-muted-foreground hover:text-money-green-600 dark:hover:text-money-green-400 underline text-center px-1"
+          className="text-xs text-muted-foreground hover:text-money-green-600 dark:hover:text-[#F2F2F2] underline text-center px-1"
         >
           Privacy Policy
         </Link>

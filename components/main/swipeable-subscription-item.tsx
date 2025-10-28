@@ -64,11 +64,11 @@ export function SwipeableSubscriptionItem({ subscription, onEdit, onDelete }: Sw
   }
 
   const handleDragEnd = (event: any, info: any) => {
-    const threshold = -50 // Snap threshold at 50px
+    const threshold = -40 // Lower threshold for quicker response
     if (info.offset.x < threshold) {
-      setIsOpen(true) // Snap to open position
+      setIsOpen(true)
     } else {
-      setIsOpen(false) // Snap to closed position
+      setIsOpen(false)
     }
   }
 
@@ -103,9 +103,8 @@ export function SwipeableSubscriptionItem({ subscription, onEdit, onDelete }: Sw
         dragConstraints={{ left: -100, right: 0 }}
         dragElastic={0}
         animate={{ x: isOpen ? -100 : 0 }}
-        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        transition={{ type: "spring", stiffness: 500, damping: 35 }}
         onDragEnd={handleDragEnd}
-        whileDrag={{ scale: 0.98 }}
       >
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center space-x-3">

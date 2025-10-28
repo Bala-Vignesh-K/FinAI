@@ -229,7 +229,7 @@ export default function GmailIntegrationPage() {
               <Mail className="h-8 w-8 text-money-green-600" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold text-money-green-600 dark:text-money-green-400">
+          <CardTitle className="text-2xl font-bold text-money-green-600 dark:text-[#F2F2F2]">
             {isConnected ? "Gmail Connected!" : "Connect Your Gmail"}
           </CardTitle>
           <CardDescription>
@@ -248,7 +248,7 @@ export default function GmailIntegrationPage() {
           {isConnected ? (
             <Alert className="border-green-200 bg-green-50 dark:bg-green-900/30">
               <CheckCircle className="h-4 w-4 text-green-600" />
-              <AlertDescription className="text-green-700 dark:text-green-300">
+              <AlertDescription className="text-[#bbbda0]">
                 Gmail successfully connected! You can now continue with the setup.
               </AlertDescription>
             </Alert>
@@ -259,7 +259,7 @@ export default function GmailIntegrationPage() {
                   <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pulse" />
                   <div className="flex items-center justify-center h-full px-2">
                     <div className="text-center">
-                      <p className="font-semibold text-money-green-700 dark:text-money-green-300 text-xs transition-all duration-500 ease-in-out">
+                      <p className="font-semibold text-money-green-700 dark:text-[#F2F2F2] text-xs transition-all duration-500 ease-in-out">
                         {features[currentFeatureIndex]}
                       </p>
                     </div>
@@ -270,7 +270,7 @@ export default function GmailIntegrationPage() {
               <div className="flex items-center justify-center gap-2 py-2">
                 <button
                   onClick={() => setShowSafetyInfoPopup(true)}
-                  className="flex items-center gap-2 text-sm text-[#2d4900] dark:text-money-green-400 hover:underline"
+                  className="flex items-center gap-2 text-sm text-[#2d4900] dark:text-[#F2F2F2] hover:underline"
                 >
                   <Info className="h-4 w-4" />
                   <span>Is it safe to connect Gmail with MoneyPal?</span>
@@ -357,7 +357,7 @@ export default function GmailIntegrationPage() {
                   <div className="p-2 bg-[#bbbda0]/20 rounded-full">
                     <Info className="h-5 w-5 text-[#2d4900]" />
                   </div>
-                  <h3 className="text-lg font-bold text-[#2d4900] dark:text-money-green-400">Your Security Matters</h3>
+                  <h3 className="text-lg font-bold text-[#2d4900] dark:text-[#F2F2F2]">Your Security Matters</h3>
                 </div>
                 <button
                   onClick={() => setShowSafetyInfoPopup(false)}
@@ -369,8 +369,8 @@ export default function GmailIntegrationPage() {
 
               <div className="space-y-3 text-sm text-foreground">
                 <p>
-                  MoneyPal uses <span className="font-semibold">strong, industry-grade encryption</span> to protect your data. We
-                  only read your transaction emails to help you track expenses automatically.
+                  MoneyPal uses <span className="font-semibold">strong, industry-grade encryption</span> to protect your
+                  data. We only read your transaction emails to help you track expenses automatically.
                 </p>
                 <p>
                   We <span className="font-semibold">never store</span> your Gmail password or access any personal
@@ -398,7 +398,7 @@ export default function GmailIntegrationPage() {
           <div className="relative w-full max-w-md bg-background rounded-2xl shadow-2xl border border-[#bbbda0]">
             <div className="p-6 space-y-4">
               <div className="flex items-start justify-between">
-                <h3 className="text-lg font-bold text-[#2d4900] dark:text-money-green-400">Skip Gmail Connection?</h3>
+                <h3 className="text-lg font-bold text-[#2d4900] dark:text-[#F2F2F2]">Skip Gmail Connection?</h3>
                 <button
                   onClick={() => setShowSkipConfirmPopup(false)}
                   className="text-muted-foreground hover:text-foreground transition-colors"

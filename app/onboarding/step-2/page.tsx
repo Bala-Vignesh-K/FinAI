@@ -206,7 +206,7 @@ export default function EmailOTPPage() {
             <Mail className="h-8 w-8 text-money-green-600" />
           </div>
         </div>
-        <CardTitle className="text-2xl font-bold text-money-green-600 dark:text-money-green-400">
+        <CardTitle className="text-2xl font-bold text-money-green-600 dark:text-[#F2F2F2]">
           {otpSent ? "Verify Your Email" : "Enter Your Details"}
         </CardTitle>
         <CardDescription>
@@ -285,7 +285,7 @@ export default function EmailOTPPage() {
                 Already a user?{" "}
                 <Link
                   href="/login"
-                  className="text-[#2d4900] dark:text-money-green-600 hover:text-money-green-700 font-bold underline"
+                  className="text-[#2d4900] dark:text-[#F2F2F2] hover:text-money-green-700 font-bold underline"
                 >
                   Login here
                 </Link>

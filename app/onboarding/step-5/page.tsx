@@ -63,7 +63,7 @@ export default function AllSetPage() {
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
-        <CardTitle className="text-center text-2xl font-bold text-money-green-600 dark:text-money-green-400">
+        <CardTitle className="text-center text-2xl font-bold text-money-green-600 dark:text-[#F2F2F2]">
           You're All Set!
         </CardTitle>
         <CardDescription className="text-center">Your MoneyPal account is ready to use</CardDescription>
