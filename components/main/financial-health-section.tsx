@@ -1,9 +1,11 @@
 "use client"
 
 import type React from "react"
+import { useState } from "react"
 
 import { Card, CardContent } from "@/components/ui/card"
-import { Activity, Shield, TrendingUp, Wallet, Heart, Brain } from "lucide-react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Activity, Shield, TrendingUp, Wallet, Heart, Brain, Info } from "lucide-react"
 
 interface ComponentScore {
   name: string
@@ -25,6 +27,23 @@ interface FinancialHealthSectionProps {
 }
 
 export function FinancialHealthSection({ overallScore, componentScores }: FinancialHealthSectionProps) {
+  const [openPopover, setOpenPopover] = useState<number | null>(null)
+
+  const componentDescriptions = {
+    "Tax planning":
+      "Are you maximizing your tax savings (like using Section 80C/80D) and filing returns correctly? Smart tax planning keeps more of your hard-earned money with you.",
+    "Emergency fund":
+      "How long can your savings cover your necessary expenses if your income stops? This measures the strength of your financial safety net, including if funds are accessible in an emergency.",
+    "Debt management":
+      "How well are you managing your loans, EMIs, and credit cards? This covers your debt-to-income ratio, borrowing habits, and payment discipline—lower debt and timely payments mean higher financial health.",
+    "Investment health":
+      "Are you investing regularly, across different assets, and in line with your risk appetite? This score looks at how consistently you invest, diversify, and grow your money.",
+    "Insurance coverage":
+      "Are you and your family protected from life's unexpected events? This checks if you have the right health and life insurance to safeguard your loved ones' financial future.",
+    "Behavioural health":
+      "How proactive and disciplined are you in planning, budgeting, and making financial decisions? This area rewards regular tracking, learning, and positive money habits.",
+  }
+
   const components: ComponentScore[] = [
     {
       name: "Tax planning",
@@ -65,18 +84,19 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
   ]
 
   const getScoreColor = (score: number) => {
-    if (score >= 70) return "#22c55e" // green
-    if (score >= 40) return "#f59e0b" // orange
+    if (score >= 76) return "#22c55e" // green
+    if (score >= 51) return "#eab308" // yellow
+    if (score >= 26) return "#f59e0b" // orange
     return "#ef4444" // red
   }
 
   const getScoreGradient = (score: number) => {
-    if (score >= 70) return "from-green-500 via-green-400 to-green-300"
-    if (score >= 40) return "from-orange-500 via-yellow-400 to-yellow-300"
+    if (score >= 76) return "from-green-500 via-green-400 to-green-300"
+    if (score >= 51) return "from-yellow-500 via-yellow-400 to-yellow-300"
+    if (score >= 26) return "from-orange-500 via-orange-400 to-yellow-300"
     return "from-red-500 via-orange-400 to-yellow-300"
   }
 
-  // Calculate stroke dasharray for circular progress
   const getCircleProgress = (score: number, radius: number) => {
     const circumference = 2 * Math.PI * radius
     const progress = (score / 100) * circumference
@@ -92,17 +112,14 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
     <Card className="cred-card mb-4 border-[#bbbda0] shadow-[0_2px_8px_rgba(187,189,160,0.3)]">
       <CardContent className="p-4 sm:p-6">
         <div className="space-y-6">
-          {/* Header */}
           <div>
             <h3 className="text-lg font-bold">Financial Health</h3>
             <p className="text-sm text-muted-foreground">Your overall financial wellness score</p>
           </div>
 
-          {/* Main Score Circle */}
           <div className="flex justify-center">
             <div className="relative">
               <svg className="w-48 h-48 transform -rotate-90" viewBox="0 0 160 160">
-                {/* Background circle */}
                 <circle
                   cx="80"
                   cy="80"
@@ -111,7 +128,6 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
                   className="stroke-muted-foreground/20"
                   strokeWidth="12"
                 />
-                {/* Progress circle with gradient */}
                 <defs>
                   <linearGradient id="mainGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor={getScoreColor(overallScore)} stopOpacity="1" />
@@ -131,7 +147,6 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
                   className="transition-all duration-1000 ease-out"
                 />
               </svg>
-              {/* Score text */}
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-4xl font-bold" style={{ color: getScoreColor(overallScore) }}>
                   {Math.round(overallScore)}
@@ -141,16 +156,13 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
             </div>
           </div>
 
-          {/* Component Scores Grid - 3 per row */}
           <div className="grid grid-cols-3 gap-3">
             {components.map((component, index) => {
               const circle = getCircleProgress(component.value, subRadius)
               return (
                 <div key={index} className="flex flex-col items-center space-y-2">
-                  {/* Mini circular progress */}
                   <div className="relative">
                     <svg className="w-20 h-20 transform -rotate-90" viewBox="0 0 64 64">
-                      {/* Background circle */}
                       <circle
                         cx="32"
                         cy="32"
@@ -159,7 +171,6 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
                         className="stroke-muted-foreground/20"
                         strokeWidth="6"
                       />
-                      {/* Progress circle */}
                       <defs>
                         <linearGradient id={`gradient-${index}`} x1="0%" y1="0%" x2="100%" y2="100%">
                           <stop offset="0%" stopColor={getScoreColor(component.value)} stopOpacity="1" />
@@ -179,7 +190,6 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
                         className="transition-all duration-1000 ease-out"
                       />
                     </svg>
-                    {/* Icon and score */}
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
                       <div className="text-[#2d4900] dark:text-foreground mb-0.5">{component.icon}</div>
                       <span className="text-xs font-bold" style={{ color: getScoreColor(component.value) }}>
@@ -187,10 +197,34 @@ export function FinancialHealthSection({ overallScore, componentScores }: Financ
                       </span>
                     </div>
                   </div>
-                  {/* Label */}
-                  <p className="text-xs text-center font-medium text-muted-foreground leading-tight">
-                    {component.name}
-                  </p>
+                  <div className="flex items-center gap-1">
+                    <p className="text-xs text-center font-medium text-muted-foreground leading-tight">
+                      {component.name}
+                    </p>
+                    <Popover open={openPopover === index} onOpenChange={(open) => setOpenPopover(open ? index : null)}>
+                      <PopoverTrigger asChild>
+                        <button
+                          className="text-[#2d4900] dark:text-[#bbbda0] hover:text-[#2d4900]/80 dark:hover:text-[#bbbda0]/80 transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setOpenPopover(openPopover === index ? null : index)
+                          }}
+                        >
+                          <Info className="h-3 w-3" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        className="w-64 p-3 bg-[#e7e8da] dark:bg-[#0A0A0A] border-[#bbbda0] text-foreground"
+                        align="center"
+                        side="top"
+                        onInteractOutside={() => setOpenPopover(null)}
+                      >
+                        <p className="text-xs leading-relaxed">
+                          {componentDescriptions[component.name as keyof typeof componentDescriptions]}
+                        </p>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
               )
             })}
