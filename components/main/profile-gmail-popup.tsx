@@ -32,6 +32,9 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
         window.history.replaceState({}, "", newUrl)
       }
     }
+    if (initialSuccessState) {
+      setIsConnected(true)
+    }
   }, [isOpen, initialSuccessState])
 
   const handleConnectGmail = async () => {
@@ -121,7 +124,7 @@ export function ProfileGmailPopup({ isOpen, onClose, userId, initialSuccessState
                     Processing...
                   </>
                 ) : (
-                  "Go to Dashboard"
+                  "Continue to Dashboard"
                 )}
               </Button>
             </>

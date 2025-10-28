@@ -8,6 +8,8 @@ import { toast } from "sonner"
 import { Banknote, Target, ArrowDownCircle, Bot, Clock, Mail, TrendingUp, TrendingDown, CreditCard } from "lucide-react"
 import { DashboardHeader } from "@/components/main/dashboard-header"
 import OnboardingBanner from "@/components/main/onboarding-banner"
+import { FinancialHealthSection } from "@/components/main/financial-health-section"
+// </CHANGE>
 import { SpendingSummary } from "@/components/main/spending-summary"
 import { createClient } from "@/lib/supabase/client"
 import { getGoalIconAndColor } from "@/utils/goal-icon-mapper"
@@ -119,6 +121,20 @@ export default function DashboardPage() {
   const [isUpdatingGoal, setIsUpdatingGoal] = useState(false)
   const supabase = createClient()
   const router = useRouter()
+
+  const [financialHealth, setFinancialHealth] = useState<{
+    overall_score: number
+    component_scores: {
+      tax_planning: number
+      emergency_fund: number
+      debt_management: number
+      investment_health: number
+      insurance_coverage: number
+      behavioural_finance: number
+    }
+  } | null>(null)
+  const [showFinancialHealth, setShowFinancialHealth] = useState(false)
+  // </CHANGE>
 
   useEmailProcessingMonitor(userId)
   useNudgeMonitor(userId)
@@ -312,6 +328,42 @@ export default function DashboardPage() {
       setShowGmailPopup(true)
     }
   }
+
+  const checkFinancialHealth = async (currentUserId: string) => {
+    try {
+      const { data: userState, error } = await supabase
+        .from("user_state")
+        .select("financial_baselines")
+        .eq("user_id", currentUserId)
+        .single()
+
+      if (error || !userState?.financial_baselines) {
+        setShowFinancialHealth(false)
+        return
+      }
+
+      const baselines = userState.financial_baselines
+
+      // Check if financial_health exists and has overall_score
+      if (
+        baselines.financial_health &&
+        typeof baselines.financial_health.overall_score === "number" &&
+        baselines.financial_health.component_scores
+      ) {
+        setFinancialHealth({
+          overall_score: baselines.financial_health.overall_score,
+          component_scores: baselines.financial_health.component_scores,
+        })
+        setShowFinancialHealth(true)
+      } else {
+        setShowFinancialHealth(false)
+      }
+    } catch (error) {
+      console.error("Error checking financial health:", error)
+      setShowFinancialHealth(false)
+    }
+  }
+  // </CHANGE>
 
   // Auto-advance cards every 5 seconds
   useEffect(() => {
@@ -624,6 +676,8 @@ export default function DashboardPage() {
           fetchSubscriptionStats(user.id)
           fetchGoalAllocations()
           checkGmailIntegration(user.id)
+          checkFinancialHealth(user.id)
+          // </CHANGE>
 
           try {
             await fetch("/api/log-login", {
@@ -915,8 +969,19 @@ export default function DashboardPage() {
       </div>
 
       <div className="container mx-auto p-2 sm:p-4 pt-2 space-y-4">
-        {/* Onboarding Banner */}
-        {userId && <OnboardingBanner userId={userId} />}
+        {userId && (
+          <>
+            {showFinancialHealth && financialHealth ? (
+              <FinancialHealthSection
+                overallScore={financialHealth.overall_score}
+                componentScores={financialHealth.component_scores}
+              />
+            ) : (
+              <OnboardingBanner userId={userId} />
+            )}
+          </>
+        )}
+        {/* </CHANGE> */}
 
         {/* Push Notifications Test - removed for production */}
 

@@ -168,7 +168,6 @@ export default function ProfilePage() {
   const checkOAuthSuccess = () => {
     const urlParams = new URLSearchParams(window.location.search)
     if (urlParams.get("success") === "connected") {
-      setGmailIntegrationComplete(true)
       setShowGmailPopup(true)
       setGmailPopupSuccessState(true)
 
