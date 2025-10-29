@@ -881,7 +881,7 @@ export default function InsightsPage() {
                     <Button
                       variant="outline"
                       size="default"
-                      className="w-full border-[#2d4900] text-[#2d4900] hover:bg-[#2d4900]/10 font-semibold bg-transparent"
+                      className="w-full border-[#2d4900] text-[#2d4900] hover:bg-[#2d4900]/10 dark:border-[#bbbda0] dark:text-[#bbbda0] dark:hover:bg-[#bbbda0]/10 font-semibold bg-transparent"
                       onClick={() => setIsAddTransactionDialogOpen(true)}
                     >
                       <PlusCircle className="mr-2 h-4 w-4" />

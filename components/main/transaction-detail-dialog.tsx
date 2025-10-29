@@ -76,7 +76,7 @@ export function TransactionDetailDialog({ isOpen, onClose, transaction }: Transa
             {/* Amount */}
             <div className="text-center">
               <div className={`text-3xl font-bold ${isDebit ? "text-red-500" : "text-green-500"}`}>
-                {isDebit ? "-" : "+"}₹{Math.abs(transaction.amount).toLocaleString("en-IN")}
+                ₹{Math.abs(transaction.amount).toLocaleString("en-IN")}
               </div>
               <Badge variant={isDebit ? "destructive" : "default"} className="mt-2">
                 {isDebit ? "Debit" : "Credit"}
@@ -124,7 +124,7 @@ export function TransactionDetailDialog({ isOpen, onClose, transaction }: Transa
 
             {/* Split Expense Button */}
             {isDebit && (
-              <Button onClick={handleSplitExpense} className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+              <Button onClick={handleSplitExpense} className="w-full bg-[#2d4900] hover:bg-[#2d4900]/90 text-white">
                 Split Expense
               </Button>
             )}

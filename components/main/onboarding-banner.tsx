@@ -124,7 +124,7 @@ export default function OnboardingBanner({ userId }: OnboardingBannerProps) {
               </div>
               <div>
                 <h3 className="text-lg font-bold">Complete your setup</h3>
-                <p className="text-sm text-muted-foreground">Complete these steps to unlock smart insights.</p>
+                <p className="text-sm text-muted-foreground">Complete these steps to get your financial health score.</p>
               </div>
             </div>
           </div>

@@ -192,7 +192,7 @@ export function FinancialHealthSection({
             <p className="text-sm text-muted-foreground">Your overall financial wellness score</p>
           </div>
 
-          <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-1">
             <div className="relative">
               <svg className="w-48 h-48 transform -rotate-90" viewBox="0 0 160 160">
                 <circle
