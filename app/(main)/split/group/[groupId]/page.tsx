@@ -92,11 +92,23 @@ export default function GroupDetailPage() {
         return
       }
 
-      const { data: group, error: groupError } = await supabase
-        .from("split_groups")
-        .select("id, name, created_by, created_at")
-        .eq("id", groupId)
-        .single()
+      const [groupResult, membersResult, expensesResult] = await Promise.all([
+        supabase.from("split_groups").select("id, name, created_by, created_at").eq("id", groupId).single(),
+        supabase
+          .from("split_group_members")
+          .select("user_id, user_name, mobile_number")
+          .eq("group_id", groupId)
+          .order("user_name"),
+        supabase
+          .from("split_expenses")
+          .select("id, description, total_amount, paid_by, paid_by_name, expense_date, created_at, original_expense_id")
+          .eq("group_id", groupId)
+          .order("created_at", { ascending: false }),
+      ])
+
+      const { data: group, error: groupError } = groupResult
+      const { data: members, error: membersError } = membersResult
+      const { data: expenses, error: expensesError } = expensesResult
 
       if (groupError || !group) {
         toast.error("Group not found")
@@ -104,23 +116,11 @@ export default function GroupDetailPage() {
         return
       }
 
-      const { data: members, error: membersError } = await supabase
-        .from("split_group_members")
-        .select("user_id, user_name, mobile_number")
-        .eq("group_id", groupId)
-        .order("user_name")
-
       if (membersError) {
         console.error("Error loading members:", membersError)
         toast.error("Failed to load group members")
         return
       }
-
-      const { data: expenses, error: expensesError } = await supabase
-        .from("split_expenses")
-        .select("id, description, total_amount, paid_by, paid_by_name, expense_date, created_at, original_expense_id")
-        .eq("group_id", groupId)
-        .order("created_at", { ascending: false })
 
       if (expensesError) {
         console.error("Error loading expenses:", expensesError)
@@ -130,81 +130,84 @@ export default function GroupDetailPage() {
 
       const expenseIds = expenses?.map((e) => e.id) || []
 
+      const [participantsResult, settledParticipantsResult] = await Promise.all([
+        expenseIds.length > 0
+          ? supabase.from("split_expense_participants").select("split_expense_id").in("split_expense_id", expenseIds)
+          : Promise.resolve({ data: null, error: null }),
+        expenseIds.length > 0
+          ? supabase
+              .from("split_expense_participants")
+              .select("split_expense_id, user_name")
+              .in("split_expense_id", expenseIds)
+              .eq("is_settled", true)
+          : Promise.resolve({ data: null, error: null }),
+      ])
+
       let participantCounts: Record<string, number> = {}
-
-      if (expenseIds.length > 0) {
-        const { data: participants, error: participantsError } = await supabase
-          .from("split_expense_participants")
-          .select("split_expense_id")
-          .in("split_expense_id", expenseIds)
-
-        if (!participantsError && participants) {
-          participantCounts = participants.reduce(
-            (acc, p) => {
-              acc[p.split_expense_id] = (acc[p.split_expense_id] || 0) + 1
-              return acc
-            },
-            {} as Record<string, number>,
-          )
-        }
+      if (!participantsResult.error && participantsResult.data) {
+        participantCounts = participantsResult.data.reduce(
+          (acc, p) => {
+            acc[p.split_expense_id] = (acc[p.split_expense_id] || 0) + 1
+            return acc
+          },
+          {} as Record<string, number>,
+        )
       }
 
-      const expensesWithSettlement = []
-      for (const expense of expenses || []) {
-        const { data: settledParticipants, error: settledError } = await supabase
-          .from("split_expense_participants")
-          .select("user_name")
-          .eq("split_expense_id", expense.id)
-          .eq("is_settled", true)
-
-        const settledNames = settledError ? [] : settledParticipants?.map((p) => p.user_name) || []
-
-        expensesWithSettlement.push({
-          ...expense,
-          participants_count: participantCounts[expense.id] || 0,
-          settled_participants: settledNames,
-        })
+      let settledByExpense: Record<string, string[]> = {}
+      if (!settledParticipantsResult.error && settledParticipantsResult.data) {
+        settledByExpense = settledParticipantsResult.data.reduce(
+          (acc, p) => {
+            if (!acc[p.split_expense_id]) {
+              acc[p.split_expense_id] = []
+            }
+            acc[p.split_expense_id].push(p.user_name)
+            return acc
+          },
+          {} as Record<string, string[]>,
+        )
       }
 
-      const expensesWithCounts = expensesWithSettlement
+      const expensesWithCounts = (expenses || []).map((expense) => ({
+        ...expense,
+        participants_count: participantCounts[expense.id] || 0,
+        settled_participants: settledByExpense[expense.id] || [],
+      }))
 
       let userBalance = 0
-
       const currentMemberNames = members.map((member) => member.user_name)
 
       if (expenseIds.length > 0) {
-        const { data: currentUserOwedData, error: currentUserOwedError } = await supabase
-          .from("split_expense_participants")
-          .select("amount_owed")
-          .neq("user_name", currentUserProfile.full_name)
-          .eq("is_settled", false)
-          .in(
-            "split_expense_id",
-            expenses
-              .filter(
-                (e) => e.paid_by_name === currentUserProfile.full_name && currentMemberNames.includes(e.paid_by_name),
-              )
-              .map((e) => e.id),
-          )
-          .in("user_name", currentMemberNames)
+        const userPaidExpenses = expenses
+          .filter((e) => e.paid_by_name === currentUserProfile.full_name && currentMemberNames.includes(e.paid_by_name))
+          .map((e) => e.id)
 
-        const currentUserOwed = currentUserOwedData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+        const userDidNotPayExpenses = expenses
+          .filter((e) => e.paid_by_name !== currentUserProfile.full_name && currentMemberNames.includes(e.paid_by_name))
+          .map((e) => e.id)
 
-        const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
-          .from("split_expense_participants")
-          .select("amount_owed")
-          .eq("user_name", currentUserProfile.full_name)
-          .eq("is_settled", false)
-          .in(
-            "split_expense_id",
-            expenses
-              .filter(
-                (e) => e.paid_by_name !== currentUserProfile.full_name && currentMemberNames.includes(e.paid_by_name),
-              )
-              .map((e) => e.id),
-          )
+        const [owedResult, owesResult] = await Promise.all([
+          userPaidExpenses.length > 0
+            ? supabase
+                .from("split_expense_participants")
+                .select("amount_owed")
+                .neq("user_name", currentUserProfile.full_name)
+                .eq("is_settled", false)
+                .in("split_expense_id", userPaidExpenses)
+                .in("user_name", currentMemberNames)
+            : Promise.resolve({ data: null, error: null }),
+          userDidNotPayExpenses.length > 0
+            ? supabase
+                .from("split_expense_participants")
+                .select("amount_owed")
+                .eq("user_name", currentUserProfile.full_name)
+                .eq("is_settled", false)
+                .in("split_expense_id", userDidNotPayExpenses)
+            : Promise.resolve({ data: null, error: null }),
+        ])
 
-        const currentUserOwes = currentUserOwesData?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+        const currentUserOwed = owedResult.data?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+        const currentUserOwes = owesResult.data?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
 
         userBalance = currentUserOwed - currentUserOwes
       }
@@ -212,34 +215,42 @@ export default function GroupDetailPage() {
       const balances: GroupBalance[] = []
       const totalAmount = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
-      for (const member of members || []) {
-        let totalPaid = 0
-        let totalOwed = 0
+      if (expenseIds.length > 0 && members && members.length > 0) {
+        const { data: allParticipantData, error: allParticipantsError } = await supabase
+          .from("split_expense_participants")
+          .select("user_id, amount_owed, is_settled")
+          .in("split_expense_id", expenseIds)
+          .eq("is_settled", false)
 
-        const paidExpenses = expenses?.filter((e) => e.paid_by === member.user_id) || []
-        totalPaid = paidExpenses.reduce((sum, expense) => sum + expense.total_amount, 0)
-
-        if (expenseIds.length > 0) {
-          const { data: participantData, error: participantError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed")
-            .eq("user_id", member.user_id)
-            .eq("is_settled", false)
-            .in("split_expense_id", expenseIds)
-
-          if (!participantError && participantData) {
-            totalOwed = participantData.reduce((sum, p) => sum + p.amount_owed, 0)
-          }
+        const participantsByUser: Record<string, number> = {}
+        if (!allParticipantsError && allParticipantData) {
+          allParticipantData.forEach((p) => {
+            participantsByUser[p.user_id] = (participantsByUser[p.user_id] || 0) + p.amount_owed
+          })
         }
 
-        const balance = totalPaid - totalOwed
+        for (const member of members) {
+          const paidExpenses = expenses?.filter((e) => e.paid_by === member.user_id) || []
+          const totalPaid = paidExpenses.reduce((sum, expense) => sum + expense.total_amount, 0)
+          const totalOwed = participantsByUser[member.user_id] || 0
+          const balance = totalPaid - totalOwed
 
-        balances.push({
-          user_id: member.user_id,
-          user_name: member.user_name,
-          mobile_number: member.mobile_number,
-          balance,
-        })
+          balances.push({
+            user_id: member.user_id,
+            user_name: member.user_name,
+            mobile_number: member.mobile_number,
+            balance,
+          })
+        }
+      } else {
+        for (const member of members || []) {
+          balances.push({
+            user_id: member.user_id,
+            user_name: member.user_name,
+            mobile_number: member.mobile_number,
+            balance: 0,
+          })
+        }
       }
 
       setGroupData({
@@ -358,7 +369,6 @@ export default function GroupDetailPage() {
   return (
     <div className="min-h-screen bg-background p-3">
       <div className="max-w-4xl mx-auto">
-        {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-8 w-8">
@@ -373,7 +383,6 @@ export default function GroupDetailPage() {
           </div>
         </div>
 
-        {/* Group Balance */}
         <Card className="mb-4 cred-card">
           <CardContent className="p-4">
             <div className="text-center">
@@ -390,7 +399,6 @@ export default function GroupDetailPage() {
           </CardContent>
         </Card>
 
-        {/* Action Buttons */}
         <div className="grid grid-cols-3 gap-2 mb-4">
           <Button
             variant="outline"
@@ -417,7 +425,6 @@ export default function GroupDetailPage() {
           </Button>
         </div>
 
-        {/* Group Expenses */}
         <Card className="cred-card mb-24">
           <CardHeader className="pb-2 px-2">
             <CardTitle className="flex items-center justify-between px-2">
@@ -449,7 +456,6 @@ export default function GroupDetailPage() {
           </CardContent>
         </Card>
 
-        {/* Dialogs */}
         <SelectExpenseDialog
           isOpen={showExpenseSelector}
           onClose={() => setShowExpenseSelector(false)}

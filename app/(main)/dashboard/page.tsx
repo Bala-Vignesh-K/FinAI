@@ -693,7 +693,7 @@ export default function DashboardPage() {
               headers: {
                 "Content-Type": "application/json",
               },
-              body: JSON.JSON.stringify({
+              body: JSON.stringify({
                 user_id: user.id,
                 page_visited: "dashboard",
               }),
