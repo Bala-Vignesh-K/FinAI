@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr"
+import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
 
 export const createClient = async () => {
@@ -13,16 +14,26 @@ export const createClient = async () => {
     throw new Error("Supabase URL and Anon Key are required")
   }
 
-  const cookieStore = await cookies()
+  let cookieStore: Awaited<ReturnType<typeof cookies>> | null = null
+  try {
+    cookieStore = await cookies()
+  } catch {
+    // cookies() not available in this context, fall back to basic client
+  }
+
+  // If cookies() failed or returned something without .get(), fall back to basic anon client
+  if (!cookieStore || typeof cookieStore.get !== "function") {
+    return createSupabaseClient(supabaseUrl, supabaseAnonKey)
+  }
 
   return createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       get(name: string) {
-        return cookieStore.get(name)?.value
+        return cookieStore!.get(name)?.value
       },
       set(name: string, value: string, options: CookieOptions) {
         try {
-          cookieStore.set({ name, value, ...options })
+          cookieStore!.set({ name, value, ...options })
         } catch (error) {
           // The `set` method was called from a Server Component.
           // This can be ignored if you have middleware refreshing sessions.
@@ -30,7 +41,7 @@ export const createClient = async () => {
       },
       remove(name: string, options: CookieOptions) {
         try {
-          cookieStore.set({ name, value: "", ...options })
+          cookieStore!.set({ name, value: "", ...options })
         } catch (error) {
           // The `delete` method was called from a Server Component.
           // This can be ignored if you have middleware refreshing sessions.
