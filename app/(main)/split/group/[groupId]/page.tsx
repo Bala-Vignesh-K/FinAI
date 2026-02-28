@@ -132,7 +132,10 @@ export default function GroupDetailPage() {
 
       const [participantsResult, settledParticipantsResult] = await Promise.all([
         expenseIds.length > 0
-          ? supabase.from("split_expense_participants").select("split_expense_id").in("split_expense_id", expenseIds)
+          ? supabase
+              .from("split_expense_participants")
+              .select("split_expense_id, user_id, user_name")
+              .in("split_expense_id", expenseIds)
           : Promise.resolve({ data: null, error: null }),
         expenseIds.length > 0
           ? supabase
@@ -147,7 +150,8 @@ export default function GroupDetailPage() {
       if (!participantsResult.error && participantsResult.data) {
         participantCounts = participantsResult.data.reduce(
           (acc, p) => {
-            acc[p.split_expense_id] = (acc[p.split_expense_id] || 0) + 1
+            const key = String(p.split_expense_id)
+            acc[key] = (acc[key] || 0) + 1
             return acc
           },
           {} as Record<string, number>,
@@ -170,8 +174,8 @@ export default function GroupDetailPage() {
 
       const expensesWithCounts = (expenses || []).map((expense) => ({
         ...expense,
-        participants_count: participantCounts[expense.id] || 0,
-        settled_participants: settledByExpense[expense.id] || [],
+        participants_count: participantCounts[String(expense.id)] || 0,
+        settled_participants: settledByExpense[String(expense.id)] || [],
       }))
 
       let userBalance = 0
