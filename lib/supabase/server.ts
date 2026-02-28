@@ -1,3 +1,4 @@
+// Server-side Supabase client using plain supabase-js (no cookie handling needed for API routes)
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 
 export const createClient = async () => {
@@ -5,12 +6,19 @@ export const createClient = async () => {
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    console.error("Missing Supabase environment variables:", {
-      url: !!supabaseUrl,
-      key: !!supabaseAnonKey,
-    })
-    throw new Error("Supabase URL and Anon Key are required")
+    throw new Error("Missing Supabase environment variables: NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are required")
   }
 
   return createSupabaseClient(supabaseUrl, supabaseAnonKey)
+}
+
+export const createAdminClient = () => {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    throw new Error("Missing Supabase environment variables for admin client")
+  }
+
+  return createSupabaseClient(supabaseUrl, serviceRoleKey)
 }
