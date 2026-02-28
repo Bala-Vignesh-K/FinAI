@@ -146,6 +146,11 @@ export default function GroupDetailPage() {
           : Promise.resolve({ data: null, error: null }),
       ])
 
+      console.log("[v0] participantsResult error:", participantsResult.error)
+      console.log("[v0] participantsResult data length:", participantsResult.data?.length)
+      console.log("[v0] participantsResult sample:", participantsResult.data?.slice(0, 3))
+      console.log("[v0] expenseIds sample:", expenseIds.slice(0, 3))
+
       let participantCounts: Record<string, number> = {}
       if (!participantsResult.error && participantsResult.data) {
         participantCounts = participantsResult.data.reduce(
@@ -157,6 +162,8 @@ export default function GroupDetailPage() {
           {} as Record<string, number>,
         )
       }
+      console.log("[v0] participantCounts keys sample:", Object.keys(participantCounts).slice(0, 3))
+      console.log("[v0] first expense id:", expenseIds[0], "type:", typeof expenseIds[0])
 
       let settledByExpense: Record<string, string[]> = {}
       if (!settledParticipantsResult.error && settledParticipantsResult.data) {
