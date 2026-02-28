@@ -13,15 +13,19 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient()
 
-    // Get current user
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
+    // Validate user exists by checking if paid_by is a member of the group
+    const { data: memberCheck, error: memberCheckError } = await supabase
+      .from("split_group_members")
+      .select("user_id")
+      .eq("group_id", group_id)
+      .eq("user_id", paid_by)
+      .single()
 
-    if (userError || !user) {
+    if (memberCheckError || !memberCheck) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
+
+    const currentUserId = paid_by
 
     // Get user profile for paid_by_name
     const { data: paidByProfile, error: profileError } = await supabase
@@ -45,7 +49,7 @@ export async function POST(request: NextRequest) {
         paid_by_name: paidByProfile.full_name,
         expense_date: date,
         original_expense_id,
-        created_by: user.id,
+        created_by: currentUserId,
       })
       .select()
       .single()
