@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(errorRedirect, request.url))
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     // Get Google OAuth credentials - use single client ID

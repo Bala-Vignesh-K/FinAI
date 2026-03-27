@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 import { ArrowLeft, Users, Settings, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -74,7 +75,7 @@ export default function GroupDetailPage() {
       const {
         data: { user },
         error: userError,
-      } = await supabase.auth.getUser()
+      } = await getCurrentUser()
       if (userError || !user) {
         toast.error("Please log in to continue")
         router.push("/login")
@@ -130,48 +131,58 @@ export default function GroupDetailPage() {
 
       const expenseIds = expenses?.map((e) => e.id) || []
 
-      const [participantsResult, settledParticipantsResult] = await Promise.all([
+      // Chunk expenseIds into batches of 100 to avoid Supabase URL length limits
+      const chunkArray = <T,>(arr: T[], size: number): T[][] =>
+        arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : []
+      const expenseIdChunks = chunkArray(expenseIds, 100)
+
+      const [participantsChunks, settledChunks] = await Promise.all([
         expenseIds.length > 0
-          ? supabase.from("split_expense_participants").select("split_expense_id").in("split_expense_id", expenseIds)
-          : Promise.resolve({ data: null, error: null }),
+          ? Promise.all(
+              expenseIdChunks.map((chunk) =>
+                supabase
+                  .from("split_expense_participants")
+                  .select("split_expense_id, user_id, user_name")
+                  .in("split_expense_id", chunk),
+              ),
+            )
+          : Promise.resolve([]),
         expenseIds.length > 0
-          ? supabase
-              .from("split_expense_participants")
-              .select("split_expense_id, user_name")
-              .in("split_expense_id", expenseIds)
-              .eq("is_settled", true)
-          : Promise.resolve({ data: null, error: null }),
+          ? Promise.all(
+              expenseIdChunks.map((chunk) =>
+                supabase
+                  .from("split_expense_participants")
+                  .select("split_expense_id, user_name")
+                  .in("split_expense_id", chunk)
+                  .eq("is_settled", true),
+              ),
+            )
+          : Promise.resolve([]),
       ])
 
-      let participantCounts: Record<string, number> = {}
-      if (!participantsResult.error && participantsResult.data) {
-        participantCounts = participantsResult.data.reduce(
-          (acc, p) => {
-            acc[p.split_expense_id] = (acc[p.split_expense_id] || 0) + 1
-            return acc
-          },
-          {} as Record<string, number>,
-        )
-      }
+      const allParticipants = participantsChunks.flatMap((r) => r.data || [])
+      const allSettled = settledChunks.flatMap((r) => r.data || [])
+
+      const participantCounts: Record<string, number> = allParticipants.reduce(
+        (acc, p) => {
+          const key = String(p.split_expense_id)
+          acc[key] = (acc[key] || 0) + 1
+          return acc
+        },
+        {} as Record<string, number>,
+      )
 
       let settledByExpense: Record<string, string[]> = {}
-      if (!settledParticipantsResult.error && settledParticipantsResult.data) {
-        settledByExpense = settledParticipantsResult.data.reduce(
-          (acc, p) => {
-            if (!acc[p.split_expense_id]) {
-              acc[p.split_expense_id] = []
-            }
-            acc[p.split_expense_id].push(p.user_name)
-            return acc
-          },
-          {} as Record<string, string[]>,
-        )
-      }
+      allSettled.forEach((p) => {
+        const key = String(p.split_expense_id)
+        if (!settledByExpense[key]) settledByExpense[key] = []
+        settledByExpense[key].push(p.user_name)
+      })
 
       const expensesWithCounts = (expenses || []).map((expense) => ({
         ...expense,
-        participants_count: participantCounts[expense.id] || 0,
-        settled_participants: settledByExpense[expense.id] || [],
+        participants_count: participantCounts[String(expense.id)] || 0,
+        settled_participants: settledByExpense[String(expense.id)] || [],
       }))
 
       let userBalance = 0
@@ -216,18 +227,21 @@ export default function GroupDetailPage() {
       const totalAmount = expenses?.reduce((sum, expense) => sum + expense.total_amount, 0) || 0
 
       if (expenseIds.length > 0 && members && members.length > 0) {
-        const { data: allParticipantData, error: allParticipantsError } = await supabase
-          .from("split_expense_participants")
-          .select("user_id, amount_owed, is_settled")
-          .in("split_expense_id", expenseIds)
-          .eq("is_settled", false)
+        const allBalanceChunks = await Promise.all(
+          expenseIdChunks.map((chunk) =>
+            supabase
+              .from("split_expense_participants")
+              .select("user_id, amount_owed, is_settled")
+              .in("split_expense_id", chunk)
+              .eq("is_settled", false),
+          ),
+        )
+        const allParticipantData = allBalanceChunks.flatMap((r) => r.data || [])
 
         const participantsByUser: Record<string, number> = {}
-        if (!allParticipantsError && allParticipantData) {
-          allParticipantData.forEach((p) => {
-            participantsByUser[p.user_id] = (participantsByUser[p.user_id] || 0) + p.amount_owed
-          })
-        }
+        allParticipantData.forEach((p) => {
+          participantsByUser[p.user_id] = (participantsByUser[p.user_id] || 0) + p.amount_owed
+        })
 
         for (const member of members) {
           const paidExpenses = expenses?.filter((e) => e.paid_by === member.user_id) || []

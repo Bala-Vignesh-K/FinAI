@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
 
     console.log(`Registering ${platform || 'unknown'} token:`, token.substring(0, 20) + '...');
 
-    const supabase = createClient();
+    const supabase = await createClient();
     
     // Get the current user
     const { data: { user }, error: userError } = await supabase.auth.getUser();
