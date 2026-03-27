@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
+import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
 import { ArrowLeft, Users, Settings, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -74,7 +75,7 @@ export default function GroupDetailPage() {
       const {
         data: { user },
         error: userError,
-      } = await supabase.auth.getUser()
+      } = await getCurrentUser()
       if (userError || !user) {
         toast.error("Please log in to continue")
         router.push("/login")
