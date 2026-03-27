@@ -169,10 +169,21 @@ export default function SplitPage() {
             const { data: expenses } = await supabase.from("split_expenses").select("id").in("group_id", groupIds)
             const expenseIds = expenses?.map((e) => e.id) || []
             if (expenseIds.length === 0) return { data: [] }
-            return supabase
-              .from("split_expense_participants")
-              .select("split_expense_id, user_name, amount_owed, is_settled")
-              .in("split_expense_id", expenseIds)
+
+            // Chunk into batches of 100 to avoid Supabase URL length limits
+            const chunkArray = <T,>(arr: T[], size: number): T[][] =>
+              arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : []
+            const chunks = chunkArray(expenseIds, 100)
+
+            const results = await Promise.all(
+              chunks.map((chunk) =>
+                supabase
+                  .from("split_expense_participants")
+                  .select("split_expense_id, user_name, amount_owed, is_settled")
+                  .in("split_expense_id", chunk),
+              ),
+            )
+            return { data: results.flatMap((r) => r.data || []) }
           })(),
         ])
 
