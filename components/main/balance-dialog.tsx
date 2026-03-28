@@ -15,7 +15,7 @@ interface MemberBalance {
   user_name: string
   mobile_number: string
   amount: number
-  relationship: "owes_you" | "you_owe" | "settled"
+  relationship: "owes_you" | "you_owe"
 }
 
 interface SettlementTransfer {
@@ -26,12 +26,64 @@ interface SettlementTransfer {
   amount: number
 }
 
+interface GroupMemberRow {
+  user_id: string
+  user_name: string | null
+  mobile_number: string | null
+}
+
+interface ExpenseRow {
+  id: string
+  paid_by: string | null
+}
+
+interface ParticipantRow {
+  split_expense_id: string
+  user_id: string | null
+  amount_owed: number | string | null
+  is_settled: boolean
+}
+
+interface SettlementRow {
+  id: string
+  group_id: string
+  from_user_id: string
+  to_user_id: string
+  amount: number | string | null
+  created_at: string
+}
+
 interface Props {
   isOpen: boolean
   onClose: () => void
   groupId: string
   groupName: string
   onBalanceSettled?: () => void
+}
+
+const MONEY_SCALE = 100
+
+const toMinor = (value: number | string | null | undefined) => {
+  return Math.round((Number(value) || 0) * MONEY_SCALE)
+}
+
+const fromMinor = (value: number) => {
+  return value / MONEY_SCALE
+}
+
+const edgeKey = (from: string, to: string) => `${from}__${to}`
+
+const parseEdgeKey = (key: string) => {
+  const [from, to] = key.split("__")
+  return { from, to }
+}
+
+const chunkArray = <T,>(arr: T[], size: number): T[][] => {
+  const out: T[][] = []
+  for (let i = 0; i < arr.length; i += size) {
+    out.push(arr.slice(i, i + size))
+  }
+  return out
 }
 
 export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSettled }: Props) {
@@ -54,42 +106,164 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       .toUpperCase()
       .slice(0, 2)
 
-  const calculateSimplifiedSettlements = async (currentUserId: string) => {
-    try {
-      // Load members
-      const { data: members, error: membersError } = await supabase
-        .from("split_group_members")
-        .select("user_id, user_name, mobile_number")
-        .eq("group_id", groupId)
+  const getDisplayName = (member?: GroupMemberRow) => {
+    const name = member?.user_name?.trim()
+    if (name) return name
 
-      if (membersError || !members) {
-        console.error("Error loading members for simplification:", membersError)
-        return []
+    const mobile = member?.mobile_number?.trim()
+    if (mobile) return mobile
+
+    return "Unknown member"
+  }
+
+  const addEdge = (graph: Map<string, number>, from: string, to: string, amountMinor: number) => {
+    if (!from || !to || from === to || amountMinor <= 0) return
+    const key = edgeKey(from, to)
+    graph.set(key, (graph.get(key) || 0) + amountMinor)
+  }
+
+  const buildAdjacency = (graph: Map<string, number>) => {
+    const adj = new Map<string, Array<{ to: string; amount: number }>>()
+
+    for (const [key, amount] of graph.entries()) {
+      if (amount <= 0) continue
+      const { from, to } = parseEdgeKey(key)
+      if (!adj.has(from)) adj.set(from, [])
+      adj.get(from)!.push({ to, amount })
+    }
+
+    return adj
+  }
+
+  const findPath = (graph: Map<string, number>, start: string, target: string): string[] | null => {
+    if (start === target) return [start]
+
+    const adj = buildAdjacency(graph)
+    const queue: string[] = [start]
+    const visited = new Set<string>([start])
+    const parent = new Map<string, string>()
+
+    while (queue.length > 0) {
+      const node = queue.shift()!
+      const neighbors = adj.get(node) || []
+
+      for (const { to, amount } of neighbors) {
+        if (amount <= 0 || visited.has(to)) continue
+
+        visited.add(to)
+        parent.set(to, node)
+
+        if (to === target) {
+          const path: string[] = [target]
+          let cur = target
+          while (parent.has(cur)) {
+            cur = parent.get(cur)!
+            path.push(cur)
+          }
+          path.reverse()
+          return path
+        }
+
+        queue.push(to)
+      }
+    }
+
+    return null
+  }
+
+  const applySettlementToGraph = (
+    graph: Map<string, number>,
+    debtorId: string,
+    creditorId: string,
+    settlementMinor: number,
+  ) => {
+    let remaining = settlementMinor
+
+    while (remaining > 0) {
+      const path = findPath(graph, debtorId, creditorId)
+
+      if (!path || path.length < 2) {
+        break
       }
 
-      // Handy lookups
-      const memberById = new Map(members.map((m) => [m.user_id, m]))
+      let flow = remaining
 
-      // Load expenses (id + payer)
-      const { data: expenses, error: expensesError } = await supabase
-        .from("split_expenses")
-        .select("id, paid_by, paid_by_name")
-        .eq("group_id", groupId)
+      for (let i = 0; i < path.length - 1; i++) {
+        const key = edgeKey(path[i], path[i + 1])
+        const amt = graph.get(key) || 0
+        flow = Math.min(flow, amt)
+      }
 
-      if (expensesError || !expenses || expenses.length === 0) return []
+      if (flow <= 0) break
 
-      const expenseMap = new Map(expenses.map((e) => [e.id, e]))
-      const expenseIds = expenses.map((e) => e.id)
+      for (let i = 0; i < path.length - 1; i++) {
+        const key = edgeKey(path[i], path[i + 1])
+        const amt = graph.get(key) || 0
+        const next = amt - flow
+        if (next <= 0) {
+          graph.delete(key)
+        } else {
+          graph.set(key, next)
+        }
+      }
 
-      if (expenseIds.length === 0) return []
+      remaining -= flow
+    }
 
-      // Chunk into batches of 100 to avoid Supabase URL length limits
-      const chunkArray = <T,>(arr: T[], size: number): T[][] =>
-        arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : []
+    return remaining
+  }
+
+  const computeNetFromGraph = (members: GroupMemberRow[], graph: Map<string, number>) => {
+    const netMinor: Record<string, number> = {}
+
+    for (const member of members) {
+      netMinor[member.user_id] = 0
+    }
+
+    for (const [key, amount] of graph.entries()) {
+      if (amount <= 0) continue
+      const { from, to } = parseEdgeKey(key)
+      netMinor[from] = (netMinor[from] || 0) - amount
+      netMinor[to] = (netMinor[to] || 0) + amount
+    }
+
+    return netMinor
+  }
+
+  const loadAdjustedGraph = async () => {
+    const { data: members, error: membersError } = await supabase
+      .from("split_group_members")
+      .select("user_id, user_name, mobile_number")
+      .eq("group_id", groupId)
+
+    if (membersError || !members) {
+      console.error("Error loading members:", membersError)
+      throw new Error("Failed to load group members")
+    }
+
+    const typedMembers = members as GroupMemberRow[]
+    const memberById = new Map<string, GroupMemberRow>(typedMembers.map((m) => [m.user_id, m]))
+
+    const { data: expenses, error: expensesError } = await supabase
+      .from("split_expenses")
+      .select("id, paid_by")
+      .eq("group_id", groupId)
+
+    if (expensesError) {
+      console.error("Error loading expenses:", expensesError)
+      throw new Error("Failed to load expenses")
+    }
+
+    const typedExpenses = (expenses || []) as ExpenseRow[]
+    const expenseIds = typedExpenses.map((e) => e.id)
+    const expenseById = new Map<string, ExpenseRow>(typedExpenses.map((e) => [e.id, e]))
+
+    const graph = new Map<string, number>()
+
+    if (expenseIds.length > 0) {
       const chunks = chunkArray(expenseIds, 100)
 
-      // Load all UNSETTLED participant rows for these expenses (chunked queries)
-      const partsResults = await Promise.all(
+      const partResults = await Promise.all(
         chunks.map((chunk) =>
           supabase
             .from("split_expense_participants")
@@ -99,84 +273,176 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         ),
       )
 
-      const parts = partsResults.flatMap((r) => r.data || [])
-      const hasError = partsResults.some((r) => r.error)
-
-      if (hasError || parts.length === 0) {
-        console.error("Error loading participants for simplification")
-        return []
+      const hasPartError = partResults.some((r) => r.error)
+      if (hasPartError) {
+        console.error("Error loading expense participants:", partResults)
+        throw new Error("Failed to load expense participants")
       }
 
-      // Compute net balances from unsettled flows only
-      const net: Record<string, number> = {}
-      for (const m of members) net[m.user_id] = 0
+      const participants = partResults.flatMap((r) => (r.data || []) as ParticipantRow[])
 
-      for (const p of parts) {
-        const exp = expenseMap.get(p.split_expense_id)
-        if (!exp) continue
-        const payerId = exp.paid_by
-        const participantId = p.user_id
-        const amt = Number(p.amount_owed) || 0
+      for (const p of participants) {
+        const debtorId = p.user_id
+        const expense = expenseById.get(p.split_expense_id)
+        const creditorId = expense?.paid_by
+        const amountMinor = toMinor(p.amount_owed)
 
-        // Ignore self share: no transfer is needed payer->payer
-        if (participantId === payerId) continue
+        if (!debtorId || !creditorId) continue
+        if (debtorId === creditorId) continue
+        if (amountMinor <= 0) continue
 
-        net[participantId] = (net[participantId] ?? 0) - amt
-        net[payerId] = (net[payerId] ?? 0) + amt
+        addEdge(graph, debtorId, creditorId, amountMinor)
       }
-
-      // Build creditors / debtors and run greedy matcher
-      const EPS = 0.01
-
-      const creditors = Object.entries(net)
-        .filter(([, v]) => v > EPS)
-        .map(([id, v]) => ({
-          user_id: id,
-          user_name: memberById.get(id)?.user_name ?? "",
-          mobile_number: memberById.get(id)?.mobile_number ?? "",
-          amount: v,
-        }))
-        .sort((a, b) => b.amount - a.amount)
-
-      const debtors = Object.entries(net)
-        .filter(([, v]) => v < -EPS)
-        .map(([id, v]) => ({
-          user_id: id,
-          user_name: memberById.get(id)?.user_name ?? "",
-          mobile_number: memberById.get(id)?.mobile_number ?? "",
-          amount: Math.abs(v),
-        }))
-        .sort((a, b) => b.amount - a.amount)
-
-      const settlements: SettlementTransfer[] = []
-      let i = 0,
-        j = 0
-
-      while (i < creditors.length && j < debtors.length) {
-        const c = creditors[i]
-        const d = debtors[j]
-        const pay = Math.min(c.amount, d.amount)
-
-        if (pay > EPS) {
-          settlements.push({
-            from_user_id: d.user_id,
-            from_user_name: d.user_name,
-            to_user_id: c.user_id,
-            to_user_name: c.user_name,
-            amount: Math.round(pay), // or keep decimals if you prefer
-          })
-          c.amount -= pay
-          d.amount -= pay
-        }
-        if (c.amount <= EPS) i++
-        if (d.amount <= EPS) j++
-      }
-
-      return settlements
-    } catch (error) {
-      console.error("Error calculating simplified settlements:", error)
-      return []
     }
+
+    const { data: settlements, error: settlementsError } = await supabase
+      .from("split_settlements")
+      .select("id, group_id, from_user_id, to_user_id, amount, created_at")
+      .eq("group_id", groupId)
+      .order("created_at", { ascending: true })
+
+    if (settlementsError) {
+      console.error("Error loading settlements:", settlementsError)
+      throw new Error("Failed to load settlements")
+    }
+
+    const typedSettlements = (settlements || []) as SettlementRow[]
+
+    for (const settlement of typedSettlements) {
+      const debtorId = settlement.from_user_id
+      const creditorId = settlement.to_user_id
+      const amountMinor = toMinor(settlement.amount)
+
+      if (!debtorId || !creditorId || amountMinor <= 0) continue
+
+      const leftover = applySettlementToGraph(graph, debtorId, creditorId, amountMinor)
+
+      if (leftover > 0) {
+        console.warn(
+          "Settlement amount exceeded currently available obligation path",
+          settlement.id,
+          "unapplied minor units:",
+          leftover,
+        )
+      }
+    }
+
+    const netMinor = computeNetFromGraph(typedMembers, graph)
+
+    return {
+      members: typedMembers,
+      memberById,
+      graph,
+      netMinor,
+    }
+  }
+
+  const buildNormalBalances = (
+    currentUserId: string,
+    members: GroupMemberRow[],
+    graph: Map<string, number>,
+  ): MemberBalance[] => {
+    const results: MemberBalance[] = []
+
+    for (const member of members) {
+      if (member.user_id === currentUserId) continue
+
+      const owesYouMinor = graph.get(edgeKey(member.user_id, currentUserId)) || 0
+      const youOweMinor = graph.get(edgeKey(currentUserId, member.user_id)) || 0
+      const net = owesYouMinor - youOweMinor
+
+      if (Math.abs(net) > 0) {
+        results.push({
+          user_id: member.user_id,
+          user_name: getDisplayName(member),
+          mobile_number: member.mobile_number || "",
+          amount: fromMinor(Math.abs(net)),
+          relationship: net > 0 ? "owes_you" : "you_owe",
+        })
+      }
+    }
+
+    return results.sort((a, b) => b.amount - a.amount)
+  }
+
+  const buildSimplifiedSettlements = (
+    netMinor: Record<string, number>,
+    memberById: Map<string, GroupMemberRow>,
+  ): SettlementTransfer[] => {
+    const creditors = Object.entries(netMinor)
+      .filter(([, amount]) => amount > 0)
+      .map(([user_id, amount]) => ({ user_id, amount }))
+      .sort((a, b) => b.amount - a.amount)
+
+    const debtors = Object.entries(netMinor)
+      .filter(([, amount]) => amount < 0)
+      .map(([user_id, amount]) => ({ user_id, amount: Math.abs(amount) }))
+      .sort((a, b) => b.amount - a.amount)
+
+    const settlements: SettlementTransfer[] = []
+
+    let i = 0
+    let j = 0
+
+    while (i < creditors.length && j < debtors.length) {
+      const creditor = creditors[i]
+      const debtor = debtors[j]
+      const transferMinor = Math.min(creditor.amount, debtor.amount)
+
+      if (transferMinor > 0) {
+        settlements.push({
+          from_user_id: debtor.user_id,
+          from_user_name: getDisplayName(memberById.get(debtor.user_id)),
+          to_user_id: creditor.user_id,
+          to_user_name: getDisplayName(memberById.get(creditor.user_id)),
+          amount: fromMinor(transferMinor),
+        })
+
+        creditor.amount -= transferMinor
+        debtor.amount -= transferMinor
+      }
+
+      if (creditor.amount === 0) i++
+      if (debtor.amount === 0) j++
+    }
+
+    return settlements
+  }
+
+  const buildCurrentUserViewFromSimplified = (
+    currentUserId: string,
+    settlements: SettlementTransfer[],
+    memberById: Map<string, GroupMemberRow>,
+  ): MemberBalance[] => {
+    const map = new Map<string, MemberBalance>()
+
+    for (const s of settlements) {
+      if (s.from_user_id === currentUserId) {
+        const member = memberById.get(s.to_user_id)
+        const prev = map.get(s.to_user_id)
+
+        map.set(s.to_user_id, {
+          user_id: s.to_user_id,
+          user_name: getDisplayName(member),
+          mobile_number: member?.mobile_number || "",
+          amount: (prev?.amount || 0) + s.amount,
+          relationship: "you_owe",
+        })
+      } else if (s.to_user_id === currentUserId) {
+        const member = memberById.get(s.from_user_id)
+        const prev = map.get(s.from_user_id)
+
+        map.set(s.from_user_id, {
+          user_id: s.from_user_id,
+          user_name: getDisplayName(member),
+          mobile_number: member?.mobile_number || "",
+          amount: (prev?.amount || 0) + s.amount,
+          relationship: "owes_you",
+        })
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => b.amount - a.amount)
   }
 
   const loadBalances = async (forcedSimplify?: boolean) => {
@@ -189,157 +455,41 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         data: { user },
         error: userError,
       } = await supabase.auth.getUser()
+
       if (userError || !user) {
         toast.error("Please log in to continue")
         return
       }
 
-      const { data: currentUserProfile, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("full_name")
-        .eq("user_id", user.id)
-        .single()
-
-      if (profileError || !currentUserProfile) {
-        toast.error("Failed to load user profile")
-        return
-      }
-
-      // Load group setting first
-      const { data: groupRow } = await supabase
+      const { data: groupRow, error: groupError } = await supabase
         .from("split_groups")
         .select("simplify_balances")
         .eq("id", groupId)
         .single()
+
+      if (groupError) {
+        console.error("Error loading group setting:", groupError)
+        toast.error("Failed to load group setting")
+        return
+      }
+
       const simplifyFlag = forcedSimplify ?? !!groupRow?.simplify_balances
       setSimplify(simplifyFlag)
 
-      if (simplifyFlag) {
-        const settlements = await calculateSimplifiedSettlements(user.id)
-        setSimplifiedSettlements(settlements)
+      const { members, memberById, graph, netMinor } = await loadAdjustedGraph()
 
-        // Convert settlements to current-user-facing balances (aggregate per member)
-        const currentUserBalancesMap = new Map<string, MemberBalance>()
-
-        for (const s of settlements) {
-          if (s.from_user_id === user.id) {
-            const key = s.to_user_id
-            const prev = currentUserBalancesMap.get(key)
-            const nextAmt = (prev?.amount ?? 0) + s.amount
-            currentUserBalancesMap.set(key, {
-              user_id: s.to_user_id,
-              user_name: s.to_user_name,
-              mobile_number: "", // fill below
-              amount: nextAmt,
-              relationship: "you_owe",
-            })
-          } else if (s.to_user_id === user.id) {
-            const key = s.from_user_id
-            const prev = currentUserBalancesMap.get(key)
-            const nextAmt = (prev?.amount ?? 0) + s.amount
-            currentUserBalancesMap.set(key, {
-              user_id: s.from_user_id,
-              user_name: s.from_user_name,
-              mobile_number: "", // fill below
-              amount: nextAmt,
-              relationship: "owes_you",
-            })
-          }
-        }
-
-        // Fill mobiles once
-        const { data: membersForMob } = await supabase
-          .from("split_group_members")
-          .select("user_id, mobile_number")
-          .eq("group_id", groupId)
-
-        const mobMap = new Map(membersForMob?.map((m) => [m.user_id, m.mobile_number]) || [])
-        for (const v of currentUserBalancesMap.values()) {
-          v.mobile_number = mobMap.get(v.user_id) || ""
-        }
-
-        setBalances(Array.from(currentUserBalancesMap.values()))
+      if (!simplifyFlag) {
+        const normalBalances = buildNormalBalances(user.id, members, graph)
+        setBalances(normalBalances)
+        setSimplifiedSettlements([])
         return
       }
 
-      const { data: members, error: membersError } = await supabase
-        .from("split_group_members")
-        .select("user_id, user_name, mobile_number")
-        .eq("group_id", groupId)
-        .neq("user_id", user.id)
+      const settlements = buildSimplifiedSettlements(netMinor, memberById)
+      const currentUserBalances = buildCurrentUserViewFromSimplified(user.id, settlements, memberById)
 
-      if (membersError) {
-        console.error("Error loading members:", membersError)
-        toast.error("Failed to load group members")
-        return
-      }
-
-      const currentMemberNames = members.map((member) => member.user_name)
-
-      const { data: expenses, error: expensesError } = await supabase
-        .from("split_expenses")
-        .select("id, paid_by, paid_by_name")
-        .eq("group_id", groupId)
-
-      if (expensesError) {
-        console.error("Error loading expenses:", expensesError)
-        toast.error("Failed to load expenses")
-        return
-      }
-
-      const expenseIds = expenses?.map((e) => e.id) || []
-
-      const memberBalances: MemberBalance[] = []
-
-      for (const member of members || []) {
-        let currentUserOwedByMember = 0
-        let currentUserOwesMember = 0
-
-        if (expenseIds.length > 0) {
-          const { data: memberOwesData, error: memberOwesError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed")
-            .eq("user_name", member.user_name)
-            .eq("is_settled", false)
-            .in(
-              "split_expense_id",
-              expenses.filter((e) => e.paid_by_name === currentUserProfile.full_name).map((e) => e.id),
-            )
-
-          if (!memberOwesError && memberOwesData) {
-            currentUserOwedByMember = memberOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
-          }
-
-          const { data: currentUserOwesData, error: currentUserOwesError } = await supabase
-            .from("split_expense_participants")
-            .select("amount_owed")
-            .eq("user_name", currentUserProfile.full_name)
-            .eq("is_settled", false)
-            .in(
-              "split_expense_id",
-              expenses.filter((e) => e.paid_by_name === member.user_name).map((e) => e.id),
-            )
-
-          if (!currentUserOwesError && currentUserOwesData) {
-            currentUserOwesMember = currentUserOwesData.reduce((sum, p) => sum + p.amount_owed, 0)
-          }
-        }
-
-        const netBalance = currentUserOwedByMember - currentUserOwesMember
-
-        if (Math.abs(netBalance) > 0.01) {
-          memberBalances.push({
-            user_id: member.user_id,
-            user_name: member.user_name,
-            mobile_number: member.mobile_number,
-            amount: Math.abs(netBalance),
-            relationship: netBalance > 0 ? "owes_you" : "you_owe",
-          })
-        }
-      }
-
-      setBalances(memberBalances)
-      setSimplifiedSettlements([]) // Clear settlements when not simplifying
+      setSimplifiedSettlements(settlements)
+      setBalances(currentUserBalances)
     } catch (error) {
       console.error("Error loading balances:", error)
       toast.error("Failed to load balances")
@@ -361,81 +511,33 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
         data: { user },
         error: userError,
       } = await supabase.auth.getUser()
+
       if (userError || !user) {
         toast.error("Please log in to continue")
         return
       }
 
-      const { data: currentUserProfile, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("full_name")
-        .eq("user_id", user.id)
-        .single()
+      const fromUserId = selectedMember.relationship === "you_owe" ? user.id : selectedMember.user_id
+      const toUserId = selectedMember.relationship === "you_owe" ? selectedMember.user_id : user.id
 
-      if (profileError || !currentUserProfile) {
-        toast.error("Failed to load user profile")
+      const { error } = await supabase.from("split_settlements").insert({
+        group_id: groupId,
+        from_user_id: fromUserId,
+        to_user_id: toUserId,
+        amount: selectedMember.amount,
+        created_by: user.id,
+      })
+
+      if (error) {
+        console.error("Error inserting settlement:", error)
+        toast.error("Failed to record settlement")
         return
-      }
-
-      const { data: expenses, error: expensesError } = await supabase
-        .from("split_expenses")
-        .select("id, paid_by_name")
-        .eq("group_id", groupId)
-
-      if (expensesError) {
-        console.error("Error loading expenses:", expensesError)
-        toast.error("Failed to load expenses")
-        return
-      }
-
-      const currentTime = new Date().toISOString()
-
-      const currentUserPaidExpenseIds = expenses
-        .filter((e) => e.paid_by_name === currentUserProfile.full_name)
-        .map((e) => e.id)
-
-      if (currentUserPaidExpenseIds.length > 0) {
-        const { error: error1 } = await supabase
-          .from("split_expense_participants")
-          .update({
-            is_settled: true,
-            settled_at: currentTime,
-          })
-          .eq("user_name", selectedMember.user_name)
-          .eq("is_settled", false)
-          .in("split_expense_id", currentUserPaidExpenseIds)
-
-        if (error1) {
-          console.error("Error settling case 1:", error1)
-          toast.error("Failed to settle balance")
-          return
-        }
-      }
-
-      const memberPaidExpenseIds = expenses.filter((e) => e.paid_by_name === selectedMember.user_name).map((e) => e.id)
-
-      if (memberPaidExpenseIds.length > 0) {
-        const { error: error2 } = await supabase
-          .from("split_expense_participants")
-          .update({
-            is_settled: true,
-            settled_at: currentTime,
-          })
-          .eq("user_name", currentUserProfile.full_name)
-          .eq("is_settled", false)
-          .in("split_expense_id", memberPaidExpenseIds)
-
-        if (error2) {
-          console.error("Error settling case 2:", error2)
-          toast.error("Failed to settle balance")
-          return
-        }
       }
 
       toast.success(`Settled up with ${selectedMember.user_name}`)
       setShowSettleDialog(false)
       setSelectedMember(null)
-      loadBalances()
+      await loadBalances()
       onBalanceSettled?.()
     } catch (error) {
       console.error("Error settling balance:", error)
@@ -448,7 +550,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       style: "currency",
       currency: "INR",
       minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(amount)
   }
 
@@ -475,11 +577,12 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
               {showInfo && (
                 <span>
                   {simplify
-                    ? "Shows optimal settlement transfers to clear all group debts with minimum transactions."
-                    : "Shows individual balances between you and each member."}
+                    ? "Shows reduced payment paths from the same adjusted group balances."
+                    : "Shows current balances after accounting for expenses and recorded settlements."}
                 </span>
               )}
             </div>
+
             <div className="flex items-center gap-2">
               <span className="text-xs">Simplify</span>
               <input
@@ -488,16 +591,19 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                 onChange={async (e) => {
                   const checked = e.target.checked
                   setSimplify(checked)
+
                   const { error } = await supabase
                     .from("split_groups")
                     .update({ simplify_balances: checked })
                     .eq("id", groupId)
+
                   if (error) {
                     toast.error("Failed to update setting")
                     setSimplify(!checked)
-                  } else {
-                    loadBalances(checked)
+                    return
                   }
+
+                  await loadBalances(checked)
                 }}
                 className="h-4 w-7 accent-money-green-500"
               />
@@ -532,7 +638,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                       Simplified Settlements ({simplifiedSettlements.length} transfers)
                     </p>
                     <p className="text-xs text-money-green-600 dark:text-money-green-400">
-                      Optimal solution: Only {simplifiedSettlements.length} payment
+                      Reduced payment plan: only {simplifiedSettlements.length} payment
                       {simplifiedSettlements.length !== 1 ? "s" : ""} needed to settle all group debts.
                     </p>
                   </div>
@@ -549,6 +655,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                           {initials(member.user_name)}
                         </AvatarFallback>
                       </Avatar>
+
                       <div>
                         <div className="font-medium flex items-center gap-2 text-sm">{member.user_name}</div>
                         {member.mobile_number && (
@@ -563,6 +670,7 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
                         </div>
                       </div>
                     </div>
+
                     <Button
                       size="sm"
                       className="bg-orange-500 hover:bg-orange-600 text-white h-6 text-xs rounded-xl"
