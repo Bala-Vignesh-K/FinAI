@@ -152,29 +152,53 @@ export default function SplitPage() {
 
       const groupIds = membershipData.map((m) => m.split_groups.id)
 
-      const [memberCountsData, allExpensesData, allMembersData, allProfilesData, allParticipantsData] =
-        await Promise.all([
-          supabase.from("split_group_members").select("group_id").in("group_id", groupIds),
-          supabase.from("split_expenses").select("id, group_id, total_amount, paid_by_name").in("group_id", groupIds),
-          supabase.from("split_group_members").select("group_id, user_id").in("group_id", groupIds),
-          (async () => {
-            const { data: members } = await supabase
-              .from("split_group_members")
-              .select("user_id")
-              .in("group_id", groupIds)
-            const memberIds = [...new Set(members?.map((m) => m.user_id) || [])]
-            return supabase.from("user_profiles").select("user_id, full_name").in("user_id", memberIds)
-          })(),
-          (async () => {
-            const { data: expenses } = await supabase.from("split_expenses").select("id").in("group_id", groupIds)
-            const expenseIds = expenses?.map((e) => e.id) || []
-            if (expenseIds.length === 0) return { data: [] }
-            return supabase
-              .from("split_expense_participants")
-              .select("split_expense_id, user_name, amount_owed, is_settled")
-              .in("split_expense_id", expenseIds)
-          })(),
-        ])
+      // Helper: chunk any array into batches to avoid Supabase URL length limits
+      const chunkArray = <T,>(arr: T[], size: number): T[][] =>
+        arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : []
+
+      const queryInChunks = async <T,>(
+        table: string,
+        selectStr: string,
+        column: string,
+        ids: string[],
+      ): Promise<T[]> => {
+        if (ids.length === 0) return []
+        const chunks = chunkArray(ids, 100)
+        const results = await Promise.all(
+          chunks.map((chunk) =>
+            supabase.from(table).select(selectStr).in(column, chunk),
+          ),
+        )
+        return results.flatMap((r) => (r.data as T[]) || [])
+      }
+
+      const [memberCountsRows, allExpensesRows, allMembersRows] = await Promise.all([
+        queryInChunks<{ group_id: string }>("split_group_members", "group_id", "group_id", groupIds),
+        queryInChunks<{ id: string; group_id: string; total_amount: number; paid_by_name: string }>(
+          "split_expenses", "id, group_id, total_amount, paid_by_name", "group_id", groupIds,
+        ),
+        queryInChunks<{ group_id: string; user_id: string }>(
+          "split_group_members", "group_id, user_id", "group_id", groupIds,
+        ),
+      ])
+
+      const memberIds = [...new Set(allMembersRows.map((m) => m.user_id))]
+      const expenseIds = allExpensesRows.map((e) => e.id)
+
+      const [allProfilesRows, allParticipantsRows] = await Promise.all([
+        queryInChunks<{ user_id: string; full_name: string }>(
+          "user_profiles", "user_id, full_name", "user_id", memberIds,
+        ),
+        queryInChunks<{ split_expense_id: string; user_name: string; amount_owed: number; is_settled: boolean }>(
+          "split_expense_participants", "split_expense_id, user_name, amount_owed, is_settled", "split_expense_id", expenseIds,
+        ),
+      ])
+
+      const memberCountsData = { data: memberCountsRows }
+      const allExpensesData = { data: allExpensesRows }
+      const allMembersData = { data: allMembersRows }
+      const allProfilesData = { data: allProfilesRows }
+      const allParticipantsData = { data: allParticipantsRows }
 
       const memberCountsByGroup: Record<string, number> = {}
       memberCountsData.data?.forEach((member) => {
