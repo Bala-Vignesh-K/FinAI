@@ -81,15 +81,29 @@ export function BalanceDialog({ isOpen, onClose, groupId, groupName, onBalanceSe
       const expenseMap = new Map(expenses.map((e) => [e.id, e]))
       const expenseIds = expenses.map((e) => e.id)
 
-      // Load all UNSETTLED participant rows for these expenses (single query)
-      const { data: parts, error: partsError } = await supabase
-        .from("split_expense_participants")
-        .select("split_expense_id, user_id, amount_owed, is_settled")
-        .eq("is_settled", false)
-        .in("split_expense_id", expenseIds)
+      if (expenseIds.length === 0) return []
 
-      if (partsError || !parts) {
-        console.error("Error loading participants for simplification:", partsError)
+      // Chunk into batches of 100 to avoid Supabase URL length limits
+      const chunkArray = <T,>(arr: T[], size: number): T[][] =>
+        arr.length ? [arr.slice(0, size), ...chunkArray(arr.slice(size), size)] : []
+      const chunks = chunkArray(expenseIds, 100)
+
+      // Load all UNSETTLED participant rows for these expenses (chunked queries)
+      const partsResults = await Promise.all(
+        chunks.map((chunk) =>
+          supabase
+            .from("split_expense_participants")
+            .select("split_expense_id, user_id, amount_owed, is_settled")
+            .eq("is_settled", false)
+            .in("split_expense_id", chunk),
+        ),
+      )
+
+      const parts = partsResults.flatMap((r) => r.data || [])
+      const hasError = partsResults.some((r) => r.error)
+
+      if (hasError || parts.length === 0) {
+        console.error("Error loading participants for simplification")
         return []
       }
 
