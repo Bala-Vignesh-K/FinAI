@@ -82,8 +82,8 @@ export function SettleUpConfirmDialog({ isOpen, onClose, member, onConfirm }: Pr
             <div className="text-sm">
               <div className="font-medium text-orange-700 dark:text-orange-300 mb-1">What happens next:</div>
               <div className="text-orange-600 dark:text-orange-400">
-                This will mark all outstanding expenses between you and {member.user_name} as settled. Both of your
-                balances with each other will become ₹0.00.
+                This records that the outstanding amount between you and {member.user_name} has been paid.
+                Your balance with each other will be updated to ₹0.00.
               </div>
             </div>
           </div>
