@@ -22,6 +22,13 @@ interface Group {
   user_balance: number
 }
 
+interface SettlementRow {
+  group_id: string
+  from_user_id: string
+  to_user_id: string
+  amount: number
+}
+
 export default function SplitPage() {
   const [groups, setGroups] = useState<Group[]>([])
   const [loading, setLoading] = useState(true)
@@ -185,28 +192,26 @@ export default function SplitPage() {
       const memberIds = [...new Set(allMembersRows.map((m) => m.user_id))]
       const expenseIds = allExpensesRows.map((e) => e.id)
 
-      const [allProfilesRows, allParticipantsRows] = await Promise.all([
+      const [allProfilesRows, allParticipantsRows, allSettlementsRows] = await Promise.all([
         queryInChunks<{ user_id: string; full_name: string }>(
           "user_profiles", "user_id, full_name", "user_id", memberIds,
         ),
         queryInChunks<{ split_expense_id: string; user_name: string; amount_owed: number; is_settled: boolean }>(
           "split_expense_participants", "split_expense_id, user_name, amount_owed, is_settled", "split_expense_id", expenseIds,
         ),
+        // Fetch settlements for all groups to correctly adjust balances after settle-up
+        queryInChunks<SettlementRow>(
+          "split_settlements", "group_id, from_user_id, to_user_id, amount", "group_id", groupIds,
+        ),
       ])
 
-      const memberCountsData = { data: memberCountsRows }
-      const allExpensesData = { data: allExpensesRows }
-      const allMembersData = { data: allMembersRows }
-      const allProfilesData = { data: allProfilesRows }
-      const allParticipantsData = { data: allParticipantsRows }
-
       const memberCountsByGroup: Record<string, number> = {}
-      memberCountsData.data?.forEach((member) => {
+      memberCountsRows.forEach((member) => {
         memberCountsByGroup[member.group_id] = (memberCountsByGroup[member.group_id] || 0) + 1
       })
 
       const expensesByGroup: Record<string, { total: number; expenses: any[] }> = {}
-      allExpensesData.data?.forEach((expense) => {
+      allExpensesRows.forEach((expense) => {
         if (!expensesByGroup[expense.group_id]) {
           expensesByGroup[expense.group_id] = { total: 0, expenses: [] }
         }
@@ -215,7 +220,7 @@ export default function SplitPage() {
       })
 
       const membersByGroup: Record<string, string[]> = {}
-      allMembersData.data?.forEach((member) => {
+      allMembersRows.forEach((member) => {
         if (!membersByGroup[member.group_id]) {
           membersByGroup[member.group_id] = []
         }
@@ -223,16 +228,22 @@ export default function SplitPage() {
       })
 
       const profileMap: Record<string, string> = {}
-      allProfilesData.data?.forEach((profile) => {
+      allProfilesRows.forEach((profile) => {
         profileMap[profile.user_id] = profile.full_name
       })
 
       const participantsByExpense: Record<string, any[]> = {}
-      allParticipantsData.data?.forEach((participant) => {
+      allParticipantsRows.forEach((participant) => {
         if (!participantsByExpense[participant.split_expense_id]) {
           participantsByExpense[participant.split_expense_id] = []
         }
         participantsByExpense[participant.split_expense_id].push(participant)
+      })
+
+      const settlementsByGroup: Record<string, SettlementRow[]> = {}
+      allSettlementsRows.forEach((s) => {
+        if (!settlementsByGroup[s.group_id]) settlementsByGroup[s.group_id] = []
+        settlementsByGroup[s.group_id].push(s)
       })
 
       const groupsData: Group[] = []
@@ -251,6 +262,7 @@ export default function SplitPage() {
           profileMap,
           expensesByGroup[group.id]?.expenses || [],
           participantsByExpense,
+          settlementsByGroup[group.id] || [],
         )
 
         totalUserBalance += userBalance
@@ -284,6 +296,7 @@ export default function SplitPage() {
     profileMap: Record<string, string>,
     groupExpenses: any[],
     participantsByExpense: Record<string, any[]>,
+    groupSettlements: SettlementRow[],
   ): number => {
     try {
       const currentMemberNames = currentMemberIds.map((id) => profileMap[id]).filter(Boolean)
@@ -301,7 +314,7 @@ export default function SplitPage() {
             currentMemberNames.includes(participant.user_name) &&
             !participant.is_settled
           ) {
-            currentUserOwed += participant.amount_owed
+            currentUserOwed += Number(participant.amount_owed)
           }
         })
       })
@@ -317,12 +330,21 @@ export default function SplitPage() {
         const participants = participantsByExpense[expenseId] || []
         participants.forEach((participant) => {
           if (participant.user_name === currentUserName && !participant.is_settled) {
-            currentUserOwes += participant.amount_owed
+            currentUserOwes += Number(participant.amount_owed)
           }
         })
       })
 
-      return currentUserOwed - currentUserOwes
+      // Adjust for settle-up payments: settlements reduce the raw balance without
+      // touching is_settled flags, so we must account for them separately.
+      const settlementsReceived = groupSettlements
+        .filter((s) => s.to_user_id === userId)
+        .reduce((sum, s) => sum + Number(s.amount), 0)
+      const settlementsPaid = groupSettlements
+        .filter((s) => s.from_user_id === userId)
+        .reduce((sum, s) => sum + Number(s.amount), 0)
+
+      return currentUserOwed - currentUserOwes - settlementsReceived + settlementsPaid
     } catch (error) {
       console.error("Error calculating user balance:", error)
       return 0
