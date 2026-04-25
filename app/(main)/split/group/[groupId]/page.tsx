@@ -197,7 +197,7 @@ export default function GroupDetailPage() {
           .filter((e) => e.paid_by_name !== currentUserProfile.full_name && currentMemberNames.includes(e.paid_by_name))
           .map((e) => e.id)
 
-        const [owedResult, owesResult] = await Promise.all([
+        const [owedResult, owesResult, settlementsResult] = await Promise.all([
           userPaidExpenses.length > 0
             ? supabase
                 .from("split_expense_participants")
@@ -215,12 +215,27 @@ export default function GroupDetailPage() {
                 .eq("is_settled", false)
                 .in("split_expense_id", userDidNotPayExpenses)
             : Promise.resolve({ data: null, error: null }),
+          // Fetch all settlements for this group to adjust for settle-up payments
+          supabase
+            .from("split_settlements")
+            .select("from_user_id, to_user_id, amount")
+            .eq("group_id", groupId),
         ])
 
-        const currentUserOwed = owedResult.data?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
-        const currentUserOwes = owesResult.data?.reduce((sum, p) => sum + p.amount_owed, 0) || 0
+        const currentUserOwed = owedResult.data?.reduce((sum, p) => sum + Number(p.amount_owed), 0) || 0
+        const currentUserOwes = owesResult.data?.reduce((sum, p) => sum + Number(p.amount_owed), 0) || 0
 
-        userBalance = currentUserOwed - currentUserOwes
+        // Settlements reduce the raw balance: when someone paid me, it reduces what they owe me.
+        // When I paid someone, it reduces what I owe them.
+        const settlementsData = settlementsResult.data || []
+        const settlementsReceived = settlementsData
+          .filter((s) => s.to_user_id === user.id)
+          .reduce((sum, s) => sum + Number(s.amount), 0)
+        const settlementsPaid = settlementsData
+          .filter((s) => s.from_user_id === user.id)
+          .reduce((sum, s) => sum + Number(s.amount), 0)
+
+        userBalance = currentUserOwed - currentUserOwes - settlementsReceived + settlementsPaid
       }
 
       const balances: GroupBalance[] = []
@@ -240,7 +255,7 @@ export default function GroupDetailPage() {
 
         const participantsByUser: Record<string, number> = {}
         allParticipantData.forEach((p) => {
-          participantsByUser[p.user_id] = (participantsByUser[p.user_id] || 0) + p.amount_owed
+          participantsByUser[p.user_id] = (participantsByUser[p.user_id] || 0) + Number(p.amount_owed)
         })
 
         for (const member of members) {
@@ -391,7 +406,8 @@ export default function GroupDetailPage() {
             <div>
               <h1 className="text-lg font-bold">{groupData.name}</h1>
               <p className="text-xs text-muted-foreground">
-                {groupData.members.length} members • ₹{groupData.totalAmount} total
+                {groupData.members.length} members • ₹
+                {groupData.totalAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })} total
               </p>
             </div>
           </div>
@@ -404,7 +420,8 @@ export default function GroupDetailPage() {
               <p
                 className={`text-2xl font-bold ${groupData.userBalance >= 0 ? "text-money-green-500" : "text-red-500"}`}
               >
-                {groupData.userBalance >= 0 ? "+" : ""}₹{Math.abs(groupData.userBalance).toLocaleString("en-IN")}
+                {groupData.userBalance >= 0 ? "+" : ""}₹
+                {Math.abs(groupData.userBalance).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
                 {groupData.userBalance >= 0 ? "You are owed in this group" : "You owe in this group"}
