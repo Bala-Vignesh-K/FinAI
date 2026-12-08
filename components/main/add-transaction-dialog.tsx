@@ -5,9 +5,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Checkbox } from "@/components/ui/checkbox"
 import { DateField } from "@/components/date-field"
+import { CURRENCY_OPTIONS, getCurrencyFractionDigits, getCurrencySymbol } from "@/lib/currency-options"
+import { toast } from "sonner"
 import {
   Utensils,
   ShoppingCart,
@@ -104,13 +107,24 @@ interface AddTransactionDialogProps {
   isOpen: boolean
   onClose: () => void
   onSave: (transaction: any) => Promise<void>
+  onSaveDefaultCurrency: (currency: string) => Promise<void>
+  defaultCurrency: string
   userId: string | null
 }
 
-export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTransactionDialogProps) {
+export function AddTransactionDialog({
+  isOpen,
+  onClose,
+  onSave,
+  onSaveDefaultCurrency,
+  defaultCurrency,
+  userId,
+}: AddTransactionDialogProps) {
   const [category, setCategory] = useState("")
   const [spendCategory, setSpendCategory] = useState("")
   const [amount, setAmount] = useState("")
+  const [currency, setCurrency] = useState(defaultCurrency)
+  const [saveCurrencyAsDefault, setSaveCurrencyAsDefault] = useState(false)
   const [direction, setDirection] = useState<"debit" | "credit">("debit")
   const [date, setDate] = useState<Date>(new Date())
   const [accountLast4, setAccountLast4] = useState("")
@@ -128,10 +142,15 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
 
     setIsLoading(true)
     try {
+      if (saveCurrencyAsDefault) {
+        await onSaveDefaultCurrency(currency)
+      }
+
       await onSave({
         category,
         spend_category: spendCategory,
         amount: Number.parseFloat(amount),
+        currency,
         direction,
         date: date.toISOString().split("T")[0],
         account_last4: accountLast4 || null,
@@ -144,12 +163,15 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
       setCategory("")
       setSpendCategory("")
       setAmount("")
+      setCurrency(defaultCurrency)
+      setSaveCurrencyAsDefault(false)
       setDirection("debit")
       setDate(new Date())
       setAccountLast4("")
       onClose()
     } catch (error) {
       console.error("Error adding transaction:", error)
+      toast.error("Could not save your currency preference. Please try again.")
     } finally {
       setIsLoading(false)
     }
@@ -197,14 +219,46 @@ export function AddTransactionDialog({ isOpen, onClose, onSave, userId }: AddTra
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="amount">Amount (₹)</Label>
+            <Label htmlFor="currency">Currency</Label>
+            <Select value={currency} onValueChange={setCurrency}>
+              <SelectTrigger id="currency" className="border-[#bbbda0]">
+                <SelectValue placeholder="Select currency" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {CURRENCY_OPTIONS.map((option) => (
+                    <SelectItem key={option.code} value={option.code}>
+                      {option.code} ({option.symbol}) — {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="save-currency-default"
+                checked={saveCurrencyAsDefault}
+                onCheckedChange={(checked) => setSaveCurrencyAsDefault(checked === true)}
+              />
+              <Label htmlFor="save-currency-default" className="cursor-pointer text-sm font-normal">
+                Use as my default for future transactions
+              </Label>
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="amount">Amount ({getCurrencySymbol(currency)})</Label>
             <Input
               id="amount"
               type="number"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
-              step="0.01"
+              step={
+                getCurrencyFractionDigits(currency) === 0
+                  ? "1"
+                  : `0.${"0".repeat(getCurrencyFractionDigits(currency) - 1)}1`
+              }
               className="border-[#bbbda0]"
             />
           </div>

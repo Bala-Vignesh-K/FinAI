@@ -28,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { useState } from "react"
 import type { Expense } from "@/app/(main)/expenses/page"
+import { formatCurrencyAmount } from "@/lib/currency-options"
 import { TransactionDetailDialog } from "./transaction-detail-dialog"
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -82,9 +83,10 @@ interface SwipeableTransactionItemProps {
     category: string
     spend_category: string
     amount: number
-    direction: "debit" | "credit"
-    account_last4?: string
-    card_last4?: string
+    currency?: string
+    direction: string
+    account_last4?: string | null
+    card_last4?: string | null
     date: string
     is_manual_entry?: boolean
     description?: string | null
@@ -191,7 +193,7 @@ export function SwipeableTransactionItem({ transaction, onEdit, onDelete }: Swip
             </div>
             <div className="text-right">
               <p className={`font-bold text-sm ${isCredit ? "text-green-500" : "text-red-500"}`}>
-                ₹{transaction.amount.toLocaleString("en-IN")}
+                {formatCurrencyAmount(transaction.amount, transaction.currency || "INR")}
               </p>
               <p className="text-xs text-muted-foreground">{formatTransactionDate(transaction.date)}</p>
             </div>
