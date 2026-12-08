@@ -11,6 +11,7 @@ import { AllTransactionsPopup } from "@/components/main/all-transactions-popup"
 import { AddTransactionDialog } from "@/components/main/add-transaction-dialog"
 import { createClient } from "@/lib/supabase/client"
 import { getCurrentUser } from "@/lib/supabase/auth-wrapper"
+import { formatCurrencyAmount } from "@/lib/currency-options"
 import { PlusCircle } from "lucide-react"
 import {
   PieChart,
@@ -120,6 +121,7 @@ export interface Expense {
   user_id: string
   spend_category: string
   amount: number
+  currency?: string
   direction: string
   account_last4?: string | null
   card_last4?: string | null
@@ -193,6 +195,7 @@ export default function InsightsPage() {
   const [loading, setLoading] = useState(true)
   const [isPopupOpen, setIsPopupOpen] = useState(false)
   const [isAddTransactionDialogOpen, setIsAddTransactionDialogOpen] = useState(false)
+  const [defaultCurrency, setDefaultCurrency] = useState("INR")
   const [chartSelectedCategory, setChartSelectedCategory] = useState<string | null>(null)
   const [showCategoryTooltip, setShowCategoryTooltip] = useState(false) // Added state for tooltip visibility
 
@@ -311,7 +314,7 @@ export default function InsightsPage() {
       const { data: expenses, error } = await supabase
         .from("expenses")
         .select(
-          "id, user_id, spend_category, category, amount, direction, account_last4, card_last4, created_at, date, is_manual_entry",
+          "id, user_id, spend_category, category, amount, currency, direction, account_last4, card_last4, created_at, date, is_manual_entry",
         )
         .eq("user_id", currentUserId)
         .gte("date", startDate)
@@ -493,6 +496,52 @@ export default function InsightsPage() {
       isRefreshingRef.current = false
       setIsRefreshing(false)
     }
+  }
+
+  const loadDefaultCurrency = async () => {
+    if (!userId) return
+
+    const { data } = await supabase
+      .from("user_profiles")
+      .select("default_currency")
+      .eq("user_id", userId)
+      .limit(1)
+      .maybeSingle()
+
+    if (data?.default_currency) setDefaultCurrency(data.default_currency)
+  }
+
+  const openAddTransactionDialog = async () => {
+    await loadDefaultCurrency()
+    setIsAddTransactionDialogOpen(true)
+  }
+
+  const openAllTransactionsPopup = async () => {
+    await loadDefaultCurrency()
+    setIsPopupOpen(true)
+  }
+
+  const saveDefaultCurrency = async (currency: string) => {
+    if (!userId) throw new Error("User is not authenticated")
+
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("id")
+      .eq("user_id", userId)
+      .limit(1)
+      .maybeSingle()
+
+    if (profileError) throw profileError
+
+    const { error } = profile
+      ? await supabase
+          .from("user_profiles")
+          .update({ default_currency: currency, updated_at: new Date().toISOString() })
+          .eq("id", profile.id)
+      : await supabase.from("user_profiles").insert({ user_id: userId, default_currency: currency })
+
+    if (error) throw error
+    setDefaultCurrency(currency)
   }
 
   const handleAddTransaction = async (newTransaction: Partial<Expense>) => {
@@ -873,7 +922,7 @@ export default function InsightsPage() {
                         variant="default"
                         size="default"
                         className="bg-[#2d4900] hover:bg-[#2d4900]/90 text-white font-semibold"
-                        onClick={() => setIsPopupOpen(true)}
+                        onClick={openAllTransactionsPopup}
                       >
                         View all
                       </Button>
@@ -882,7 +931,7 @@ export default function InsightsPage() {
                       variant="outline"
                       size="default"
                       className="w-full border-[#2d4900] text-[#2d4900] hover:bg-[#2d4900]/10 dark:border-[#bbbda0] dark:text-[#bbbda0] dark:hover:bg-[#bbbda0]/10 font-semibold bg-transparent"
-                      onClick={() => setIsAddTransactionDialogOpen(true)}
+                      onClick={openAddTransactionDialog}
                     >
                       <PlusCircle className="mr-2 h-4 w-4" />
                       Add Transaction
@@ -915,7 +964,7 @@ export default function InsightsPage() {
                               <p
                                 className={`font-bold amount-display ${isCreditTransaction(expense.direction) ? "text-green-500" : "text-red-500"}`}
                               >
-                                ₹{expense.amount.toLocaleString("en-IN")}
+                                {formatCurrencyAmount(expense.amount, expense.currency || "INR")}
                               </p>
                               <p className="text-xs text-muted-foreground">{formatTransactionDate(expense.date)}</p>
                             </div>
@@ -962,8 +1011,10 @@ export default function InsightsPage() {
         onClose={() => setIsPopupOpen(false)}
         expenses={allExpenses}
         month={selectedMonthName}
-        userId={userId}
-        onAddTransaction={handleAddTransaction}
+          userId={userId}
+          defaultCurrency={defaultCurrency}
+          onSaveDefaultCurrency={saveDefaultCurrency}
+          onAddTransaction={handleAddTransaction}
         onEditTransaction={handleEditTransaction}
         onDeleteTransaction={handleDeleteTransaction}
         initialCategory={chartSelectedCategory || undefined}
@@ -983,6 +1034,8 @@ export default function InsightsPage() {
             isOpen={isAddTransactionDialogOpen}
             onClose={() => setIsAddTransactionDialogOpen(false)}
             onSave={handleAddTransaction}
+            onSaveDefaultCurrency={saveDefaultCurrency}
+            defaultCurrency={defaultCurrency}
             userId={userId}
           />,
           document.body,

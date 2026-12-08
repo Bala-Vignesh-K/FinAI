@@ -63,6 +63,8 @@ interface AllTransactionsPopupProps {
   expenses: Expense[]
   month: string
   userId: string | null
+  defaultCurrency: string
+  onSaveDefaultCurrency: (currency: string) => Promise<void>
   onAddTransaction: (newTransaction: Partial<Expense>) => Promise<void>
   onEditTransaction: (
     updatedTransaction: Pick<Expense, "id" | "spend_category" | "category" | "account_last4" | "card_last4">,
@@ -78,6 +80,8 @@ export function AllTransactionsPopup({
   expenses,
   month,
   userId,
+  defaultCurrency,
+  onSaveDefaultCurrency,
   onAddTransaction,
   onEditTransaction,
   onDeleteTransaction,
@@ -258,6 +262,8 @@ export function AllTransactionsPopup({
         isOpen={isAddDialogOpen}
         onClose={() => setIsAddDialogOpen(false)}
         onSave={onAddTransaction}
+        onSaveDefaultCurrency={onSaveDefaultCurrency}
+        defaultCurrency={defaultCurrency}
         userId={userId}
       />
 

@@ -7,6 +7,7 @@ import { Calendar, CreditCard, Tag, Building2 } from "lucide-react"
 import { useState } from "react"
 import { SplitExpenseDialog } from "./split-expense-dialog"
 import type { Expense } from "@/app/(main)/expenses/page"
+import { formatCurrencyAmount } from "@/lib/currency-options"
 
 interface TransactionDetailDialogProps {
   isOpen: boolean
@@ -76,7 +77,7 @@ export function TransactionDetailDialog({ isOpen, onClose, transaction }: Transa
             {/* Amount */}
             <div className="text-center">
               <div className={`text-3xl font-bold ${isDebit ? "text-red-500" : "text-green-500"}`}>
-                ₹{Math.abs(transaction.amount).toLocaleString("en-IN")}
+                {formatCurrencyAmount(Math.abs(transaction.amount), transaction.currency || "INR")}
               </div>
               <Badge variant={isDebit ? "destructive" : "default"} className="mt-2">
                 {isDebit ? "Debit" : "Credit"}
